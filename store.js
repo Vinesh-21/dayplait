@@ -175,6 +175,7 @@
       delete d.canvas;
     }
     delete d.focus;
+    delete d.images;   /* pictures travel in backup files, but are stored on their own */
     repair(d);
     d.boards.forEach(function (b) { if (typeof b.collection !== 'string') b.collection = ''; if (typeof b.task !== 'string') b.task = ''; });
     var cids = {}; d.collections = d.collections.filter(function (c) { if (c.id) cids[c.id] = 1; return c.id; });
@@ -361,7 +362,9 @@
   }
   function replaceAll(obj) {
     if (!isBackup(obj)) return Promise.reject(new Error('That is not a Dayplait backup.'));
-    return snapshot('before-restore').then(function (path) { mem = migrate(clone(obj)); mem.reviewSample = true; save(); notify(); return path; });
+    return snapshot('before-restore').then(function (path) {
+      return images.unpack(obj.images).then(function () { mem = migrate(clone(obj)); mem.reviewSample = true; save(); notify(); return path; });
+    });
   }
   /* delete everything and start with an empty workspace */
   function resetAll() {
@@ -488,6 +491,18 @@
       var go = function () { window.location.href = a.href; };
       Promise.race([flush(), new Promise(function (r) { setTimeout(r, 1500); })]).then(go, go);
     }, true);
+    /* tooltips for the collapsed sidebar, on hover and on keyboard focus */
+    document.addEventListener('mouseover', function (e) { showTip(e.target); });
+    document.addEventListener('mouseout', function (e) {
+      var item = e.target && e.target.closest && e.target.closest('.app-nav [data-tip]');
+      if (item && !item.contains(e.relatedTarget)) hideTip();
+    });
+    document.addEventListener('focusin', function (e) { try { if (e.target.matches(':focus-visible')) showTip(e.target); } catch (err) {} });
+    document.addEventListener('focusout', hideTip);
+    document.addEventListener('click', hideTip, true);
+    document.addEventListener('scroll', hideTip, true);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hideTip(); }, true);
+    window.addEventListener('resize', hideTip);
     /* the capture and search shortcuts also work before anything on the page has focus */
     document.addEventListener('keydown', function (e) {
       var k = String(e.key).toLowerCase(), shell = document.querySelector('.app-shell');
@@ -541,6 +556,7 @@
     canvas: 'M5.5 4h4A1.5 1.5 0 0111 5.5v4A1.5 1.5 0 019.5 11h-4A1.5 1.5 0 014 9.5v-4A1.5 1.5 0 015.5 4zM16.5 13a3.5 3.5 0 100 7 3.5 3.5 0 000-7zM5 19l5-5',
     review: 'M5 19V9M12 19V5M19 19v-7',
     assistant: 'M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM6 11a6 6 0 0012 0M12 17v4M9 21h6',
+    moon: 'M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z',
     settings: 'M12 9a3 3 0 100 6 3 3 0 000-6zM19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 01-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 010-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 014 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 010 4h-.1a1.7 1.7 0 00-1.5 1z'
   };
 
@@ -709,6 +725,11 @@
 
   function exportMarkdown(d) {
     var o = ['# Dayplait backup', '', 'Exported ' + new Date().toLocaleString('en-GB'), ''];
+    var logs = d.dayLogs || {}, written = Object.keys(logs).filter(function (k) { return String(logs[k]).trim(); }).sort();
+    if (written.length) {
+      o.push('## Day logs', '');
+      written.forEach(function (k) { o.push('### ' + fmtDay(k) + ' (' + k + ')', '', logs[k], ''); });
+    }
     o.push('## Tasks', '');
     d.tasks.forEach(function (x) {
       var dt = taskDates(x).text; o.push('### ' + x.id + ' ' + x.title, '', 'Status: ' + x.status + (dt ? '  \nDates: ' + dt : '') + (x.link ? '  \nLink: ' + x.link : ''), '');
@@ -747,7 +768,50 @@
     return Promise.resolve(false);
   }
 
-  /* quick capture + search dialog, shared by every page */
+  /* ---------- the sidebar ---------- */
+  /* whether it is collapsed is a choice about this window, so it stays out of the data */
+  var NKEY = 'dayplait-nav', navState = null;
+  function navCollapsed() {
+    if (navState === null) { try { navState = window.localStorage.getItem(NKEY) === 'collapsed'; } catch (e) { navState = false; } }
+    return navState;
+  }
+  function setNavCollapsed(yes) {
+    navState = !!yes;
+    try { window.localStorage.setItem(NKEY, navState ? 'collapsed' : 'expanded'); } catch (e) {}
+    hideTip();
+    if (typeof document !== 'undefined' && document.documentElement) document.documentElement.classList.toggle('wd-nav-collapsed', navState);
+  }
+  function navVals(self, t) {
+    var collapsed = navCollapsed();
+    return {
+      navExpanded: !collapsed,
+      navToggleLabel: collapsed ? 'Expand sidebar' : 'Collapse sidebar',
+      toggleNav: function () { setNavCollapsed(!navCollapsed()); self.forceUpdate(); },
+      themeIcon: t.dark ? ICONS.today : ICONS.moon
+    };
+  }
+  /* collapsed, the sidebar shows only icons, so each one names itself in a tooltip */
+  function hideTip() {
+    if (typeof document === 'undefined' || !document.getElementById) return;
+    var tip = document.getElementById('wd-tip');
+    if (tip) tip.remove();
+  }
+  function showTip(target) {
+    var item = target && target.closest && target.closest('.app-nav [data-tip]');
+    /* narrower windows have a top bar with written labels instead */
+    if (!item || !navCollapsed() || !window.matchMedia('(min-width: 860px)').matches) return;
+    var tip = document.getElementById('wd-tip');
+    if (!tip) {
+      tip = document.body.appendChild(document.createElement('div'));
+      tip.id = 'wd-tip'; tip.className = 'wd-tip'; tip.setAttribute('aria-hidden', 'true');
+    }
+    tip.textContent = item.getAttribute('data-tip');
+    var box = item.getBoundingClientRect();
+    tip.style.left = box.right + 10 + 'px';
+    tip.style.top = box.top + box.height / 2 + 'px';
+  }
+
+  /* values every page needs: the sidebar, and the quick capture and search dialog */
   function captureVals(self, d, t) {
     var cap = self.state.cap || { open: false, tab: 'capture', kind: 'doubt', text: '', to: '', task: '', learning: false, msg: '', q: '' };
     function set(p) { self.setState({ cap: Object.assign({}, cap, p) }); }
@@ -775,7 +839,7 @@
         if ((b.name + ' ' + b.els.map(function (e) { return e.text; }).join(' ')).toLowerCase().indexOf(q) >= 0) push('Board', b.name, 'Canvas', 'canvas', 'Canvas.dc.html', b.id);
       });
     }
-    return {
+    return Object.assign(navVals(self, t), {
       capOpen: cap.open,
       isCapture: cap.tab === 'capture',
       isSearch: cap.tab === 'search',
@@ -829,7 +893,7 @@
         else if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'f' || ev.key === 'F') && ev.shiftKey) { ev.preventDefault(); set({ open: true, tab: 'search', msg: '' }); }
       },
       capYes: true
-    };
+    });
   }
 
 
@@ -910,6 +974,69 @@
       setTimeout(function () { cancel.focus(); }, 0);
     });
   }
+
+  /* ---------- pictures on canvas boards ----------
+     Each is stored once, named by its content, outside the data file: in <storage folder>/Images on the
+     desktop and in IndexedDB in a browser. They are never deleted, so old backups keep working. */
+  var IMG_TYPES = { png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', bmp: 'image/bmp' };
+  var IMG_NAME = /^[a-f0-9]{32,64}\.(png|jpg|gif|webp|svg|bmp)$/;
+  function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join(''); }
+  function toBase64(buf) { var u = new Uint8Array(buf), s = ''; for (var i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); }
+  function fromBase64(text) { var s = atob(text), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer; }
+  function browserImages(mode, run) {
+    return new Promise(function (resolve, reject) {
+      var open = indexedDB.open('dayplait-images', 1);
+      open.onupgradeneeded = function () { open.result.createObjectStore('files'); };
+      open.onerror = function () { reject(open.error); };
+      open.onsuccess = function () {
+        var db = open.result, tx = db.transaction('files', mode), req = run(tx.objectStore('files'));
+        tx.oncomplete = function () { db.close(); resolve(req.result); };
+        tx.onerror = tx.onabort = function () { db.close(); reject(tx.error); };
+      };
+    });
+  }
+  function storeImage(name, buf) {
+    var B = desktopB();
+    if (B) return B.saveImage(name, toBase64(buf));
+    return browserImages('readwrite', function (s) { return s.put(new Blob([buf], { type: IMG_TYPES[name.split('.')[1]] }), name); });
+  }
+  var images = {
+    valid: function (name) { return IMG_NAME.test(name); },
+    /* save a picture of one of the types above; resolves to its name */
+    put: function (blob, ext) {
+      return blob.arrayBuffer().then(function (buf) {
+        return crypto.subtle.digest('SHA-256', buf).then(function (digest) {
+          var name = hex(digest) + '.' + ext;
+          return storeImage(name, buf).then(function () { return name; });
+        });
+      });
+    },
+    /* resolves to the picture, or null if there is none */
+    get: function (name) {
+      if (!IMG_NAME.test(name)) return Promise.resolve(null);
+      var B = desktopB();
+      var got = B ? B.readImage(name).then(function (buf) { return new Blob([buf], { type: IMG_TYPES[name.split('.')[1]] }); })
+        : browserImages('readonly', function (s) { return s.get(name); });
+      return got.then(function (blob) { return blob || null; }, function () { return null; });
+    },
+    /* the names used anywhere in the data */
+    names: function (d) {
+      var seen = {};
+      objs(d && d.boards).concat(objs(d && d.templates)).forEach(function (b) { objs(b.els).forEach(function (e) { if (e.type === 'image' && IMG_NAME.test(e.asset)) seen[e.asset] = 1; }); });
+      return Object.keys(seen);
+    },
+    /* { name: base64 } for every picture the data uses, to put in a backup or board file */
+    pack: function (d) {
+      var out = {};
+      return Promise.all(images.names(d).map(function (name) {
+        return images.get(name).then(function (blob) { return blob && blob.arrayBuffer().then(function (buf) { out[name] = toBase64(buf); }); });
+      })).then(function () { return out; });
+    },
+    unpack: function (map) {
+      var names = isObj(map) ? Object.keys(map).filter(function (n) { return IMG_NAME.test(n) && typeof map[n] === 'string'; }) : [];
+      return names.reduce(function (done, name) { return done.then(function () { return storeImage(name, fromBase64(map[name])); }); }, Promise.resolve());
+    }
+  };
 
   /* ---------- Excalidraw libraries (.excalidrawlib) ---------- */
   var LKEY = 'dayplait-libs-v1';
@@ -1007,6 +1134,7 @@
       libs.importFiles(e.dataTransfer.files).then(function (res) {
         var ok = res.filter(function (r) { return r.ok; });
         if (ok.length) toast('Imported ' + ok.map(function (r) { return r.name + ' (' + r.count + ')'; }).join(', ') + '. Open Canvas, then Library, to use ' + (ok.length > 1 ? 'them' : 'it') + '.');
+        else if (/^image\//.test((e.dataTransfer.files[0] || {}).type || '')) toast('To add a picture, open Canvas and drop it there.');
         else toast('Could not import: ' + (res[0] ? res[0].error : 'no file'));
       });
     });
@@ -1017,8 +1145,8 @@
     PILL: PILL, STATUS_LABEL: STATUS_LABEL, groupOpenByPerson: groupOpenByPerson, nextTaskId: nextTaskId,
     dayKey: dayKey, todayKey: todayKey, addDays: addDays, keyToDate: keyToDate, fmtDay: fmtDay, fmtLong: fmtLong, fmtDateTime: fmtDateTime,
     ageDays: ageDays, ageLabel: ageLabel, weekStart: weekStart, clone: clone,
-    setFocus: setFocus, takeFocus: takeFocus, people: people, setTaskStatus: setTaskStatus, removeTask: removeTask, weekStats: weekStats,
-    isBackup: isBackup, confirm: confirmDialog, flush: flush, status: status, recover: recover, snapshot: snapshot, segs: segs, mdBlocks: mdBlocks, standup: standup,
+    setFocus: setFocus, takeFocus: takeFocus, navCollapsed: navCollapsed, setNavCollapsed: setNavCollapsed, people: people, setTaskStatus: setTaskStatus, removeTask: removeTask, weekStats: weekStats,
+    isBackup: isBackup, images: images, confirm: confirmDialog, flush: flush, status: status, recover: recover, snapshot: snapshot, segs: segs, mdBlocks: mdBlocks, standup: standup,
     exportMarkdown: exportMarkdown, download: download, taskDates: taskDates, TAG_BG: TAG_BG, askReason: askReason, libs: libs, toast: toast, reloadFromStorage: reloadFromStorage, resetAll: resetAll, copyText: copyText, captureVals: captureVals, replaceAll: replaceAll,
     exportNotesToFolder: function () {
       if (typeof window !== 'undefined' && window.TauriBridge && typeof window.TauriBridge.exportNotesToMarkdownFolder === 'function') {

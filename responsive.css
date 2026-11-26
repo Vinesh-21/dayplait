@@ -88,10 +88,38 @@ html, body {
   font-weight: 300;
   font-size: 26px;
   letter-spacing: -0.3px;
-  padding: 0 10px 20px;
+  padding-left: 10px;
   user-select: none;
   color: inherit;
 }
+
+/* the name and the button that collapses the sidebar */
+.app-nav .nav-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-bottom: 20px;
+}
+
+.app-nav .nav-toggle {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.app-nav .nav-toggle:hover { background: rgba(140, 130, 122, 0.16); }
+.app-nav .nav-toggle:focus-visible { outline: 2px solid #6965db; outline-offset: 2px; }
+
+/* shown in place of the text when the sidebar is collapsed */
+.app-nav .nav-icon { display: none; }
 
 .app-nav .nav-links {
   display: flex;
@@ -215,6 +243,9 @@ html, body {
     -webkit-backdrop-filter: blur(12px);
   }
 
+  .app-nav .nav-head { padding-bottom: 0; }
+  .app-nav .nav-toggle { display: none; }
+
   .app-nav .brand-title {
     padding: 0 !important;
     font-size: 22px !important;
@@ -327,13 +358,14 @@ input, select, textarea { max-width: 100%; }
     padding: 20px 12px;
   }
   .app-nav .nav-hint { display: none; }
-  .app-nav .brand-title { font-size: 22px; padding-bottom: 14px; }
+  .app-nav .brand-title { font-size: 22px; }
+  .app-nav .nav-head { padding-bottom: 14px; }
 }
 
 /* Short windows: keep the sidebar usable by letting it scroll */
 @media (min-width: 860px) and (max-height: 640px) {
   .app-nav .nav-spacer { min-height: 8px; }
-  .app-nav .brand-title { padding-bottom: 8px; }
+  .app-nav .nav-head { padding-bottom: 8px; }
 }
 
 /* Top bar mode (below 860px): keep the buttons from overflowing */
@@ -447,3 +479,26 @@ html.wd-dark .wd-ask-ok { background: #fafaf9; color: #0c0a09; }
 /* the logo beside the name */
 .app-nav .brand-title { display: flex; align-items: center; gap: 9px; }
 .app-nav .brand-title img { flex: 0 0 auto; display: block; }
+
+/* ==========================================================================
+   Collapsed sidebar: an icon rail. Narrower windows keep the top bar.
+   ========================================================================== */
+@media (min-width: 860px) {
+  .app-nav { transition: width 0.15s ease, min-width 0.15s ease, max-width 0.15s ease; }
+
+  html.wd-nav-collapsed .app-nav { width: 68px; min-width: 68px; max-width: 68px; padding-left: 10px; padding-right: 10px; }
+  html.wd-nav-collapsed .app-nav .nav-head { flex-direction: column; gap: 10px; }
+  html.wd-nav-collapsed .app-nav .brand-title { padding: 0; gap: 0; }
+  /* out of sight but still read by screen readers */
+  html.wd-nav-collapsed .app-nav .brand-name,
+  html.wd-nav-collapsed .app-nav .nav-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  html.wd-nav-collapsed .app-nav .nav-icon { display: block; flex: 0 0 auto; }
+  /* the current page has its own border; the others get a clear one so all are the same height */
+  html.wd-nav-collapsed .app-nav .nav-links a { justify-content: center; border: 1px solid transparent; padding: 9px 0 !important; gap: 0 !important; }
+  html.wd-nav-collapsed .app-nav .nav-footer button { padding: 0 !important; }
+  html.wd-nav-collapsed .app-nav .nav-hint { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .app-nav { transition: none; } }
+
+.wd-tip { position: fixed; z-index: 4600; transform: translateY(-50%); pointer-events: none; white-space: nowrap; padding: 6px 10px; border-radius: 8px; border: 1px solid #57534e; background: #292524; color: #fff; font: 500 13px/1.3 Inter, sans-serif; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25); }
+

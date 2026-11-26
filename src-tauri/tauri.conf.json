@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Dayplait",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "identifier": "io.github.vinesh-21.dayplait",
   "build": {
     "frontendDist": "../dist",
@@ -33,6 +33,11 @@
     "targets": ["app"],
     "license": "MIT",
     "copyright": "Copyright (c) 2026 Vinesh_SR",
+    "publisher": "Vinesh_SR",
+    "homepage": "https://github.com/Vinesh-21/dayplait",
+    "category": "Productivity",
+    "shortDescription": "Plan your day: tasks, questions, notes and a whiteboard, kept on your computer.",
+    "macOS": { "signingIdentity": "-" },
     "resources": {
       "../LICENSE": "LICENSE",
       "../THIRD-PARTY-NOTICES.md": "THIRD-PARTY-NOTICES.md"

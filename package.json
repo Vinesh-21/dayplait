@@ -1,12 +1,12 @@
 {
   "name": "dayplait",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Dayplait: a personal work planner with tasks, doubts, notes and a whiteboard.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test tests/storage.test.js tests/data.test.js tests/canvas.test.js tests/runtime.test.js",
+    "test": "node --test tests/storage.test.js tests/data.test.js tests/canvas.test.js tests/runtime.test.js tests/images.test.js tests/arrows.test.js",
     "tauri": "tauri",
     "tauri:build": "PATH=\"$HOME/.cargo/bin:$PATH\" tauri build && mkdir -p src-tauri/target/release/bundle/dmg && hdiutil create -volname Dayplait -srcfolder src-tauri/target/release/bundle/macos/Dayplait.app -ov -format UDZO \"src-tauri/target/release/bundle/dmg/Dayplait_${npm_package_version}_$(uname -m).dmg\""
   },

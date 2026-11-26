@@ -4,25 +4,38 @@
 
 A free, open-source desktop app that keeps your working day in one place. It runs on your own computer: no account, no server, and it sends your data nowhere.
 
-![Today page with the day's plan, open questions and standup summary](docs/today.png)
+![Today page with the day's plan, open questions and standup summary](docs/images/today.png)
 
 ## What it does
 - **Today:** plan the day, note unplanned work and write a day log. Unfinished items carry over.
 - **Tasks:** a board and a list, with dates, progress logs and a reason whenever something is blocked.
 - **Doubts:** questions you are waiting on, grouped by person, with a ready-made nudge message.
 - **Notes:** Markdown notes with tags and links to other notes and tasks.
-- **Canvas:** an Excalidraw-style whiteboard that imports `.excalidrawlib` libraries.
+- **Canvas:** an Excalidraw-style whiteboard with boards and collections, layers and groups, images, arrows that stay attached to shapes, PNG and SVG export, and `.excalidrawlib` libraries.
 - **Review:** a weekly summary and a standup draft.
 - **Assistant:** a preview of a planned voice and chat helper. It is a mock and changes nothing.
 
-![Canvas page with a flow diagram](docs/canvas.png)
+![Canvas page with a flow diagram](docs/images/canvas.png)
+
+## How to use it
+The [usage guide](docs/USAGE.md) goes through every page: what each button does, when you would use it and how the pages connect.
 
 ## Download
-Get the latest installer for macOS or Windows from the [Releases](../../releases) page.
-The builds are not code-signed. On macOS, right-click the app and choose Open the first time. On Windows, choose More info, then Run anyway.
+Get the latest installer from the [Releases](../../releases/latest) page.
+
+| System | File | Needs |
+|---|---|---|
+| macOS (Apple Silicon and Intel) | `Dayplait_<version>_universal.dmg` | macOS 10.13 or later |
+| Windows | `Dayplait_<version>_x64-setup.exe` | 64-bit Windows 10 or 11 |
+
+**macOS:** open the disk image and drag Dayplait onto Applications. The app is not notarised by Apple, so the first launch is blocked. Open **System Settings → Privacy & Security**, scroll down and choose **Open Anyway** (on older versions, right-click the app and choose Open).
+
+**Windows:** run the setup file. It installs for your account only, so it does not ask for administrator rights, and fetches Microsoft's WebView2 runtime if it is missing. The installer is not code-signed: if SmartScreen appears, choose **More info**, then **Run anyway**.
+
+`SHA256SUMS.txt` on each release lists the checksums of the installers.
 
 ## Storage
-Open **Settings** in the app to choose where `dayplait-data.json` is kept. Exports go to `Exports/`, note files to `Notes/`, Excalidraw libraries (`.excalidrawlib`) to `Libraries/` and backups to `Backups/` inside that folder.
+Open **Settings** in the app to choose where `dayplait-data.json` is kept. Exports go to `Exports/`, note files to `Notes/`, Excalidraw libraries (`.excalidrawlib`) to `Libraries/` and backups to `Backups/` inside that folder. Images added to the canvas are kept in `Images/`, so move that folder together with the data file. A JSON export from Review includes them.
 
 Dayplait protects that file:
 - If it cannot be read, or the folder is unavailable, the app says so and writes nothing.
@@ -42,13 +55,16 @@ Download a library from <https://libraries.excalidraw.com>, then drop the file o
 npm install
 npm run dev            # web preview at http://localhost:5173 (data kept in the browser)
 npm run tauri -- dev   # desktop app with live reload (needs Rust)
-npm run tauri -- build # build an installer for your OS
+npm run tauri -- build --bundles dmg   # build an installer (Windows: --bundles nsis)
 npm test               # data, canvas and page runtime tests
 cargo test --manifest-path src-tauri/Cargo.toml   # storage backend tests (run npm run build first)
 ```
 
 ## Release
-Push a tag such as `v0.3.0`. The workflow in `.github/workflows/release.yml` builds macOS (Apple Silicon and Intel) and Windows installers and attaches them to a GitHub release.
+1. Set the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`.
+2. Add the changes to `CHANGELOG.md` and write the release notes in `docs/releases/v<version>.md`.
+3. Optionally run the **Build and release** workflow by hand to check that the installers build; this publishes nothing.
+4. Push a tag such as `v0.4.0`. The workflow tests and builds on macOS and Windows and, if both succeed, publishes the release with its installers and checksums.
 
 ## Contributing
 Bug reports and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md). To report a security problem, follow [SECURITY.md](SECURITY.md).

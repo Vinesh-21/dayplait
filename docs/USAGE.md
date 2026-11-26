@@ -1,0 +1,453 @@
+# Using Dayplait
+
+This guide goes through the app page by page. The pictures use made-up sample data. For each part it says **when you would use it**, what its buttons do and **where it connects** to other pages.
+
+- [First start](#first-start)
+- [How the pages fit together](#how-the-pages-fit-together)
+- [On every page](#on-every-page)
+- [Today](#today) · [Tasks](#tasks) · [Doubts](#doubts) · [Notes](#notes) · [Canvas](#canvas) · [Assistant](#assistant) · [Review](#review) · [Settings](#settings)
+- [Daily routines](#daily-routines)
+- [When something goes wrong](#when-something-goes-wrong)
+
+## First start
+
+The desktop app asks where to keep your data. Everything is stored in one file, `dayplait-data.json`, in that folder.
+
+![The first-start screen asking where to keep your data](images/first-start.png)
+
+| Button | Use it when |
+|---|---|
+| **Choose folder…** | You want the data in a synced or backed-up place such as iCloud Drive or Dropbox. |
+| **Use the default location** | You just want to start. You can move it later in [Settings](#settings). |
+
+A new workspace starts empty. A good first step is to add two or three tasks on the [Tasks](#tasks) page, then pull them into [Today](#today).
+
+## How the pages fit together
+
+**Tasks are the centre.** A task can have a place in a day's plan, progress log entries, doubts, notes and canvas boards. Each task gets a number such as `TASK-101`, and a number is never reused.
+
+```mermaid
+flowchart LR
+  Capture([Quick capture]) --> Tasks
+  Capture --> Doubts
+  Capture --> Notes
+  Capture --> Today
+  Tasks -- Add to today --> Today
+  Today -- tick off --> Tasks
+  Tasks <--> Doubts
+  Tasks <--> Notes
+  Tasks <--> Canvas
+  Today --> Review
+  Doubts --> Today
+  Notes --> Today
+```
+
+| When you… | …this also happens |
+|---|---|
+| Tick a task's plan item on Today | The task becomes **Done**. Unticking it makes it **In progress** again. |
+| Set a task to **Done** on Tasks | Its plan items for today and later are ticked. Past days keep their own record. |
+| Mark a task **Blocked** | You must give a reason. It is saved in the task's progress log and appears under Blockers in the standup. |
+| Take a task out of today's plan | You must give a reason, saved in the task's progress log. |
+| Leave a plan item unfinished | It appears on the next day marked **Carried over**. The earlier day still shows it as not done. |
+| Add a doubt and name a person | It appears under that person on Doubts, in **Waiting on** on Today and in the standup's blockers. |
+| Link a board or note to a task | It appears on that task. |
+| Delete a task | Its progress log is deleted and it leaves today's plan. Its doubts, notes and boards are kept, without the link. Past days keep their record. |
+
+## On every page
+
+### Sidebar
+
+| Button | What it does | Use it when |
+|---|---|---|
+| Page names | Opens that page. | |
+| **Collapse sidebar** (icon beside the name) | Shrinks the sidebar to icons. Hover an icon to see its name. The choice is remembered. | You want more room, especially on the canvas. |
+| **Quick capture** (`Ctrl`/`Cmd` + `K`) | Opens a small form without leaving the page. | Something comes up and you want to record it before you forget. |
+| **Search** (`Ctrl`/`Cmd` + `Shift` + `F`) | Searches the whole workspace. | You remember a word but not where you wrote it. |
+| **Dark mode** / **Light mode** | Switches the theme. | |
+
+On a narrow window the sidebar becomes a bar along the top.
+
+![The sidebar collapsed to icons](images/sidebar-collapsed.png)
+
+### Quick capture
+
+Pick what you are recording, type it and press **Add**. The window stays open so you can add several in a row.
+
+![Quick capture with a doubt being added](images/quick-capture.png)
+
+| Kind | Extra fields | Where it goes | Typical use |
+|---|---|---|---|
+| **Doubt** | Ask whom, Task, Learning question | Doubts | "I need to ask Ravi about this." |
+| **Note** | Task | Notes | An idea or detail to write up later. |
+| **Progress log** | Task (required) | That task's progress log | "Found the cause of the bug." |
+| **Unplanned** | Reason | Today's plan, marked Unplanned | An urgent request interrupted you. |
+| **Task** | | Tasks, in To do | New work to schedule later. |
+
+### Search
+
+Searches task titles and descriptions, progress logs, doubts and answers, notes and their tags, and canvas board names and text. Selecting a result opens that page on that item. A doubt linked to a task opens the task. Up to 12 results are shown.
+
+![Search results across tasks, doubts, notes and boards](images/search.png)
+
+## Today
+
+**Use it for:** deciding what to do today, keeping track of what actually happened, and preparing your standup.
+
+![The Today page with the day's plan, waiting-on list and standup summary](images/today.png)
+
+### Today's plan
+
+| Control | What it does |
+|---|---|
+| Checkbox | Marks the item done. For a task, the task is marked Done too. |
+| Label beside the title | The task number or the reason for unplanned work, with the task's date if it has one. |
+| Coloured tag | **Done**, **Unplanned**, **Carried over**, or the task's status. |
+| **↑** / **↓** | Reorders the plan, so the most important work is on top. |
+| **✕** | For a task: moves it out of today, asking why. For unplanned work: removes it after asking you to confirm. |
+| **Fill from in-progress tasks** (top of page) | Adds every task that is In progress and not yet planned. Use it as a quick start to the day. |
+
+### Add to today
+- **A task button:** click any open task to plan it.
+- **What came up + Reason + Add unplanned:** record work that was not planned (urgent bug, meeting, helping someone, other). These reasons are counted on [Review](#review), which shows what keeps interrupting you.
+
+### Day log
+Free text for today: what happened and what to remember. It is saved as you type. Earlier days' logs are shown day by day on [Review](#review) and included in both exports.
+
+### Waiting on
+**Use case:** see at a glance who owes you an answer. One card per person with open doubts, showing how many and how old the oldest is. **Nudge** appears when a question has waited two days or more. Selecting a card opens [Doubts](#doubts).
+
+### Standup summary
+
+| Button | What it does |
+|---|---|
+| **Generate** | Writes **Yesterday** (what you finished and logged on your last active day), **Today** (unticked plan items) and **Blockers** (blocked tasks with their reason, and doubts waiting on someone). |
+| **⋯ → Copy to clipboard** | Copies the text, ready to paste into your team chat. |
+
+You can edit the text before copying it.
+
+![A generated standup summary and the day log](images/today-standup.png)
+
+### Recent notes
+Your three most recently changed notes. Selecting one opens it on [Notes](#notes).
+
+## Tasks
+
+**Use it for:** everything about a piece of work, from the first idea to done. Switch between **Board** and **List** at the top.
+
+### Board view
+**Use case:** see the state of all your work at once.
+
+| Control | What it does |
+|---|---|
+| **New task title + Add** | Creates a task in To do. |
+| Columns | **To do**, **In progress**, **Blocked**, **Done**, with a count. |
+| Drag a card | Changes its status. Dropping it on Blocked asks for the reason. |
+| Status list on a card | Same as dragging, for the keyboard or a small screen. |
+| **Open** | Shows the task in List view with all its details. |
+
+A card also shows how many open doubts it has and its date, including **overdue**.
+
+![The task board with four status columns](images/tasks-board.png)
+
+### List view
+**Use case:** work on one task and keep its history. Pick a task on the left.
+
+![One task with its status, dates and working notes](images/tasks-list.png)
+
+**Details**
+
+| Control | What it does |
+|---|---|
+| **Task title**, **Status** | Edit them directly. |
+| **Link** | Keep the ticket number or web address with the task. |
+| **No date / Date / Range** | Give a due date or a period. A label shows Overdue, Due today, Ends today, Starts tomorrow, Due tomorrow or In progress window. |
+| **Working notes** | What the task is and what you have tried. |
+| **Add to today** / **Move out of today's plan** | Plans or unplans it. Moving out asks for a reason. |
+| **Delete task** | Deletes it after asking. See [what is kept](#how-the-pages-fit-together). |
+
+**Progress log.** **Use case:** a dated record you can reread in a week, or quote in a standup or review. Type an update and press **Log progress**. Writing `#TASK-123` makes a link to that task. The **✕** deletes an entry.
+
+**Doubts on this task.** **Use case:** keep open questions next to the work they hold up. Add a doubt, who to ask (separate names with commas) and whether it is a **Learning** question. **Mark answered** or **Reopen** changes its state. The same doubt appears on [Doubts](#doubts), where you can record the answer.
+
+**Canvas boards.** Boards linked to this task, each with **Open board**. Link a board from the Boards panel on the [Canvas](#canvas).
+
+**Notes and details.** **Use case:** keep references for this task. Add a note, edit its title and details in place, **Open in library** to see it on [Notes](#notes), or **Delete** it.
+
+## Doubts
+
+**Use case:** questions you are waiting on, so none is forgotten and you know whom to chase.
+
+![Doubts grouped by person, with a nudge message ready to copy](images/doubts.png)
+
+### Adding a doubt
+**Write the doubt**, optionally **Ask whom** (one or several names), a **Task**, and **Learning** for things you want to understand rather than things blocking you. Press **Add doubt**.
+
+### Filters
+- **Open / Answered:** what is still waiting, or your record of answers.
+- **All doubts / Learning only:** your study list.
+
+Doubts are grouped by person. One asked to two people appears under both. Those without a name are under **Not asked yet**.
+
+### Buttons on a doubt
+
+| Button | What it does | Use it when |
+|---|---|---|
+| **Answer** → **Save answer** | Stores the answer and moves the doubt to Answered. | You got a reply and want to keep it. |
+| **Reopen** | Moves it back to Open. | The answer did not settle it. |
+| **Nudge** | Writes a polite reminder with the question, task and age. Edit it, then **Copy message**. Nothing is sent by the app. | It has been waiting too long. |
+| **Edit** | Changes the text, people, task or learning mark. | |
+| **Delete** | Removes it after asking. | |
+
+A task number written as `#TASK-123` links to that task.
+
+## Notes
+
+**Use case:** a small linked knowledge base for decisions, how-tos and meeting notes.
+
+![The note list beside the editor and preview](images/notes.png)
+
+### Note list
+- **Filter notes:** searches titles, text and tags.
+- **Tag buttons:** show one tag, or **All**.
+- Pinned notes come first, then the most recently changed.
+- **New note:** creates an empty note.
+
+### Editor
+
+| Control | What it does |
+|---|---|
+| **Title** | Also the name used by `[[links]]`. |
+| **Pin / Unpin** | Keeps important notes at the top. |
+| **Delete** | Removes the note after asking. |
+| **Tags** | Comma separated. |
+| **Linked task** | Shows this note on that task. |
+| **H1, H2, Bold, Code, Block, List, Check, Quote, [[ ]]** | Add that Markdown snippet at the end of the note, for you to edit. |
+| **Edit / Split / Preview** | Write, write beside the result, or read. |
+
+In the preview:
+- `[[Note title]]` opens that note, and creates it if it does not exist.
+- `#TASK-123` opens that task.
+- Checklist boxes can be ticked.
+
+**Linked from**, under a note, lists the notes that link to it.
+
+## Canvas
+
+**Use case:** sketching a design, flowchart or system, collecting screenshots and snippets, and thinking visually about a task.
+
+![A board with shapes, labelled arrows, a code block and a sticky note](images/canvas.png)
+
+### Screen layout
+
+| Where | What |
+|---|---|
+| Top left | Menu and the **Boards** button |
+| Top centre | Drawing tools |
+| Top right | **Export**, **Layers**, **Library** |
+| Left side | Style panel, shown while drawing or when something is selected |
+| Bottom left | Zoom out, reset, zoom in; undo, redo |
+| Bottom right | **Help and shortcuts** |
+
+**Scroll back to content** appears when you have scrolled away from your drawing.
+
+### Menu (☰)
+
+| Item | What it does |
+|---|---|
+| **Open file…** | Adds an image, an Excalidraw library or scene, or a saved board file. |
+| **Save board to file…** | Saves this board, with its images, to share or to move to another computer. |
+| **Export image…** | See [Export](#export). |
+| **Help** | Keyboard shortcuts. |
+| **Reset the canvas** | Clears the board. Click twice. Undo brings it back. |
+| Preferences | Light or dark, background colour, **Show grid**, **Snap to grid**. |
+
+### Boards panel
+**Use case:** one board per topic, grouped into collections.
+
+![The Boards panel with collections and templates](images/canvas-boards.png)
+
+| Control | What it does |
+|---|---|
+| **Linked task** | Shows this board on that task. |
+| **Duplicate** | Copies the board, to try another version. |
+| **Save as template** | Keeps this layout to start new boards from. |
+| **+ New board**, **+ New collection** | Create them. |
+| A board's name | Opens it. Click the open board's name (or press `F2`) to rename it. |
+| Drag a board | Moves it into, between or out of collections. `Alt` + arrow keys do the same. |
+| Folder icon | Collapses or expands a collection. |
+| **✕** | Deletes a board, or a collection (its boards are kept). |
+| **Templates** | Blank, Flowchart, System architecture, Brainstorm, Retro board, and your own. |
+
+### Tools
+
+| Key | Tool | Use it for |
+|---|---|---|
+| `H` | Hand | Moving around (or hold `Space`). |
+| `V` | Selection | Selecting, moving, resizing. |
+| `R` `D` `O` | Rectangle, diamond, ellipse | Boxes, decisions, start and end points. |
+| `A` `L` | Arrow, line | Connections and flows. |
+| `P` | Draw | Freehand. |
+| `T` | Text | Labels and headings. |
+| `S` | Sticky note | Quick ideas. |
+| `C` | Code block | Snippets with highlighting. Longer code opens with **More…**. |
+| `E` | Eraser | Removing what you touch. |
+| `Q` | Keep tool active | Drawing several of the same thing. |
+
+**More options (⋮):** Library, grid, snapping to the grid, keep tool active, **Fit everything** (`Shift` + `1`) and **Fit selection** (`Shift` + `2`).
+
+### Selecting and arranging
+- Click an object, or drag a box around several. `Shift` + click adds or removes.
+- Drag to move; `Alt` + drag copies; arrow keys nudge.
+- `Ctrl`/`Cmd` + `C`, `X`, `V` copy, cut and paste; `D` duplicates; `Delete` removes; `Z` undoes.
+- `Ctrl`/`Cmd` + `G` groups; add `Shift` to ungroup. In a group, `Ctrl`/`Cmd` + click picks one member.
+
+### Style panel
+Only what applies to the selection is shown: **Stroke**, **Background**, **Fill style**, **Stroke width**, **Stroke style**, **Edges**, **Font**, **Font size**, **Opacity**, **Layers** (back, backward, forward, front), **Align**, **Group**, and **Duplicate** / **Delete**.
+
+![An arrow selected, with the style panel and arrowhead choices](images/canvas-arrow.png)
+
+### Writing text
+- Double-click anywhere inside a rectangle, diamond or ellipse to write in its centre.
+- Double-click a line or arrow to label its middle. The label moves with it.
+- Double-click empty space, or use `T`, for free text. Drag a handle of free text to change its size.
+- Press `Enter` to edit the selected object; `Esc` finishes.
+
+### Arrows and lines
+- Put either tip on a shape, sticky note, text, image or code block. The target is highlighted.
+- Near an edge the tip stays on that spot, and snaps to the middle of a side. Further inside, it follows the edge facing the other end.
+- Move or resize the object and the tip follows.
+- Drag a tip away, or drag the whole arrow on its own, to detach it. Hold `Shift`, `Ctrl` or `Cmd` while drawing to avoid attaching.
+- Drag the filled dot in the middle to bend it.
+- Under **Edges**, choose **One end** or **Both ends** for arrowheads.
+
+### Images
+Paste a copied image or image file, drag one onto the board, or use **Open file…**. One at a time, up to 20 MB, including SVG. Drag a corner to resize; drag an edge, or hold `Shift`, to stretch.
+
+### Layers panel
+**Use case:** controlling what is in front, and keeping a busy board organised. The top of the list is the front.
+
+![The Layers panel with a named group](images/canvas-layers.png)
+
+| Control | What it does |
+|---|---|
+| Click a layer | Selects it. `Cmd` (Mac) or `Ctrl` (Windows) + click, or `Shift` + click, selects several. |
+| Drag a layer | Reorders it, or moves it into or out of a group. |
+| Top buttons | To front, forward, backward, to back, group, ungroup, duplicate, delete. |
+| Group row | Select it, then click again (or press `F2`) to rename. |
+
+### Library
+**Use case:** reusing ready-made shapes and icons. Click an item to place it in the middle of the view, or drag it onto the board. **Import…** adds `.excalidrawlib` files, from [libraries.excalidraw.com](https://libraries.excalidraw.com) for example. You can search, expand or collapse libraries, and remove the ones you added.
+
+![The Library panel with built-in shapes](images/canvas-library.png)
+
+### Export
+
+| Choice | What you get |
+|---|---|
+| **Save as PNG** | A picture of the whole drawing, for documents and chats. |
+| **Save as SVG** | A scalable version that stays sharp at any size. |
+| **Copy PNG to clipboard** | Ready to paste elsewhere. |
+| **Choose an area…** | Drag a box around the part you want, adjust it, then save or copy. `Enter` saves a PNG; `Esc` cancels. |
+
+Files are saved in `Exports/` inside your storage folder.
+
+![The Export menu](images/canvas-export.png)
+
+![Choosing an area to export](images/canvas-crop.png)
+
+## Assistant
+
+**This page is a preview.** It shows how a voice and chat helper might work. Replies are simulated, and **nothing in your workspace is changed**.
+
+![The Assistant preview showing a proposed change](images/assistant.png)
+
+| Control | What it does |
+|---|---|
+| Suggestion buttons | Send an example request. |
+| Microphone | Tap twice to play a sample spoken request. It does not record you. |
+| Message box | Type a request; `Enter` sends, `Shift` + `Enter` starts a new line. |
+| Question cards | Answer, **Skip this**, or **Cancel request**. |
+| **Approve** / **Discard** | Show how you would confirm a change. |
+| **README** | Describes the planned design. |
+
+## Review
+
+**Use case:** looking back at a week, preparing a one-to-one, and backing up.
+
+![The weekly review with totals, day-by-day logs and reasons plans changed](images/review.png)
+
+| Part | What it shows or does |
+|---|---|
+| **Previous week**, **This week**, **Next week** | Chooses the week (Monday to Sunday). |
+| Totals | Plan items done, unplanned work, doubts asked and answered, progress logs written. |
+| **Day by day** | For each day: done, carried over and unplanned work, and that day's log. |
+| **Why plans changed** | Reasons for unplanned work, most common first. |
+
+### Backup
+
+| Control | What it does | Use it when |
+|---|---|---|
+| **Export → Export JSON** | Saves everything, including canvas images. | Making a full backup or moving to another computer. |
+| **Export → Export Markdown** | Saves day logs, tasks, doubts and notes as readable text (not boards). | Sharing or reading outside the app. |
+| **Restore from a JSON backup** | Choose a file. | Bringing a backup back. |
+| **Import pasted JSON** | The same, from pasted text. | You have the backup as text. |
+
+Restoring replaces all your data. It asks first and keeps a copy of what you had.
+
+## Settings
+
+### Storage folder (desktop app)
+
+| Button | What it does | Use it when |
+|---|---|---|
+| **Choose folder…** | Moves your data to another folder. If that folder already holds Dayplait data, that data is loaded instead. | Starting to sync between computers. |
+| **Use default location** | Returns to the app's own folder. | |
+| **Reload from folder** | Reads the file again. | It was changed by a sync service or another computer. |
+
+Inside the folder: `dayplait-data.json`, `Images/`, `Backups/`, `Exports/`, `Notes/` and `Libraries/`. Move the data file and `Images/` together.
+
+Do not edit on two computers at once. Changes are not merged.
+
+![Settings with the storage folder and backups](images/settings.png)
+
+### Other sections
+
+Backups, canvas libraries and notes as files appear in the desktop app.
+
+| Section | Button | What it does |
+|---|---|---|
+| Backups | **Show backups**, **Restore** | Daily copies for the last 14 days with changes, and copies made before anything is replaced or deleted. |
+| Canvas libraries | | Shows the folder to put `.excalidrawlib` files in. |
+| Notes as files | **Export notes as Markdown files** | Writes each note as a file in `Notes/`, replacing files with the same name. |
+| Your data | **Delete all data…**, then **Yes, delete everything** | Empties the workspace. The desktop app saves a backup first. |
+
+## Daily routines
+
+**Morning**
+1. Open **Today**. Unfinished work is already carried over.
+2. Press **Fill from in-progress tasks**, add anything else, and order the plan.
+3. Press **Generate** under Standup summary and copy it.
+4. Check **Waiting on** and nudge anyone who is overdue.
+
+**During the day**
+- `Ctrl`/`Cmd` + `K` for anything that comes up.
+- Log progress on the task as you learn things.
+- Mark tasks Blocked as soon as they are, with the reason.
+
+**End of the day**
+- Tick what is done and write a few lines in the day log.
+
+**End of the week**
+- Open **Review**, look at why plans changed, and export a JSON backup.
+
+## When something goes wrong
+
+![The recovery screen for a data file that cannot be opened](images/recovery.png)
+
+| You see | What it means | What to do |
+|---|---|---|
+| **Dayplait cannot open your data** | The folder is unavailable or the file is damaged. Nothing is changed or saved. | **Try again** or **Choose another folder…**. For a damaged file you can also use the app's own copy, restore a backup, or start empty; the damaged file is moved to `Backups/`. |
+| "Your latest changes could not be saved" | The file could not be written. | Check the folder and disk space, then **Try again**. |
+| "The data file was changed somewhere else" | Another computer or a sync service updated it. | That version was loaded. Yours is saved in `Backups/`. |
+
+To report a problem, use the project's Issues page. Never attach your own data file.

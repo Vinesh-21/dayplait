@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { page, storage, plain, day, data, task } = require('./helpers');
+const { page, backend, storage, plain, day, data, task } = require('./helpers');
 
 const open = (extra) => {
   const cache = storage({ 'dayplait-store-v1': JSON.stringify(data(extra)) });
@@ -106,4 +106,35 @@ test('only Dayplait backups are accepted', () => {
   const { WD } = open();
   assert.equal(WD.isBackup(data()), true);
   for (const bad of [null, [], {}, { tasks: [] }, { tasks: {}, notes: [] }, { tasks: [], notes: [], plan: 1 }]) assert.equal(WD.isBackup(bad), false);
+});
+
+test('the collapsed sidebar is remembered without touching the data', async () => {
+  const disk = backend({ file: JSON.stringify(data()) });
+  const cache = storage();
+  await page({ disk, cache }).settle();
+  const writes = disk.writes;
+  const first = page({ disk, cache });
+  await first.settle();
+  const shell = () => first.WD.captureVals({ state: {}, setState() {}, forceUpdate() {} }, first.WD.load(), first.WD.theme(false));
+  assert.equal(shell().navExpanded, true);
+  assert.equal(shell().navToggleLabel, 'Collapse sidebar');
+  shell().toggleNav();
+  await first.settle();
+  assert.equal(shell().navExpanded, false);
+  assert.equal(shell().navToggleLabel, 'Expand sidebar');
+  const next = page({ disk, cache });
+  await next.settle();
+  assert.equal(next.WD.navCollapsed(), true);
+  assert.equal(disk.writes, writes);
+  assert.doesNotMatch(disk.file, /dayplait-nav|collapsed/);
+});
+
+test('the Markdown export includes the day logs, oldest first', () => {
+  const { WD } = open();
+  const text = WD.exportMarkdown(Object.assign(data(), { dayLogs: { '2026-01-07': 'Shipped it.', '2026-01-05': 'Started.\nAsk Ravi.', '2026-01-06': '  ' } }));
+  const part = text.slice(text.indexOf('## Day logs'), text.indexOf('## Tasks'));
+  assert.ok(part.startsWith('## Day logs'), 'section missing');
+  assert.ok(part.indexOf('Started.\nAsk Ravi.') < part.indexOf('Shipped it.'));
+  assert.equal((part.match(/^### /gm) || []).length, 2);
+  assert.doesNotMatch(WD.exportMarkdown(data()), /## Day logs/);
 });

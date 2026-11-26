@@ -69,3 +69,83 @@ test('rotated shapes are hit and measured where they are drawn', () => {
   const line = { id: 'b', type: 'line', x: 0, y: 0, w: 200, h: 0, pts: [[0, 0], [200, 0]], a: Math.PI / 2 };
   assert.equal(c.hitTest(line, 100, 90, 2, T), true);
 });
+
+/* ---------- layers. Elements are listed bottom first, as they are drawn. "b:g" is element b in group g. ---------- */
+const make = (spec) => spec.split(' ').map((s) => { const [id, g] = s.split(':'); return Object.assign({ id, type: 'rect', x: 0, y: 0, w: 10, h: 10 }, g ? { g } : {}); });
+const show = (els) => (els ? els.map((e) => e.id + (e.g ? ':' + e.g : '')).join(' ') : els);
+
+test('a group is listed together, where its topmost member is', () => {
+  assert.equal(show(c.arrange(make('a:g b c:g d'))), 'b a:g c:g d');
+});
+
+test('forward and backward step over a whole group', () => {
+  assert.equal(show(c.stepLayers(make('a b:g c:g d'), ['a'], 'forward')), 'b:g c:g a d');
+  assert.equal(show(c.stepLayers(make('a b:g c:g d'), ['d'], 'backward')), 'a d b:g c:g');
+  assert.equal(show(c.stepLayers(make('a b:g c:g d'), ['b', 'c'], 'forward')), 'a d b:g c:g');
+});
+
+test('one member of a group moves only inside it', () => {
+  assert.equal(show(c.stepLayers(make('a b:g c:g d:g e'), ['b'], 'front')), 'a c:g d:g b:g e');
+  assert.equal(show(c.stepLayers(make('a b:g c:g e'), ['c'], 'forward')), 'a b:g c:g e');
+});
+
+test('to front, to back, and several at once', () => {
+  assert.equal(show(c.stepLayers(make('a b c d'), ['a', 'c'], 'front')), 'b d a c');
+  assert.equal(show(c.stepLayers(make('a b c d'), ['b', 'd'], 'back')), 'b d a c');
+  assert.equal(show(c.stepLayers(make('a b c d'), ['a', 'b'], 'forward')), 'c a b d');
+});
+
+test('dragging places layers above or below another', () => {
+  assert.equal(show(c.moveLayers(make('a b c'), ['a'], { id: 'c', place: 'above' })), 'b c a');
+  assert.equal(show(c.moveLayers(make('a b c'), ['c'], { id: 'a', place: 'below' })), 'c a b');
+  assert.equal(show(c.moveLayers(make('a b c d'), ['d', 'b'], { id: 'a', place: 'below' })), 'b d a c');
+  assert.equal(show(c.moveLayers(make('a b c'), ['c'], { end: true })), 'c a b');
+});
+
+test('dragging into a group joins it, and out of it leaves it', () => {
+  assert.equal(show(c.moveLayers(make('a b:g c:g d'), ['d'], { group: 'g', place: 'into' })), 'a b:g c:g d:g');
+  assert.equal(show(c.moveLayers(make('a b:g c:g d'), ['a'], { id: 'b', place: 'above' })), 'b:g a:g c:g d');
+  assert.equal(show(c.moveLayers(make('a:g b:g c:g d'), ['b'], { id: 'd', place: 'above' })), 'a:g c:g d b');
+});
+
+test('a group left with one member is no longer a group', () => {
+  assert.equal(show(c.moveLayers(make('a b:g c:g'), ['c'], { id: 'a', place: 'below' })), 'c a b');
+});
+
+test('a whole group moves together and stays a group', () => {
+  assert.equal(show(c.moveLayers(make('a b:g c:g d'), ['b', 'c'], { id: 'd', place: 'above' })), 'a d b:g c:g');
+  assert.equal(show(c.moveLayers(make('a b:g c:g d'), ['b', 'c'], { id: 'a', place: 'below' })), 'b:g c:g a d');
+});
+
+test('a drag that changes nothing says so, and never alters the original', () => {
+  const els = make('a b:g c:g d');
+  assert.equal(c.moveLayers(els, ['a'], { id: 'a', place: 'above' }), null);
+  assert.equal(c.moveLayers(els, ['d'], { id: 'c', place: 'above' }) !== null, true);
+  assert.equal(c.moveLayers(els, ['a'], { group: 'g', place: 'below' }), null);
+  assert.equal(c.moveLayers(els, ['b', 'c'], { group: 'g', place: 'into' }), null);
+  c.moveLayers(els, ['d'], { group: 'g', place: 'into' });
+  assert.equal(show(els), 'a b:g c:g d');
+});
+
+/* a group's name is kept on its members, so it travels with them */
+const named = () => make('a b:g c:g d:h e:h').map((e) => Object.assign(e, e.g ? { gn: e.g === 'g' ? 'Header' : 'Footer' } : {}));
+const withNames = (els) => els.map((e) => e.id + (e.gn ? '=' + e.gn : '')).join(' ');
+
+test('a layer takes the name of the group it joins, and drops it on leaving', () => {
+  assert.equal(withNames(c.moveLayers(named(), ['a'], { group: 'g', place: 'into' })), 'b=Header c=Header a=Header d=Footer e=Footer');
+  assert.equal(withNames(c.moveLayers(named(), ['d'], { id: 'b', place: 'above' })), 'a b=Header d=Header c=Header e');
+  assert.equal(withNames(c.moveLayers(named(), ['c'], { id: 'a', place: 'below' })), 'c a b d=Footer e=Footer');
+});
+
+test('moving a whole group keeps its name', () => {
+  assert.equal(withNames(c.moveLayers(named(), ['b', 'c'], { id: 'a', place: 'below' })), 'b=Header c=Header a d=Footer e=Footer');
+});
+
+test('group names are kept only on grouped elements, as short text', () => {
+  const el = (extra) => c.cleanEl(Object.assign({ id: 'x', type: 'rect', x: 0, y: 0, w: 1, h: 1 }, extra));
+  assert.equal(el({ g: 'g1', gn: 'Title' }).gn, 'Title');
+  assert.equal(el({ gn: 'Title' }).gn, undefined);
+  assert.equal(el({ g: 'g1', gn: { a: 1 } }).gn, undefined);
+  assert.equal(el({ g: 'g1', gn: '   ' }).gn, undefined);
+  assert.equal(el({ g: 'g1', gn: 'x'.repeat(500) }).gn.length, 80);
+});

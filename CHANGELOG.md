@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.4.0 - 2026-11-26
+
+The first release with installers.
+
+### Added
+- The sidebar can be collapsed to icons, with a tooltip on each. The choice is remembered.
+- A Layers panel on the canvas to reorder, group and duplicate what is on a board. Groups can be renamed.
+- Images on the canvas, including SVG: paste, drop or open one at a time, and resize it.
+- Export a chosen area of a board. Drag a handle to resize text.
+- Either end of a line or arrow attaches to an object and follows it when it moves.
+- Arrows can have a head at both ends.
+- Double-click a line, an arrow or anywhere inside a shape to write on it.
+- A setup program for Windows and a disk image for macOS.
+- A page-by-page usage guide in `docs/USAGE.md`.
+
+### Changed
+- Canvas boards, collections and templates moved from the menu to their own collapsible Boards panel.
+- Board and collection names are edited in place, and boards are dragged between collections.
+- Bringing forward and sending backward now step over whole groups, and duplicates appear just above their originals.
+
+### Fixed
+- The canvas menu closed as soon as you clicked the board name box or the linked task list.
+- Deleting a board other than the open one no longer switches to another board.
+- Task titles in Today's plan were squeezed to one letter per line on narrow windows, and to a thin column on wider ones.
+- Earlier day logs could not be read in the app and were missing from the Markdown export. Review now shows them.
+- The canvas help listed connecting arrows twice.
+- Canvas tools were cut off the toolbar on smaller windows or with a side panel open. It now moves to its own row.
+- The Done column of the task board was cut off at common window sizes.
+- Library items with long names or wide shapes spilled out of the Library panel.
+
 ## 0.3.0
 
 First release as Dayplait, under the MIT License.

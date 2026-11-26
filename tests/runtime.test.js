@@ -59,3 +59,73 @@ test('nothing is loaded from other websites', () => {
     assert.doesNotMatch(source(f), /(src|href)="https?:|url\(['"]?https?:/, f);
   }
 });
+
+test('every page has the same sidebar and head script', () => {
+  const pages = fs.readdirSync(root).filter((f) => f.endsWith('.dc.html'));
+  const part = (p, re) => { const m = re.exec(source(p)); assert.ok(m, p); return m[0]; };
+  for (const re of [/<nav class="app-nav"[\s\S]*?<\/nav>/, /<script>try\{[\s\S]*?<\/script>/]) {
+    const first = part(pages[0], re);
+    for (const p of pages) assert.equal(part(p, re), first, p);
+  }
+  const nav = part(pages[0], /<nav class="app-nav"[\s\S]*?<\/nav>/);
+  // collapsed, an icon is all that shows, so each control needs a tooltip and text for screen readers
+  for (const control of nav.match(/<(a|button)\b[\s\S]*?<\/\1>/g)) {
+    assert.match(control, /data-tip="[^"]+"/);
+    assert.match(control, /class="nav-label"|aria-label="/);
+  }
+  assert.match(part(pages[0], /<script>try\{[\s\S]*?<\/script>/), /dayplait-nav[\s\S]*wd-nav-collapsed/);
+});
+
+/* the canvas page's own logic, run against a stand-in store */
+function canvasPage(ids) {
+  const d = { tasks: [], boards: ids.map((id) => ({ id, name: id, els: [], links: [] })) };
+  let made = 0;
+  const WD = { load: () => d, save() {}, isDark: () => false, theme: () => ({}), nav: () => [], captureVals: () => ({}), uid: (p) => p + '-new' + (++made), takeFocus: () => null, onChange() {} };
+  const context = vm.createContext({
+    WD, window: {}, setTimeout() {},
+    DCLogic: class { constructor(props) { this.props = props; } setState(s) { Object.assign(this.state, s); } forceUpdate() {} }
+  });
+  const script = [...source('Canvas.dc.html').matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((s) => s.includes('class Component'));
+  const page = vm.runInContext(script + '\nnew Component({})', context);
+  const api = () => { page.renderVals(); return page.curApi; };
+  return { api, data: d, open: () => api().boards.filter((b) => b.current).map((b) => b.id).join(), all: () => d.boards.map((b) => b.id).join() };
+}
+
+test('deleting another board leaves the open board open', () => {
+  const p = canvasPage(['one', 'two', 'three']);
+  p.api().switchBoard('three');
+  p.api().deleteBoard('two');
+  assert.equal(p.all(), 'one,three');
+  assert.equal(p.open(), 'three');
+});
+
+test('deleting the open board opens the first one left', () => {
+  const p = canvasPage(['one', 'two', 'three']);
+  p.api().switchBoard('two');
+  p.api().deleteBoard('two');
+  assert.equal(p.open(), 'one');
+});
+
+test('a duplicated board keeps its arrows on its own objects', () => {
+  const p = canvasPage(['one']);
+  const board = () => p.api().boards.length && p.data.boards;
+  p.data.boards[0].els = [{ id: 'a', type: 'rect' }, { id: 'l', type: 'arrow', pts: [], b0: { id: 'a', u: 1, v: 0 }, b1: { id: 'missing' } }];
+  p.api().dupBoard();
+  const [box, line] = board()[1].els;
+  assert.notEqual(box.id, 'a');
+  assert.equal(line.b0.id, box.id);
+  assert.equal(line.b1, undefined);
+  assert.equal(p.data.boards[0].els[1].b0.id, 'a');
+});
+
+test('the review shows what was written in each day log', () => {
+  const d = { tasks: [], doubts: [], notes: [], plan: [], dayLogs: { '2026-01-06': 'Traced the retry loop.', '2026-01-07': '   ' } };
+  const WD = { load: () => d, isDark: () => false, theme: () => ({}), nav: () => [], captureVals: () => ({}), onChange() {}, todayKey: () => '2026-01-07', weekStart: () => '2026-01-05',
+    weekStats: () => { const keys = ['2026-01-05', '2026-01-06', '2026-01-07']; return { keys, days: keys.map((key) => ({ key, items: [], done: 0, moved: 0 })), total: 0, done: 0, unplanned: 0, reasons: {} }; },
+    fmtDay: (k) => k, dayKey: () => '2026-01-01', addDays: (k) => k };
+  const context = vm.createContext({ WD, window: {}, setTimeout() {}, DCLogic: class { constructor(props) { this.props = props; } setState() {} forceUpdate() {} } });
+  const script = [...source('Day.dc.html').matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((s) => s.includes('class Component'));
+  const days = vm.runInContext(script + '\nnew Component({})', context).renderVals().days;
+  assert.deepEqual(plain(days.map((x) => [x.hasLog, x.log])), [[false, ''], [true, 'Traced the retry loop.'], [false, '']]);
+  assert.match(source('Day.dc.html'), /<sc-if value="\{\{x\.hasLog\}\}">/);
+});

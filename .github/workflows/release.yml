@@ -1,3 +1,5 @@
+# Builds the installers. A tag such as v0.4.0 also publishes them as a GitHub release.
+# "Run workflow" builds them without publishing anything.
 name: Build and release
 
 on:
@@ -6,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -15,11 +17,15 @@ jobs:
       matrix:
         include:
           - os: macos-latest        # one universal build: runs on Apple Silicon and Intel Macs
+            name: macos
             args: '--target universal-apple-darwin --bundles app,dmg'
             rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
+            installer: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
           - os: windows-latest
+            name: windows
             args: '--bundles nsis'
             rust_targets: ''
+            installer: src-tauri/target/release/bundle/nsis/*-setup.exe
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -38,16 +44,46 @@ jobs:
           workspaces: './src-tauri -> target'
 
       - run: npm ci
-
       - run: npm test
+      - run: npm run build
+      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
 
-      - uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: npx tauri build ${{ matrix.args }}
+
+      - uses: actions/upload-artifact@v4
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: 'Dayplait ${{ github.ref_name }}'
-          releaseBody: 'Download the installer for your system below. The macOS app and the Windows installer are not code-signed, so the system may warn you the first time you open them.'
-          releaseDraft: false
-          prerelease: false
-          args: ${{ matrix.args }}
+          name: installer-${{ matrix.name }}
+          path: ${{ matrix.installer }}
+          if-no-files-found: error
+
+  release:
+    # only for a version tag, and only when every system built
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: installers
+          pattern: installer-*
+          merge-multiple: true
+
+      - name: Check the version and list checksums
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          test "$version" = "$(node -p "require('./src-tauri/tauri.conf.json').version")"
+          test -f "docs/releases/$GITHUB_REF_NAME.md"
+          cd installers
+          ls -l
+          test "$(ls *.dmg *-setup.exe | wc -l)" -eq 2
+          sha256sum *.dmg *-setup.exe > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" installers/* --verify-tag --title "Dayplait ${GITHUB_REF_NAME#v}" --notes-file "docs/releases/$GITHUB_REF_NAME.md"

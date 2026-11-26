@@ -1,8 +1,11 @@
 /* Dayplait canvas editor: an Excalidraw-style whiteboard drawn with SVG.
  * Board data (compatible with older boards):
- *   board.els   [{id,type,x,y,w,h,text,color, stroke,fillStyle,sw,dash,op,rough,seed,ff,fs, pts}]  (array order = layer order)
- *   board.links [[fromId,toId], ...]   connector arrows bound to two shapes
- * types: rect, ellipse, diamond, sticky, text, line, arrow, pen   (line/arrow/pen use pts relative to x,y)
+ *   board.els   [{id,type,x,y,w,h,text,color, stroke,fillStyle,sw,dash,op,rough,seed,ff,fs, pts, g,gn}]  (array order = layer order;
+ *               elements sharing g are a group, and gn is the name given to it)
+ *   board.els   lines and arrows may also have b0, b1 (what the start and end hold: {id} or {id,u,v}), bow and text
+ *   board.links [[fromId,toId], ...]   older connector arrows; one becomes an ordinary arrow when it is clicked
+ * types: rect, ellipse, diamond, sticky, text, code, image, line, arrow, pen   (line/arrow/pen use pts relative to x,y;
+ *        an image's picture is named by e.asset and kept by WD.images)
  */
 (function () {
   'use strict';
@@ -63,12 +66,13 @@
   function turn(x, y, b, a) { var cx = b.x + b.w / 2, cy = b.y + b.h / 2, s = Math.sin(a), co = Math.cos(a); return [cx + (x - cx) * co - (y - cy) * s, cy + (x - cx) * s + (y - cy) * co]; }
   /* the area covered by the elements as drawn, rotation included */
   function drawnBounds(els) {
-    return union(els.map(function (e) {
+    var words = els.map(function (e) { return labelBox(e, {}); }).filter(Boolean).map(function (L) { return { type: 'rect', x: L.x, y: L.y, w: L.w, h: L.h }; });
+    return union(words.concat(els.map(function (e) {
       var b = bb(e); if (!e.a) return { type: 'rect', x: b.x, y: b.y, w: b.w, h: b.h };
       var p = [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]].map(function (q) { return turn(q[0], q[1], b, e.a); });
       var xs = p.map(function (q) { return q[0]; }), ys = p.map(function (q) { return q[1]; }), x = Math.min.apply(null, xs), y = Math.min.apply(null, ys);
       return { type: 'rect', x: x, y: y, w: Math.max.apply(null, xs) - x, h: Math.max.apply(null, ys) - y };
-    }));
+    })));
   }
   function distSeg(px, py, x1, y1, x2, y2) {
     var dx = x2 - x1, dy = y2 - y1, l2 = dx * dx + dy * dy;
@@ -212,6 +216,8 @@
   function hitTest(e, x, y, tol, T) {
     if (e.a) { var q = turn(x, y, bb(e), -e.a); x = q[0]; y = q[1]; }
     if (isLinear(e)) {
+      var word = labelBox(e, T || {});
+      if (word && x >= word.x - tol && x <= word.x + word.w + tol && y >= word.y - tol && y <= word.y + word.h + tol) return true;
       var pts = curvePts(e), lim = tol + (e.sw || 2) / 2 + 2;
       if (pts.length === 1) return Math.hypot(x - pts[0][0], y - pts[0][1]) <= lim;
       for (var i = 0; i < pts.length - 1; i++) if (distSeg(x, y, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]) <= lim) return true;
@@ -219,7 +225,7 @@
     }
     if (!inside(e, x, y, tol)) return false;
     var s = styleOf(e, T);
-    if (e.type === 'text' || e.type === 'sticky' || e.type === 'code' || s.fill || (e.text && e.text.length)) return true;
+    if (e.type === 'text' || e.type === 'sticky' || e.type === 'code' || e.type === 'image' || s.fill || (e.text && e.text.length)) return true;
     var band = Math.max(8, tol + 6);
     var b = bb(e);
     var inner = { type: e.type, x: b.x + band, y: b.y + band, w: b.w - band * 2, h: b.h - band * 2 };
@@ -247,8 +253,137 @@
   }
   function linkPath(g) { return g.length > 4 ? 'M' + f(g[0]) + ' ' + f(g[1]) + 'Q' + f(g[4]) + ' ' + f(g[5]) + ' ' + f(g[2]) + ' ' + f(g[3]) : 'M' + f(g[0]) + ' ' + f(g[1]) + 'L' + f(g[2]) + ' ' + f(g[3]); }
   function linkTail(g) { return g.length > 4 ? [g[4], g[5]] : [g[0], g[1]]; }
-  function linkMid(g) { return g.length > 4 ? qpt([g[0], g[1]], [g[4], g[5]], [g[2], g[3]], 0.5) : [(g[0] + g[2]) / 2, (g[1] + g[3]) / 2]; }
 
+
+  /* ---------- lines and arrows that hold on to objects ----------
+     e.b0 and e.b1 tie the start and the end of a line or arrow to another element. { id } floats: that tip sits on
+     the outline, facing the other end. { id, u, v } stays on one spot, given as a fraction of the element's box. */
+  var HOLDABLE = { rect: 1, ellipse: 1, diamond: 1, sticky: 1, text: 1, image: 1, code: 1 };
+  var ENDS = ['b0', 'b1'];
+  function canHold(e) { return e.type === 'line' || e.type === 'arrow'; }
+  /* a point as the element sees it before its rotation, and back again */
+  function unturned(e, p) { return e.a ? turn(p[0], p[1], bb(e), -e.a) : p; }
+  function turned(e, p) { return e.a ? turn(p[0], p[1], bb(e), e.a) : p; }
+  function pinPoint(t, hold) { var b = bb(t); return turned(t, [b.x + hold.u * b.w, b.y + hold.v * b.h]); }
+  function floatPoint(t, toward) { var q = unturned(t, toward), p = edgePoint(t, q[0], q[1]); return turned(t, [p.x, p.y]); }
+  /* the point of the outline nearest to one given before rotation */
+  function outlineNear(e, p) {
+    var b = bb(e);
+    if (e.type === 'ellipse' || e.type === 'diamond') {
+      var mx = b.x + b.w / 2, my = b.y + b.h / 2, q = edgePoint(e, p[0] === mx && p[1] === my ? mx + 1 : p[0], p[1]);
+      return [q.x, q.y];
+    }
+    var x = clamp(p[0], b.x, b.x + b.w), y = clamp(p[1], b.y, b.y + b.h);
+    if (x !== p[0] || y !== p[1]) return [x, y];
+    var gaps = [x - b.x, b.x + b.w - x, y - b.y, b.y + b.h - y], side = gaps.indexOf(Math.min.apply(null, gaps));
+    return side === 0 ? [b.x, y] : side === 1 ? [b.x + b.w, y] : side === 2 ? [x, b.y] : [x, b.y + b.h];
+  }
+  /* What a tip at x, y would take hold of, with ox, oy being the line's other end; null for nothing. Near the outline
+     it takes that spot (the middle of a side when close to it); well inside, it floats. A shape that holds the whole
+     line, such as a frame being drawn in, is passed over. */
+  function bindingAt(els, x, y, ox, oy, tol) {
+    for (var i = els.length - 1; i >= 0; i--) {
+      var e = els[i]; if (!HOLDABLE[e.type]) continue;
+      var p = unturned(e, [x, y]);
+      if (!inside(e, p[0], p[1], tol)) continue;
+      var other = unturned(e, [ox, oy]);
+      if (inside(e, other[0], other[1], -1)) continue;
+      var near = outlineNear(e, p);
+      if (Math.hypot(p[0] - near[0], p[1] - near[1]) > tol) return { id: e.id };
+      var b = bb(e), best = tol * 1.5;
+      [[b.x + b.w / 2, b.y], [b.x + b.w, b.y + b.h / 2], [b.x + b.w / 2, b.y + b.h], [b.x, b.y + b.h / 2]].forEach(function (m) {
+        var d = Math.hypot(p[0] - m[0], p[1] - m[1]); if (d <= best) { best = d; near = m; }
+      });
+      return { id: e.id, u: b.w ? clamp((near[0] - b.x) / b.w, 0, 1) : 0.5, v: b.h ? clamp((near[1] - b.y) / b.h, 0, 1) : 0.5 };
+    }
+    return null;
+  }
+  /* Bring every held tip to where its object is now. A curve is remembered as e.bow, how far it is pushed from the
+     middle, so it keeps its shape as the ends move. Changes the elements in place; true if anything moved. */
+  function settle(els) {
+    var byId = null, changed = false;
+    els.forEach(function (e) {
+      if (!e.b0 && !e.b1) return;
+      if (!byId) { byId = {}; els.forEach(function (x) { byId['~' + x.id] = x; }); }
+      var held = ENDS.map(function (k) {
+        if (!e[k]) return null;
+        var t = byId['~' + e[k].id];
+        if (!t || !HOLDABLE[t.type]) { delete e[k]; changed = true; return null; }
+        return { hold: e[k], el: t };
+      });
+      if (!held[0] && !held[1]) { delete e.bow; return; }
+      var last = e.pts.length - 1, at = [0, last];
+      function abs(i) { return [e.x + e.pts[i][0], e.y + e.pts[i][1]]; }
+      var now = at.map(abs);
+      /* what each end is measured from: its spot, the middle of the object it floats on, or the free tip */
+      var ref = [0, 1].map(function (n) {
+        var h = held[n]; if (!h) return now[n];
+        if (h.hold.u !== undefined) return pinPoint(h.el, h.hold);
+        var b = bb(h.el); return [b.x + b.w / 2, b.y + b.h / 2];
+      });
+      var mid = [(ref[0][0] + ref[1][0]) / 2, (ref[0][1] + ref[1][1]) / 2], ctrl = null;
+      if (e.cp) {
+        if (!e.bow) e.bow = [(e.x + e.cp[0] - mid[0]) / 2, (e.y + e.cp[1] - mid[1]) / 2];
+        ctrl = [mid[0] + 2 * e.bow[0], mid[1] + 2 * e.bow[1]];
+      }
+      var tips = [0, 1].map(function (n) {
+        var h = held[n]; if (!h) return now[n];
+        if (h.hold.u !== undefined) return ref[n];
+        return floatPoint(h.el, ctrl || (last > 1 ? abs(n ? last - 1 : 1) : ref[1 - n]));
+      });
+      var moved = tips.some(function (t, n) { return Math.abs(t[0] - now[n][0]) > 0.01 || Math.abs(t[1] - now[n][1]) > 0.01; });
+      if (ctrl && (Math.abs(ctrl[0] - e.x - e.cp[0]) > 0.01 || Math.abs(ctrl[1] - e.y - e.cp[1]) > 0.01)) moved = true;
+      if (!moved) return;
+      tips.forEach(function (t, n) { e.pts[at[n]] = [t[0] - e.x, t[1] - e.y]; });
+      if (ctrl) e.cp = [ctrl[0] - e.x, ctrl[1] - e.y];
+      var xs = e.pts.map(function (q) { return q[0]; }), ys = e.pts.map(function (q) { return q[1]; });
+      e.w = Math.max.apply(null, xs) - Math.min.apply(null, xs); e.h = Math.max.apply(null, ys) - Math.min.apply(null, ys);
+      changed = true;
+    });
+    return changed;
+  }
+  /* lines being moved without anything they hold let go; moved along with their objects, they hold on */
+  function loosen(els, ids) {
+    els.forEach(function (e) {
+      if (ids.indexOf(e.id) < 0 || (!e.b0 && !e.b1)) return;
+      if (ENDS.some(function (k) { return e[k] && ids.indexOf(e[k].id) >= 0; })) return;
+      delete e.b0; delete e.b1; delete e.bow;
+    });
+  }
+  /* point copied lines at the copies; what was not copied with them is let go */
+  function rebind(copies, map) {
+    copies.forEach(function (c) {
+      ENDS.forEach(function (k) { if (!c[k]) return; if (own(map, c[k].id)) c[k] = Object.assign({}, c[k], { id: map[c[k].id] }); else delete c[k]; });
+    });
+  }
+  /* an older connector as an ordinary arrow between the same two objects, so it can be written on and styled */
+  function adoptLink(link, a, b) {
+    var g = linkGeom(a, b, link[2]), dx = g[2] - g[0], dy = g[3] - g[1];
+    var e = { id: uid(), type: 'arrow', x: g[0], y: g[1], w: Math.abs(dx), h: Math.abs(dy), pts: [[0, 0], [dx, dy]], text: '', color: 'none', stroke: '', fillStyle: 'solid', sw: 2, dash: 'solid', op: 100, rough: 0, seed: 1, ff: 'hand', fs: 20, b0: { id: a.id }, b1: { id: b.id } };
+    if (g.length > 4) { e.cp = [g[4] - g[0], g[5] - g[1]]; e.bow = [link[2][0], link[2][1]]; }
+    return e;
+  }
+
+  /* ---------- words written on a line or arrow ---------- */
+  /* the point half way along */
+  function midOf(e) {
+    var pts = curvePts(e), total = 0, i;
+    if (!pts.length) return [e.x, e.y];
+    for (i = 1; i < pts.length; i++) total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    var left = total / 2;
+    for (i = 1; i < pts.length; i++) {
+      var d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      if (d && left <= d) return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * left / d, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * left / d];
+      left -= d;
+    }
+    return pts[0];
+  }
+  /* where the words go, or null if the element has none to show there */
+  function labelBox(e, T) {
+    if (!canHold(e) || !e.text) return null;
+    var L = layoutText(e, styleOf(e, T)), m = midOf(e);
+    return { x: m[0] - L.w / 2, y: m[1] - L.h / 2, w: L.w, h: L.h, mid: m, lines: L.lines, lh: L.lh };
+  }
 
   /* ---------- code blocks ---------- */
   var KW = /^(?:abstract|and|as|assert|async|await|break|case|catch|class|const|continue|def|default|defer|del|do|elif|else|enum|except|export|extends|false|False|fi|final|finally|fn|for|from|func|function|go|if|impl|implements|import|in|instanceof|interface|is|lambda|let|match|mod|mut|new|None|not|null|or|package|pass|private|protected|pub|public|raise|range|return|self|static|struct|super|switch|then|this|throw|true|True|try|type|typeof|use|var|void|while|with|yield|select|insert|update|delete|create|table|join|where|group|order|by|limit|values|into|set|from|echo|done)$/;
@@ -349,16 +484,35 @@
       lines.forEach(function (l) { w = Math.max(w, textW(l, font) + 8); });
       return { lines: lines, lh: lh, w: w, h: lines.length * lh + 4 };
     }
+    if (isLinear(e)) {
+      var along = curvePts(e).reduce(function (n, q, i, all) { return i ? n + Math.hypot(q[0] - all[i - 1][0], q[1] - all[i - 1][1]) : 0; }, 0);
+      var onLine = wrapText(e.text, Math.max(160, along * 0.7), font), wide = 8;
+      onLine.forEach(function (l) { wide = Math.max(wide, textW(l, font) + 8); });
+      return { lines: onLine, lh: lh, w: wide, h: onLine.length * lh + 4 };
+    }
     var pad = e.type === 'sticky' ? 12 : 10;
     var lines2 = wrapText(e.text, e.w - pad * 2 - (e.type === 'diamond' ? e.w * 0.25 : 0), font);
     return { lines: lines2, lh: lh };
   }
-  function renderEl(e, T, editingId, defs) {
+  /* href(name) gives a picture's address, '' while it loads, or false if there is none */
+  function renderImage(e, T, href) {
+    var src = href ? href(e.asset) : '', box = ' x="' + f(e.x) + '" y="' + f(e.y) + '" width="' + f(e.w) + '" height="' + f(e.h) + '"';
+    if (src) return '<image href="' + esc(src) + '"' + box + ' preserveAspectRatio="none"/>';
+    return '<rect' + box + ' rx="6" fill="none" stroke="' + T.muted + '" stroke-dasharray="6 4"/><text x="' + f(e.x + e.w / 2) + '" y="' + f(e.y + e.h / 2 + 4) + '" text-anchor="middle" font-size="13" font-family="' + esc(FONTS.sans) + '" fill="' + T.muted + '">' + (src === false ? 'Image not found' : 'Image') + '</text>';
+  }
+  function renderEl(e, T, editingId, defs, href) {
     var s = styleOf(e, T), seed = e.seed || 7, rot = '';
     if (e.a) { var rb = bb(e); rot = ' transform="rotate(' + f(e.a * 180 / Math.PI) + ' ' + f(rb.x + rb.w / 2) + ' ' + f(rb.y + rb.h / 2) + ')"'; }
     var h = '<g opacity="' + s.op + '"' + rot + '>';
     if (isLinear(e)) {
       var abs = (e.pts || []).map(function (p) { return [e.x + p[0], e.y + p[1]]; });
+      var word = e.id !== editingId ? labelBox(e, T) : null;
+      if (word) {
+        var area = bb(e), mask = 'cvlbl' + e.id, far = 400 + word.w + word.h;
+        var cover = ' x="' + f(area.x - far) + '" y="' + f(area.y - far) + '" width="' + f(area.w + far * 2) + '" height="' + f(area.h + far * 2) + '"';
+        defs[mask] = '<mask id="' + mask + '" maskUnits="userSpaceOnUse"' + cover + '><rect' + cover + ' fill="#fff"/><rect x="' + f(word.x) + '" y="' + f(word.y) + '" width="' + f(word.w) + '" height="' + f(word.h) + '" rx="4" fill="#000"/></mask>';
+        h += '<g mask="url(#' + mask + ')">';
+      }
       var bent = e.type !== 'pen' && e.cp && abs.length >= 2, d, closed = e.type === 'line' && isClosed(abs), many = abs.length > 2;
       if (e.type === 'pen') d = penPath(abs);
       else if (bent && !s.rough) d = 'M' + f(abs[0][0]) + ' ' + f(abs[0][1]) + 'Q' + f(e.x + e.cp[0]) + ' ' + f(e.y + e.cp[1]) + ' ' + f(abs[abs.length - 1][0]) + ' ' + f(abs[abs.length - 1][1]);
@@ -378,9 +532,11 @@
         if (k1) h += headSvg(k1, pa[0], pa[1], pb[0], pb[1], hs, s.stroke, s.sw);
         if (k0) h += headSvg(k0, qa[0], qa[1], qb[0], qb[1], hs, s.stroke, s.sw);
       }
+      if (word) h += '</g>' + textBlock(e, s, word.lines, word.mid[0], word.y + 2 + s.fsz * 0.95, 'middle', word.lh);
       return h + '</g>';
     }
     if (e.type === 'code') return h + renderCode(e, T, defs) + '</g>';
+    if (e.type === 'image') return h + renderImage(e, T, href) + '</g>';
     if (e.type === 'text') {
       if (e.id !== editingId) { var L = layoutText(e, s); h += textBlock(e, s, L.lines, e.x + 4, e.y + s.fsz * 0.95 + 2, 'start', L.lh); }
       return h + '</g>';
@@ -414,7 +570,8 @@
   /* ---------- checking data ----------
      Elements come from files (libraries, scenes, boards, backups) and their values are written into
      SVG markup, so every value must be of a known kind before it is drawn. */
-  var TYPES = { rect: 1, ellipse: 1, diamond: 1, sticky: 1, text: 1, line: 1, arrow: 1, pen: 1, code: 1 };
+  var TYPES = { rect: 1, ellipse: 1, diamond: 1, sticky: 1, text: 1, line: 1, arrow: 1, pen: 1, code: 1, image: 1 };
+  var PICTURE = /^[a-f0-9]{32,64}\.(png|jpg|gif|webp|svg|bmp)$/;
   var HEADS = { '': 1, arrow: 1, triangle: 1, dot: 1, circle: 1, bar: 1 };
   var SAFE_ID = /^[\w~-]{1,64}$/;
   var SAFE_COLOR = /^(#[0-9a-f]{3,8}|[a-z]{1,30}|(rgb|hsl)a?\([0-9a-z.,%\s\/+-]{1,60}\))$/i;
@@ -423,6 +580,7 @@
   /* repair one element in place; null if it is not an element at all */
   function cleanEl(e) {
     if (!e || typeof e !== 'object' || !own(TYPES, e.type)) return null;
+    if (e.type === 'image' && !(typeof e.asset === 'string' && PICTURE.test(e.asset))) return null;
     if (typeof e.id !== 'string' || !SAFE_ID.test(e.id)) e.id = uid();
     ['x', 'y', 'w', 'h'].forEach(function (k) { if (!isNum(e[k])) e[k] = 0; });
     [['sw', 0, 100], ['op', 0, 100], ['rough', 0, 10], ['fs', 1, 1000], ['cfs', 4, 200], ['seed', -1e12, 1e12], ['a', -1e6, 1e6]].forEach(function (r) {
@@ -439,7 +597,14 @@
       if (!e.pts.length) e.pts = [[0, 0], [e.w, e.h]];
     } else delete e.pts;
     if (e.cp !== undefined && !isPair(e.cp)) delete e.cp;
+    ENDS.forEach(function (k) {
+      var b = e[k]; if (b === undefined) return;
+      if (!canHold(e) || !b || typeof b !== 'object' || typeof b.id !== 'string' || !SAFE_ID.test(b.id) || b.id === e.id) { delete e[k]; return; }
+      e[k] = isNum(b.u) && isNum(b.v) ? { id: b.id, u: clamp(b.u, 0, 1), v: clamp(b.v, 0, 1) } : { id: b.id };
+    });
+    if (e.bow !== undefined && !(canHold(e) && isPair(e.bow))) delete e.bow;
     if (e.g !== undefined && !(typeof e.g === 'string' && SAFE_ID.test(e.g))) delete e.g;
+    if (e.gn !== undefined) { if (e.g && typeof e.gn === 'string' && e.gn.trim()) e.gn = e.gn.slice(0, 80); else delete e.gn; }
     return e;
   }
   /* repair a board's elements and connectors in place */
@@ -453,10 +618,147 @@
       ids[e.id] = 1; return true;
     });
     function id(v) { return own(renamed, '~' + v) ? renamed['~' + v] : v; }
+    b.els.forEach(function (e) { ENDS.forEach(function (k) { if (!e[k]) return; e[k].id = id(e[k].id); if (!own(ids, e[k].id)) delete e[k]; }); });
     b.links = (Array.isArray(b.links) ? b.links : []).filter(Array.isArray).map(function (l) {
       var out = [id(l[0]), id(l[1])]; if (isPair(l[2])) out.push([l[2][0], l[2][1]]); return out;
     }).filter(function (l) { return typeof l[0] === 'string' && typeof l[1] === 'string' && own(ids, l[0]) && own(ids, l[1]); });
     return b;
+  }
+
+  /* the font size after dragging handle h by the factors sx and sy: corners follow whichever axis moved more */
+  function textSize(from, h, sx, sy) {
+    var k = h.length === 2 ? (Math.abs(sx - 1) > Math.abs(sy - 1) ? sx : sy) : (h === 'e' || h === 'w' ? sx : sy);
+    return clamp(Math.round(from * k * 2) / 2, 6, 600);
+  }
+  /* PNG pixels per drawing unit: at least 2, more if a picture has finer detail, within what a canvas can hold */
+  function exportScale(w, h, detail) { return Math.min(clamp(detail || 0, 2, 6), 16384 / w, 16384 / h, Math.sqrt(64e6 / (w * h))); }
+
+  /* ---------- picture files ---------- */
+  var MAX_PICTURE = 20 * 1024 * 1024;
+  function isPictureFile(file) { return /^image\//.test(file.type || '') || /\.(png|jpe?g|gif|webp|svg|bmp|avif|heic|heif|tiff?|ico)$/i.test(file.name || ''); }
+  var SVG_TEXT = /^\s*(<\?xml[^>]*>\s*)?(<!DOCTYPE[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>][\s\S]*<\/svg>\s*$/i;
+  function sniff(bytes) {
+    function at(i, text) { for (var k = 0; k < text.length; k++) if (bytes[i + k] !== text.charCodeAt(k)) return false; return true; }
+    if (at(0, '\x89PNG')) return 'png'; if (at(0, '\xff\xd8\xff')) return 'jpg'; if (at(0, 'GIF8')) return 'gif';
+    if (at(0, 'RIFF') && at(8, 'WEBP')) return 'webp'; if (at(0, 'BM')) return 'bmp';
+    return '';
+  }
+  function decode(blob) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image(), url = URL.createObjectURL(blob);
+      img.onload = function () { URL.revokeObjectURL(url); if (img.naturalWidth && img.naturalHeight) resolve(img); else reject(new Error('empty')); };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('unreadable')); };
+      img.src = url;
+    });
+  }
+  /* an SVG is given a width, height and viewBox, so it keeps its shape and scales when resized */
+  var ACTIVE = /<script[\s\S]*?(<\/script\s*>|\/>)|\son[a-z]+\s*=\s*("[^"]*"|'[^']*')/gi;
+  function prepareSvg(source) {
+    /* removed from the text first, so nothing active is ever parsed; anything left is removed below */
+    var text = String(source).replace(ACTIVE, '');
+    var doc = new DOMParser().parseFromString(text, 'image/svg+xml'), svg = doc.documentElement;
+    if (!svg || svg.localName !== 'svg' || doc.getElementsByTagName('parsererror').length) return Promise.reject(new Error('unreadable'));
+    Array.prototype.slice.call(doc.getElementsByTagName('*')).forEach(function (n) {
+      if (n.localName === 'script') { n.remove(); return; }
+      Array.prototype.slice.call(n.attributes).forEach(function (a) { if (/^on/i.test(a.localName)) n.removeAttributeNode(a); });
+    });
+    function length(v) { var m = /^\s*(\d*\.?\d+)(px)?\s*$/.exec(v || ''); return m ? +m[1] : 0; }
+    var vb = String(svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number), ok = vb.length === 4 && vb.every(isFinite) && vb[2] > 0 && vb[3] > 0;
+    var w = length(svg.getAttribute('width')), h = length(svg.getAttribute('height'));
+    if (ok) { if (!w && !h) { w = vb[2]; h = vb[3]; } else if (!w) w = h * vb[2] / vb[3]; else if (!h) h = w * vb[3] / vb[2]; }
+    else { w = w || 300; h = h || 150; svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h); }
+    svg.setAttribute('width', w); svg.setAttribute('height', h);
+    var blob = new Blob([new XMLSerializer().serializeToString(doc)], { type: 'image/svg+xml' });
+    return decode(blob).then(function () { return { blob: blob, ext: 'svg', w: w, h: h }; });
+  }
+  /* -> { blob, ext, w, h }. Kinds every system can show are kept as they are; others become PNG. */
+  function preparePicture(file) {
+    return file.slice(0, 16).arrayBuffer().then(function (head) {
+      var ext = sniff(new Uint8Array(head));
+      if (!ext && (/svg/.test(file.type || '') || /\.svg$/i.test(file.name || ''))) return file.text().then(prepareSvg);
+      return decode(file).then(function (img) {
+        var w = img.naturalWidth, h = img.naturalHeight;
+        if (ext) return { blob: file, ext: ext, w: w, h: h };
+        var c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(img, 0, 0);
+        return new Promise(function (resolve, reject) { c.toBlob(function (b) { if (b) resolve({ blob: b, ext: 'png', w: w, h: h }); else reject(new Error('unreadable')); }, 'image/png'); });
+      });
+    });
+  }
+
+  /* ---------- layers ----------
+     board.els is drawn first to last, so the last element is on top. Elements sharing e.g form a group,
+     which sits together in the order. These return new arrays and never change the elements given. */
+  /* top first: single elements, and groups at the place of their topmost member */
+  function layerTree(els) {
+    var out = [], groups = {};
+    for (var i = els.length - 1; i >= 0; i--) {
+      var e = els[i];
+      if (!e.g) { out.push({ el: e }); continue; }
+      if (!own(groups, e.g)) { groups[e.g] = { g: e.g, items: [] }; out.push(groups[e.g]); }
+      groups[e.g].items.push(e);
+    }
+    return out;
+  }
+  function flatten(tree) {
+    var out = [];
+    tree.forEach(function (n) { if (n.el) out.push(n.el); else out.push.apply(out, n.items); });
+    return out.reverse();
+  }
+  function arrange(els) { return flatten(layerTree(els)); }
+  /* the name given to a group, or '' */
+  function groupName(els, g) { for (var i = 0; i < els.length; i++) if (els[i].g === g && els[i].gn) return els[i].gn; return ''; }
+  /* a group of one is not a group */
+  function tidyGroups(els) {
+    var count = {};
+    els.forEach(function (e) { if (e.g) count['~' + e.g] = (count['~' + e.g] || 0) + 1; });
+    return els.map(function (e) { if (!e.g || count['~' + e.g] > 1) return e; var c = Object.assign({}, e); delete c.g; delete c.gn; return c; });
+  }
+  /* list is top first */
+  function shift(list, picked, mode) {
+    var yes = list.filter(picked), no = list.filter(function (x) { return !picked(x); });
+    if (mode === 'front') return yes.concat(no);
+    if (mode === 'back') return no.concat(yes);
+    var a = list.slice(), i, t;
+    if (mode === 'forward') { for (i = 1; i < a.length; i++) if (picked(a[i]) && !picked(a[i - 1])) { t = a[i]; a[i] = a[i - 1]; a[i - 1] = t; } }
+    else { for (i = a.length - 2; i >= 0; i--) if (picked(a[i]) && !picked(a[i + 1])) { t = a[i]; a[i] = a[i + 1]; a[i + 1] = t; } }
+    return a;
+  }
+  /* mode: front, forward, backward or back. A group moves as one unless only some of it is selected. */
+  function stepLayers(els, ids, mode) {
+    function has(e) { return ids.indexOf(e.id) >= 0; }
+    var tree = layerTree(els).map(function (n) { return n.el || n.items.every(has) ? n : { g: n.g, items: shift(n.items, has, mode) }; });
+    return flatten(shift(tree, function (n) { return n.el ? has(n.el) : n.items.every(has); }, mode));
+  }
+  /* Drag the elements in ids to target: { id, place: 'above' | 'below' } beside an element,
+     { group, place: 'above' | 'below' | 'into' } at a group, or { end: true } to the very bottom.
+     Returns null if nothing would change. */
+  function moveLayers(els, ids, target) {
+    var list = arrange(els).reverse();
+    function picked(e) { return ids.indexOf(e.id) >= 0; }
+    var moving = list.filter(picked), rest = list.filter(function (e) { return !picked(e); });
+    if (!moving.length || (target.id && ids.indexOf(target.id) >= 0)) return null;
+    var whole = {};
+    moving.forEach(function (e) { if (e.g) whole['~' + e.g] = list.every(function (x) { return x.g !== e.g || picked(x); }); });
+    var into = '', at = rest.length;
+    if (target.id) {
+      var i = rest.findIndex(function (e) { return e.id === target.id; }); if (i < 0) return null;
+      into = rest[i].g || ''; at = target.place === 'above' ? i : i + 1;
+    } else if (target.group) {
+      var inside = rest.map(function (e, n) { return e.g === target.group ? n : -1; }).filter(function (n) { return n >= 0; });
+      if (!inside.length) return null;
+      if (target.place === 'into') into = target.group;
+      at = target.place === 'below' ? inside[inside.length - 1] + 1 : inside[0];
+    }
+    var placed = moving.map(function (e) {
+      var g = into || (e.g && whole['~' + e.g] ? e.g : '');
+      if ((e.g || '') === g) return e;
+      var c = Object.assign({}, e); delete c.g; delete c.gn;
+      if (g) { c.g = g; var name = groupName(list, g); if (name) c.gn = name; }
+      return c;
+    });
+    var result = arrange(tidyGroups(rest.slice(0, at).concat(placed, rest.slice(at)).reverse()));
+    function sign(a) { return a.map(function (e) { return e.id + ':' + (e.g || ''); }).join(' '); }
+    return sign(result) === sign(els) ? null : result;
   }
 
   /* ---------- Excalidraw import ---------- */
@@ -497,7 +799,7 @@
       if (x.type !== 'text') return;
       var host = x.containerId && idMap[x.containerId];
       var ff = XFONT[x.fontFamily] || 'hand';
-      if (host && (host.type === 'rect' || host.type === 'ellipse' || host.type === 'diamond')) { host.text = x.text || ''; host.fs = x.fontSize || 20; host.ff = ff; return; }
+      if (host && (host.type === 'rect' || host.type === 'ellipse' || host.type === 'diamond' || canHold(host))) { host.text = x.text || ''; host.fs = x.fontSize || 20; host.ff = ff; return; }
       var e = { id: uid(), type: 'text', x: x.x || 0, y: x.y || 0, w: Math.abs(x.width || 0), h: Math.abs(x.height || 0), text: x.text || '', color: 'none', stroke: xStroke(x.strokeColor), fillStyle: 'solid', sw: 2, dash: 'solid', op: x.opacity === undefined ? 100 : x.opacity, rough: 0, seed: 1, ff: ff, fs: x.fontSize || 20, a: x.angle || 0 };
       var m = measureText(e); e.w = m.w; e.h = m.h;
       out.push(e);
@@ -529,6 +831,9 @@
 
   /* ---------- the editor ---------- */
   var ICONS = {
+    crop: 'M7 3v14h14M3 7h14v14',
+    layers: 'M12 4l9 5-9 5-9-5zM3 14l9 5 9-5', up: 'M12 19V6M6 12l6-6 6 6', down: 'M12 5v13M6 12l6 6 6-6',
+    front: 'M5 4h14M12 20V9M7 14l5-5 5 5', backmost: 'M5 20h14M12 4v11M7 10l5 5 5-5', group: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 8h8v8H8z', ungroup: 'M4 4h8v8H4zM12 12h8v8h-8z',
     select: 'M6 4l12 6-5 2-2 5z', hand: 'M8 13V6.5a1.5 1.5 0 013 0V11m0-4.5a1.5 1.5 0 013 0V11m0-3a1.5 1.5 0 013 0v6a6 6 0 01-6 6h-1a6 6 0 01-5-3l-2-4a1.5 1.5 0 012.5-1.5L8 14',
     rect: 'M5 6h14v12H5z', diamond: 'M12 4l8 8-8 8-8-8z', ellipse: 'M12 6c4.4 0 8 2.7 8 6s-3.6 6-8 6-8-2.7-8-6 3.6-6 8-6z',
     arrow: 'M5 12h14M13 6l6 6-6 6', line: 'M5 19L19 5', pen: 'M4 20l4-1 11-11a2 2 0 00-3-3L5 16z', text: 'M6 6h12M12 6v13M9 19h6',
@@ -547,7 +852,7 @@
 
   function Editor(host, opts) {
     this.host = host; this.opts = opts || {};
-    this.board = null; this.sel = []; this.selLink = -1; this.tool = 'select'; this.locked = false;
+    this.board = null; this.sel = []; this.tool = 'select'; this.locked = false;
     this.zoom = 1; this.px = 0; this.py = 0; this.grid = false; this.snapOn = false; this.space = false;
     this.drag = null; this.editing = null; this.clip = null; this.hists = {}; this.api = null; this.menuKind = ''; this.libOpen = false;
     try { this.bgIdx = parseInt(window.localStorage.getItem('wd-canvas-bg') || '0', 10) || 0; } catch (e) { this.bgIdx = 0; }
@@ -560,22 +865,31 @@
     root.innerHTML = '<svg class="cv-svg" xmlns="http://www.w3.org/2000/svg"></svg>' +
       '<div class="cv-hint" hidden></div>' +
       '<div class="cv-island cv-menu-btn"></div>' +
+      '<div class="cv-island cv-boards-btn"></div>' +
       '<div class="cv-island cv-top" role="toolbar" aria-label="Canvas tools"></div>' +
       '<div class="cv-island cv-tr"></div>' +
       '<div class="cv-panel" aria-label="Style" hidden></div>' +
       '<div class="cv-island cv-bl"></div><div class="cv-island cv-br"></div>' +
       '<div class="cv-island cv-back" hidden></div>' +
-      '<div class="cv-drop">Drop a .excalidrawlib or .excalidraw file to use it</div>' +
-      '<input type="file" class="cv-file" accept=".excalidrawlib,.excalidraw,.json,application/json" multiple hidden aria-label="Import file">';
+      '<div class="cv-drop">Drop an image, or a .excalidrawlib or .excalidraw file</div>' +
+      '<input type="file" class="cv-file" accept=".excalidrawlib,.excalidraw,.json,application/json,image/*" multiple hidden aria-label="Import file">';
     host.appendChild(root);
     var q = function (c) { return root.querySelector(c); };
     this.svg = q('svg'); this.menuBtn = q('.cv-menu-btn'); this.topBar = q('.cv-top'); this.tr = q('.cv-tr'); this.panel = q('.cv-panel');
-    this.bl = q('.cv-bl'); this.br = q('.cv-br'); this.backBar = q('.cv-back'); this.hint = q('.cv-hint');
+    this.bl = q('.cv-bl'); this.br = q('.cv-br'); this.backBar = q('.cv-back'); this.hint = q('.cv-hint'); this.boardsBtn = q('.cv-boards-btn');
+    this.boardsOpen = false; this.boardsEl = null; this.collClosed = {}; this.renaming = null; this.dragging = null; this.holding = false;
+    this.layersOpen = false; this.layersEl = null; this.lyClosed = {}; this.thumbs = {}; this.lyAnchor = ''; this.groupRename = ''; this.lyLabels = {};
+    this.assets = {}; this.crop = null; this.cropEl = null;
+    var me = this; this.href = function (name) { var a = me.asset(name); return a.state === 'missing' ? false : a.url; };
     this.T.bg = this.bgColor(this.T.dark);
     this.buildBars();
     this.bind();
     this.applyTheme();
     this.loadFonts();
+    this.layout();
+    function stored(key) { try { return window.localStorage.getItem(key) === '1'; } catch (e) { return false; } }
+    if (stored('wd-boards-open') && this.wide) this.showBoards(true);
+    if (stored('wd-layers-open') && this.wide) this.showLayers(true);
   }
   var P = Editor.prototype;
 
@@ -618,12 +932,12 @@
     else s.backgroundImage = 'none';
   };
   P.setTheme = function (t) { var n = theme(t); n.bg = this.bgColor(n.dark); if (JSON.stringify(n) === JSON.stringify(this.T)) return; this.T = n; this.applyTheme(); this.buildBars(); this.renderPanel(); this.draw(); if (this.libOpen) this.renderLibrary(); };
-  P.setApi = function (api) { this.api = api; };
+  P.setApi = function (api) { this.api = api; this.updateBoardsButton(); this.renderBoards(); };
   P.setBoard = function (b) {
-    if (this.board && this.board.id === b.id) { if (this.board !== b) { cleanBoard(b); this.board = b; delete this.hists[b.id]; this.sel = []; this.selLink = -1; this.refreshBars(); this.renderPanel(); this.draw(); } return; }
+    if (this.board && this.board.id === b.id) { if (this.board !== b) { cleanBoard(b); this.board = b; delete this.hists[b.id]; this.sel = []; this.refreshBars(); this.renderPanel(); this.draw(); } return; }
     cleanBoard(b);
-    this.board = b; this.sel = []; this.selLink = -1; this.editing = null; this.tool = 'select';
-    this.zoom = 1; this.px = 0; this.py = 0;
+    this.board = b; this.sel = []; this.editing = null; this.tool = 'select';
+    this.zoom = 1; this.px = 0; this.py = 0; this.endCrop();
     var el = this.root.querySelector('.cv-edit'); if (el) el.remove();
     this.closeMenus(); this.buildBars(); this.renderPanel(); this.draw(); this.updateBg();
   };
@@ -636,13 +950,16 @@
     TOOLS.forEach(function (t) { h += '<button class="cv-b' + (self.tool === t[0] ? ' on' : '') + '" data-tool="' + t[0] + '" title="' + t[1] + ' — ' + t[4] + ' or ' + t[3] + '" aria-label="' + t[1] + '" aria-pressed="' + (self.tool === t[0]) + '">' + ic(t[0]) + '<sub>' + t[4] + '</sub></button>'; });
     h += '<span class="cv-sep"></span><button class="cv-b' + (this.menuKind === 'more' ? ' on' : '') + '" data-act="more" title="More options" aria-label="More options" aria-haspopup="menu">' + ic('more') + '</button>';
     this.topBar.innerHTML = h;
-    this.tr.innerHTML = '<button class="cv-primary" data-act="exportmenu" aria-haspopup="menu">Export</button><button class="cv-b cv-icon-btn' + (this.libOpen ? ' on' : '') + '" data-act="library" title="Library: reuse shapes from .excalidrawlib files" aria-label="Library" aria-pressed="' + this.libOpen + '">' + ic('library', 20) + '</button>';
+    this.tr.innerHTML = '<button class="cv-primary" data-act="exportmenu" aria-haspopup="menu">Export</button><button class="cv-b cv-icon-btn' + (this.layersOpen ? ' on' : '') + '" data-act="layers" title="Layers: order, group and duplicate" aria-label="Layers" aria-pressed="' + !!this.layersOpen + '">' + ic('layers', 20) + '</button><button class="cv-b cv-icon-btn' + (this.libOpen ? ' on' : '') + '" data-act="library" title="Library: reuse shapes from .excalidrawlib files" aria-label="Library" aria-pressed="' + this.libOpen + '">' + ic('library', 20) + '</button>';
     var hs = this.hist();
     this.bl.innerHTML = '<div class="cv-group"><button class="cv-b" data-act="zoomout" title="Zoom out (Ctrl -)" aria-label="Zoom out">' + ic('plus', 16).replace('M12 5v14M5 12h14', 'M5 12h14') + '</button><button class="cv-t" data-act="zoomreset" title="Reset zoom (Ctrl 0)">' + Math.round(this.zoom * 100) + '%</button><button class="cv-b" data-act="zoomin" title="Zoom in (Ctrl +)" aria-label="Zoom in">' + ic('plus', 16) + '</button></div>' +
       '<div class="cv-group"><button class="cv-b" data-act="undo" title="Undo (Ctrl Z)" aria-label="Undo"' + (hs.past.length ? '' : ' disabled') + '>' + ic('undo') + '</button><button class="cv-b" data-act="redo" title="Redo (Ctrl Shift Z)" aria-label="Redo"' + (hs.future.length ? '' : ' disabled') + '>' + ic('redo') + '</button></div>';
     this.br.innerHTML = '<button class="cv-b cv-icon-btn" data-act="help" title="Help and shortcuts (?)" aria-label="Help and shortcuts">' + ic('help', 20) + '</button>';
     this.backBar.innerHTML = '<button class="cv-t cv-back-btn" data-act="fit">Scroll back to content</button>';
-    this.root.classList.toggle('cv-side-open', !!this.libOpen);
+    this.root.classList.toggle('cv-side-open', !!(this.libOpen || this.layersOpen));
+    this.root.classList.toggle('cv-boards-open', !!this.boardsOpen);
+    this.updateBoardsButton();
+    this.fitToolbar();
     this.updateOverlays();
   };
   P.refreshBars = function () { this.buildBars(); };
@@ -675,11 +992,12 @@
     if (!els.length && !drawing) { this.panel.hidden = true; return; }
     var self = this, isText = (els.length ? els.every(function (e) { return e.type === 'text'; }) : tool === 'text');
     var hasFill = els.length ? els.some(function (e) { return SHAPES[e.type]; }) : (tool === 'rect' || tool === 'ellipse' || tool === 'diamond' || tool === 'sticky');
-    var hasText = els.length ? els.some(function (e) { return e.type === 'text' || SHAPES[e.type]; }) : (tool === 'text' || hasFill);
+    var hasText = els.length ? els.some(function (e) { return e.type === 'text' || SHAPES[e.type] || (canHold(e) && e.text); }) : (tool === 'text' || hasFill);
     var hasStroke = !(els.length && els.every(function (e) { return e.type === 'sticky'; }));
     var linear = els.length ? els.every(isLinear) : (tool === 'line' || tool === 'arrow' || tool === 'pen');
     var isCode = els.length ? els.every(function (e) { return e.type === 'code'; }) : tool === 'code';
-    if (isCode) { hasStroke = false; hasFill = false; hasText = false; isText = false; linear = false; }
+    var isImage = els.length > 0 && els.every(function (e) { return e.type === 'image'; });
+    if (isCode || isImage) { hasStroke = false; hasFill = false; hasText = false; isText = false; linear = false; }
     function opts(act, items, cur) { return '<div class="cv-row">' + items.map(function (i) { return '<button class="cv-op' + (String(cur) === String(i[0]) ? ' on' : '') + '" data-act="' + act + '" data-v="' + i[0] + '" title="' + i[2] + '" aria-label="' + i[2] + '">' + i[1] + '</button>'; }).join('') + '</div>'; }
     var h = '';
     if (hasStroke) {
@@ -698,10 +1016,12 @@
       h += '<div><h4>Text size</h4>' + opts('cfs', [[12, 'S', 'Small'], [13, 'M', 'Medium'], [15, 'L', 'Large'], [18, 'XL', 'Extra large']], this.val('cfs', 13)) + '</div>';
       if (els.length) h += '<div><h4>Code</h4><div class="cv-row"><button class="cv-op" data-act="codeview" title="Read the full code">View all</button><button class="cv-op" data-act="codeedit" title="Edit the code">Edit</button></div></div>';
     }
-    if (!isCode && (!isText || linear)) {
+    if (!isCode && !isImage && (!isText || linear)) {
       h += '<div><h4>Stroke width</h4>' + opts('sw', [[1, 'Thin', 'Thin'], [2, 'Bold', 'Bold'], [4, 'Extra', 'Extra bold']], this.val('sw', 1.5)) + '</div>';
       h += '<div><h4>Stroke style</h4>' + opts('dash', [['solid', 'Solid', 'Solid'], ['dashed', 'Dashed', 'Dashed'], ['dotted', 'Dotted', 'Dotted']], this.val('dash', 'solid')) + '</div>';
-      if (tool !== 'pen' || els.length) h += '<div><h4>Edges</h4>' + opts('rough', [[0, 'Clean', 'Architect (clean)'], [1, 'Sketch', 'Artist (sketchy)'], [2, 'Rough', 'Cartoonist (very rough)']], this.val('rough', 0)) + '</div>';
+      var arrows = els.filter(function (e) { return e.type === 'arrow'; }), offerHeads = els.length ? arrows.length > 0 : tool === 'arrow';
+      var heads = !offerHeads ? '' : opts('heads', [['one', '→ One end', 'Arrowhead at one end'], ['both', '↔ Both ends', 'Arrowheads at both ends']], this.headsValue(arrows)).replace('cv-row', 'cv-row cv-heads');
+      if (tool !== 'pen' || els.length) h += '<div><h4>Edges</h4>' + opts('rough', [[0, 'Clean', 'Architect (clean)'], [1, 'Sketch', 'Artist (sketchy)'], [2, 'Rough', 'Cartoonist (very rough)']], this.val('rough', 0)) + heads + '</div>';
     }
     if (hasText) {
       h += '<div><h4>Font</h4>' + opts('ff', [['hand', 'Hand-drawn', 'Excalifont, the current Excalidraw handwriting'], ['virgil', 'Classic', 'Virgil, the classic Excalidraw handwriting'], ['nunito', 'Normal', 'Nunito'], ['sans', 'Sans', 'Inter, sans serif'], ['serif', 'Serif', 'Serif'], ['mono', 'Code', 'Monospace']], this.val('ff', 'sans')) + '</div>';
@@ -723,10 +1043,10 @@
   P.hist = function () { var id = this.board ? this.board.id : '_'; return this.hists[id] || (this.hists[id] = { past: [], future: [] }); };
   P.cur = function () { return JSON.stringify({ els: this.board.els, links: this.board.links }); };
   P.snap = function () { var h = this.hist(); h.past.push(this.cur()); if (h.past.length > 100) h.past.shift(); h.future = []; this.refreshBars(); };
-  P.restore = function (str) { var o = JSON.parse(str); this.board.els = o.els; this.board.links = o.links; var ids = {}; o.els.forEach(function (e) { ids[e.id] = 1; }); this.sel = this.sel.filter(function (i) { return ids[i]; }); this.selLink = -1; };
+  P.restore = function (str) { var o = JSON.parse(str); this.board.els = o.els; this.board.links = o.links; var ids = {}; o.els.forEach(function (e) { ids[e.id] = 1; }); this.sel = this.sel.filter(function (i) { return ids[i]; }); };
   P.undo = function () { var h = this.hist(); if (!h.past.length) return; h.future.push(this.cur()); this.restore(h.past.pop()); this.changed(); };
   P.redo = function () { var h = this.hist(); if (!h.future.length) return; h.past.push(this.cur()); this.restore(h.future.pop()); this.changed(); };
-  P.changed = function () { if (this.opts.onChange) this.opts.onChange(); this.refreshBars(); this.renderPanel(); this.draw(); };
+  P.changed = function () { settle(this.board.els); if (this.opts.onChange) this.opts.onChange(); this.refreshBars(); this.renderPanel(); this.draw(); };
   P.toast = function (msg) {
     var old = this.root.querySelector('.cv-toast'); if (old) old.remove();
     var t = document.createElement('div'); t.className = 'cv-toast'; t.setAttribute('role', 'status'); t.textContent = msg; this.root.appendChild(t);
@@ -759,14 +1079,14 @@
     if (this.raf) return;
     this.raf = requestAnimationFrame(function () { self.raf = 0; self.paint(); });
   };
-  P.sceneSvg = function (els, links, editingId, overlay) {
+  P.sceneSvg = function (els, links, editingId, pictures) {
     var T = this.T, defs = {}, body = '', byId = {};
     els.forEach(function (e) { byId[e.id] = e; });
-    els.forEach(function (e) { body += renderEl(e, T, editingId, defs); });
-    var self = this;
-    (links || []).forEach(function (l, i) {
+    var href = pictures || this.href;
+    els.forEach(function (e) { body += renderEl(e, T, editingId, defs, href); });
+    (links || []).forEach(function (l) {
       var a = byId[l[0]], b = byId[l[1]]; if (!a || !b) return;
-      var g = linkGeom(a, b, l[2]), on = overlay && self.selLink === i, tl = linkTail(g), col = on ? ACCENT : T.ink, w = on ? 3 : 1.8;
+      var g = linkGeom(a, b, l[2]), tl = linkTail(g), col = T.ink, w = 1.8;
       body += '<path d="' + linkPath(g) + '" fill="none" stroke="' + col + '" stroke-width="' + w + '" stroke-linecap="round"/><path d="' + arrowHead(tl[0], tl[1], g[2], g[3], 13) + '" fill="none" stroke="' + col + '" stroke-width="' + w + '" stroke-linecap="round" stroke-linejoin="round"/>';
     });
     var d = '<defs><filter id="cvShadow" x="-10%" y="-10%" width="130%" height="130%"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.12"/></filter>' + Object.keys(defs).map(function (k) { return defs[k]; }).join('') + '</defs>';
@@ -774,7 +1094,8 @@
   };
   P.paint = function () {
     if (!this.board) return;
-    var z = this.zoom, sc = this.sceneSvg(this.board.els, this.board.links, this.editing && this.editing.id, true), ov = '';
+    settle(this.board.els);
+    var z = this.zoom, sc = this.sceneSvg(this.board.els, this.board.links, this.editing && this.editing.id), ov = '';
     var sels = this.selEls();
     var inGroup = {}, gdone = {};
     sels.forEach(function (e) { if (e.g) { var all = this.board.els.filter(function (x) { return x.g === e.g; }); if (all.every(function (x) { return this.sel.indexOf(x.id) >= 0; }, this)) { inGroup[e.id] = 1; if (!gdone[e.g]) { gdone[e.g] = 1; var gb = union(all); ov += '<rect x="' + f(gb.x - 7) + '" y="' + f(gb.y - 7) + '" width="' + f(gb.w + 14) + '" height="' + f(gb.h + 14) + '" rx="' + f(4 / z) + '" fill="none" stroke="' + ACCENT + '" stroke-width="' + f(1.4 / z) + '" stroke-dasharray="' + f(7 / z) + ' ' + f(4 / z) + '"/>'; } } } }, this);
@@ -782,17 +1103,21 @@
     var hs = this.handles();
     hs.forEach(function (hd) { ov += hd.round ? '<circle cx="' + f(hd.x) + '" cy="' + f(hd.y) + '" r="' + f(5 / z) + '" fill="' + (hd.bend ? ACCENT : '#fff') + '" stroke="' + ACCENT + '" stroke-width="' + f(1.5 / z) + '"/>' : '<rect x="' + f(hd.x - 4 / z) + '" y="' + f(hd.y - 4 / z) + '" width="' + f(8 / z) + '" height="' + f(8 / z) + '" rx="' + f(1.5 / z) + '" fill="#fff" stroke="' + ACCENT + '" stroke-width="' + f(1.5 / z) + '"/>'; });
     var d = this.drag;
+    /* what the tip being drawn or dragged will hold */
+    if (d && d.hover) d.hover.forEach(function (hold) {
+      var t = this.board.els.filter(function (e) { return e.id === hold.id; })[0]; if (!t) return;
+      var tb = bb(t), shape = SHAPES[t.type] ? cleanPath(t) : 'M' + f(t.x) + ' ' + f(t.y) + 'h' + f(t.w) + 'v' + f(t.h) + 'h' + f(-t.w) + 'Z';
+      ov += '<path class="cv-holding" d="' + shape + '"' + (t.a ? ' transform="rotate(' + f(t.a * 180 / Math.PI) + ' ' + f(tb.x + tb.w / 2) + ' ' + f(tb.y + tb.h / 2) + ')"' : '') + ' fill="none" stroke="' + ACCENT + '" stroke-opacity="0.55" stroke-width="' + f(4 / z) + '"/>';
+      if (hold.u !== undefined) { var at = pinPoint(t, hold); ov += '<circle class="cv-pin" cx="' + f(at[0]) + '" cy="' + f(at[1]) + '" r="' + f(6 / z) + '" fill="' + ACCENT + '"/>'; }
+    }, this);
     if (d && d.kind === 'marquee' && d.moved) { ov += '<rect x="' + f(Math.min(d.x0, d.x1)) + '" y="' + f(Math.min(d.y0, d.y1)) + '" width="' + f(Math.abs(d.x1 - d.x0)) + '" height="' + f(Math.abs(d.y1 - d.y0)) + '" fill="' + ACCENT + '" fill-opacity="0.08" stroke="' + ACCENT + '" stroke-width="' + f(1 / z) + '"/>'; }
     this.svg.innerHTML = sc.defs + '<g transform="translate(' + f(this.px) + ' ' + f(this.py) + ') scale(' + z + ')">' + sc.body + ov + '</g>';
     var cur = this.space || this.tool === 'hand' ? (d && d.kind === 'pan' ? 'grabbing' : 'grab') : this.tool === 'select' ? 'default' : this.tool === 'eraser' ? 'cell' : 'crosshair';
     this.svg.style.cursor = cur;
     this.updateOverlays();
+    this.renderLayers();
   };
   P.handles = function () {
-    if (this.selLink >= 0 && !this.editing && this.board) {
-      var lk = this.board.links[this.selLink], byId = {}; this.board.els.forEach(function (e) { byId[e.id] = e; });
-      if (lk && byId[lk[0]] && byId[lk[1]]) { var m = linkMid(linkGeom(byId[lk[0]], byId[lk[1]], lk[2])); return [{ id: 'lcp', x: m[0], y: m[1], round: true, bend: true }]; }
-    }
     var els = this.selEls(); if (!els.length || (this.drag && this.drag.kind === 'move') || this.editing) return [];
     if (els.length === 1 && (els[0].type === 'line' || els[0].type === 'arrow') && els[0].pts.length >= 2) {
       var e = els[0], p0 = e.pts[0], p1 = e.pts[e.pts.length - 1], mid = e.cp ? qpt([0, 0], e.cp, p1, 0.5) : [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2];
@@ -812,18 +1137,19 @@
     if (type === 'text') { e.rough = 0; }
     if (type === 'code') { e.rough = 0; e.color = 'none'; e.stroke = ''; e.lang = d.lang || 'auto'; e.cfs = d.cfs || 13; e.cth = d.cth || ''; e.fillStyle = 'solid'; }
     if (isLinear(e)) { e.pts = [[0, 0], [w, h]]; e.color = 'none'; }
+    if (type === 'arrow' && d.ah0) e.ah0 = d.ah0;
     return e;
   };
   P.add = function (e) { this.board.els.push(e); return e; };
-  P.select = function (ids) { this.sel = ids; this.selLink = -1; this.renderPanel(); this.draw(); };
+  P.select = function (ids) { this.sel = ids; this.renderPanel(); this.draw(); };
   P.setTool = function (t) {
     if (this.editing) this.commitEdit();
-    this.tool = t; if (t !== 'select') { this.sel = []; this.selLink = -1; }
+    this.tool = t; if (t !== 'select') { this.sel = []; }
     this.refreshBars(); this.renderPanel(); this.draw();
   };
   P.afterCreate = function (e) {
     if (!this.locked) this.tool = 'select';
-    this.sel = [e.id]; this.selLink = -1; this.refreshBars(); this.renderPanel();
+    this.sel = [e.id]; this.refreshBars(); this.renderPanel();
   };
   P.fitText = function (e) {
     if (e.type !== 'text') return;
@@ -879,17 +1205,18 @@
   };
 
   P.startEdit = function (e) {
-    if (isLinear(e)) return;
+    if (e.type === 'pen' || e.type === 'image') return;
     if (e.type === 'code') { this.openCode(e, 'edit'); return; }
     if (this.editing) this.commitEdit();
     var s = styleOf(e, this.T), b = bb(e), sc = this.screen(b.x, b.y), z = this.zoom, self = this;
     var ta = document.createElement('textarea'); ta.className = 'cv-edit'; ta.value = e.text || ''; ta.setAttribute('aria-label', 'Edit text');
-    var isShape = e.type !== 'text';
-    var center = isShape && e.type !== 'sticky';
+    var onLine = isLinear(e), isShape = !onLine && e.type !== 'text';
+    var center = onLine || (isShape && e.type !== 'sticky');
     ta.style.font = (s.fsz * z) + 'px ' + s.font; ta.style.color = s.tc; ta.style.lineHeight = '1.25'; ta.style.textAlign = center ? 'center' : 'left';
     ta.style.left = sc.x + 'px'; ta.style.top = sc.y + 'px';
     ta.style.width = Math.max(isShape ? b.w * z : 120, 40) + 'px'; ta.style.height = (isShape ? b.h * z : s.fsz * 1.25 * z + 4) + 'px';
     ta.style.padding = (e.type === 'sticky' ? 12 * z : isShape ? 0 : 2 * z) + 'px';
+    if (onLine) ta.style.background = this.T.bg;
     this.editing = { id: e.id, el: ta, isNew: !!(this.pendingNew === e.id), before: this.cur() };
     this.root.appendChild(ta);
     function sizeIt() {
@@ -897,6 +1224,11 @@
       if (el.type === 'text') {
         el.text = ta.value; self.fitText(el);
         ta.style.width = Math.max(el.w * z, 60) + 'px'; ta.style.height = Math.max(el.h * z, 24) + 'px';
+      } else if (onLine) {
+        /* the box stays centred half way along the line, and covers it while typing */
+        var L = layoutText(Object.assign({}, el, { text: ta.value }), s), m = midOf(el), at = self.screen(m[0], m[1]);
+        var wide = Math.max(120, L.w * z + 24), high = Math.max(1, L.lines.length) * L.lh * z + 6;
+        ta.style.width = wide + 'px'; ta.style.height = high + 'px'; ta.style.left = at.x - wide / 2 + 'px'; ta.style.top = at.y - high / 2 + 'px';
       } else if (center) {
         var lines = ta.value.split('\n').length, lh = s.fsz * 1.25 * z;
         ta.style.paddingTop = Math.max(0, (b.h * z - lines * lh) / 2) + 'px';
@@ -917,6 +1249,7 @@
     if (ed.el.parentNode) { ed.el.removeEventListener('blur', null); ed.el.remove(); }
     if (!e) { this.draw(); return; }
     var before = ed.before;
+    if (isLinear(e) && !val.trim()) val = '';
     var changed = (e.text || '') !== val;
     if (e.type === 'text' && !val.trim()) {
       this.board.els = this.board.els.filter(function (x) { return x.id !== e.id; }); this.sel = [];
@@ -932,22 +1265,32 @@
 
   /* ----- actions on the selection ----- */
   P.deleteSel = function () {
-    if (this.selLink >= 0) { this.snap(); this.board.links.splice(this.selLink, 1); this.selLink = -1; this.changed(); return; }
     var els = this.selEls(); if (!els.length) return;
     this.snap(); var ids = this.sel.slice();
     this.board.els = this.board.els.filter(function (e) { return ids.indexOf(e.id) < 0; });
     this.board.links = this.board.links.filter(function (l) { return ids.indexOf(l[0]) < 0 && ids.indexOf(l[1]) < 0; });
+    this.board.els = tidyGroups(this.board.els);
     this.sel = []; this.changed();
   };
   P.cloneEls = function (els, dx, dy) {
     var map = {}, gmap = {}, out = els.map(function (e) { var c = JSON.parse(JSON.stringify(e)); c.id = uid(); c.seed = 1 + Math.floor(Math.random() * 2e9); c.x += dx; c.y += dy; map[e.id] = c.id; if (c.g) { if (!gmap[c.g]) gmap[c.g] = 'g' + uid(); c.g = gmap[c.g]; } return c; });
+    rebind(out, map);
     var links = this.board.links.filter(function (l) { return map[l[0]] && map[l[1]]; }).map(function (l) { return [map[l[0]], map[l[1]]].concat(l.slice(2)); });
     return { els: out, links: links };
   };
+  /* copies sit just above what they copy. Copying part of a group adds to that group. */
   P.dupSel = function (dx, dy) {
     var els = this.selEls(); if (!els.length) return null;
-    var c = this.cloneEls(els, dx === undefined ? 20 : dx, dy === undefined ? 20 : dy);
-    var self = this; c.els.forEach(function (e) { self.board.els.push(e); }); c.links.forEach(function (l) { self.board.links.push(l); });
+    var c = this.cloneEls(els, dx === undefined ? 20 : dx, dy === undefined ? 20 : dy), all = this.board.els.slice(), sel = this.sel;
+    els.forEach(function (e, i) {
+      if (!e.g) return;
+      if (!all.every(function (x) { return x.g !== e.g || sel.indexOf(x.id) >= 0; })) c.els[i].g = e.g;
+      else if (e.gn) c.els[i].gn = (e.gn + ' copy').slice(0, 80);
+    });
+    var out = this.board.els.slice();
+    els.forEach(function (e, i) { out.splice(out.indexOf(e) + 1, 0, c.els[i]); });
+    this.board.els = arrange(out);
+    var self = this; c.links.forEach(function (l) { self.board.links.push(l); });
     this.sel = c.els.map(function (e) { return e.id; }); return c;
   };
   P.copy = function () {
@@ -958,7 +1301,7 @@
   };
   P.pasteText = function (t) {
     this.snap(); var r = this.svg.getBoundingClientRect(), te = this.newEl('text', (r.width / 2 - this.px) / this.zoom - 60, (r.height / 2 - this.py) / this.zoom - 12, 40, 24);
-    te.text = t; this.fitText(te); this.add(te); this.sel = [te.id]; this.selLink = -1; this.tool = 'select'; this.changed();
+    te.text = t; this.fitText(te); this.add(te); this.sel = [te.id]; this.tool = 'select'; this.changed();
   };
   P.paste = function () {
     if (!this.clip) return; this.snap(); this.pasteN = (this.pasteN || 0) + 1; var o = 20 * this.pasteN;
@@ -979,31 +1322,45 @@
   P.group = function () {
     var els = this.selEls(); if (els.length < 2) { this.toast('Select two or more elements to group them.'); return; }
     if (els.every(function (e) { return e.g && e.g === els[0].g; })) { this.toast('These elements are already grouped.'); return; }
-    this.snap(); var g = 'g' + uid(); els.forEach(function (e) { e.g = g; });
+    this.snap(); var g = 'g' + uid(); els.forEach(function (e) { e.g = g; delete e.gn; });
+    this.board.els = arrange(tidyGroups(this.board.els));
     this.changed(); this.toast('Grouped ' + els.length + ' elements. Ctrl+Shift+G ungroups.');
   };
   P.ungroup = function () {
     var els = this.selEls().filter(function (e) { return e.g; }); if (!els.length) { this.toast('Nothing selected is grouped.'); return; }
-    this.snap(); els.forEach(function (e) { delete e.g; });
+    this.snap(); els.forEach(function (e) { delete e.g; delete e.gn; });
+    this.board.els = arrange(tidyGroups(this.board.els));
     this.changed(); this.toast('Ungrouped');
   };
   P.layer = function (mode) {
-    var els = this.selEls(); if (!els.length) return; this.snap();
-    var arr = this.board.els, ids = this.sel;
-    if (mode === 'front') { arr = arr.filter(function (e) { return ids.indexOf(e.id) < 0; }).concat(els); }
-    else if (mode === 'back') { arr = els.concat(arr.filter(function (e) { return ids.indexOf(e.id) < 0; })); }
-    else if (mode === 'forward') { for (var i = arr.length - 2; i >= 0; i--) if (ids.indexOf(arr[i].id) >= 0 && ids.indexOf(arr[i + 1].id) < 0) { var t = arr[i]; arr[i] = arr[i + 1]; arr[i + 1] = t; } }
-    else { for (var j = 1; j < arr.length; j++) if (ids.indexOf(arr[j].id) >= 0 && ids.indexOf(arr[j - 1].id) < 0) { var t2 = arr[j]; arr[j] = arr[j - 1]; arr[j - 1] = t2; } }
-    this.board.els = arr; this.changed();
+    if (!this.selEls().length) return;
+    var next = stepLayers(this.board.els, this.sel, mode);
+    if (next.every(function (e, i) { return e === this.board.els[i]; }, this)) return;
+    this.snap(); this.board.els = next; this.changed();
   };
   P.align = function (how) {
     var els = this.selEls(); if (els.length < 2) return; this.snap(); var u = union(els);
+    loosen(this.board.els, this.sel);
     els.forEach(function (e) {
       var b = bb(e), dx = 0, dy = 0;
       if (how === 'l') dx = u.x - b.x; if (how === 'r') dx = u.x + u.w - (b.x + b.w); if (how === 'c') dx = u.x + u.w / 2 - (b.x + b.w / 2);
       if (how === 't') dy = u.y - b.y; if (how === 'b') dy = u.y + u.h - (b.y + b.h); if (how === 'm') dy = u.y + u.h / 2 - (b.y + b.h / 2);
       e.x += dx; e.y += dy;
     });
+    this.changed();
+  };
+  /* 'one' or 'both' for the arrows given, or for the next arrow drawn; '' when they differ */
+  P.headsValue = function (arrows) {
+    if (!arrows.length) return this.defaults.ah0 ? 'both' : 'one';
+    var both = arrows.filter(function (e) { return e.ah0; }).length;
+    return both === arrows.length ? 'both' : both ? '' : 'one';
+  };
+  P.setHeads = function (v) {
+    var both = v === 'both', arrows = this.selEls().filter(function (e) { return e.type === 'arrow'; });
+    this.defaults.ah0 = both ? 'arrow' : '';
+    if (!arrows.length) { this.renderPanel(); return; }
+    this.snap();
+    arrows.forEach(function (e) { e.ah0 = both ? e.ah0 || 'arrow' : ''; if (e.ah1 === '') e.ah1 = 'arrow'; });
     this.changed();
   };
   P.style = function (prop, val) {
@@ -1033,6 +1390,15 @@
     }
     return -1;
   };
+  /* an older connector turns into an ordinary arrow, which can be written on, styled and re-attached */
+  P.adopt = function (i) {
+    var b = this.board, l = b.links[i], byId = {}; b.els.forEach(function (e) { byId['~' + e.id] = e; });
+    var arrow = adoptLink(l, byId['~' + l[0]], byId['~' + l[1]]);
+    this.snap(); b.links.splice(i, 1); b.els.push(arrow);
+    return arrow;
+  };
+  /* what a line’s tip at p would hold; Shift, Ctrl or Cmd draws without attaching */
+  P.holdAt = function (ev, x, y, ox, oy) { return ev.shiftKey || ev.ctrlKey || ev.metaKey ? null : bindingAt(this.board.els, x, y, ox, oy, 12 / this.zoom); };
   P.handleAt = function (p) {
     var hs = this.handles(), r = 9 / this.zoom;
     for (var i = 0; i < hs.length; i++) if (Math.abs(p.x - hs[i].x) <= r && Math.abs(p.y - hs[i].y) <= r) return hs[i];
@@ -1055,10 +1421,9 @@
       if (hd) {
         var els = this.selEls();
         if (hd.id === 'cp') { this.snap(); this.drag = { kind: 'bend', el: els[0], moved: true }; return; }
-        if (hd.id === 'lcp') { this.snap(); this.drag = { kind: 'lbend', idx: this.selLink, moved: true }; return; }
         if (hd.round) { this.snap(); this.drag = { kind: 'ep', which: hd.id, el: els[0], moved: true }; return; }
         this.snap();
-        this.drag = { kind: 'resize', h: hd.id, box: union(els), orig: els.map(function (e) { return { el: e, x: e.x, y: e.y, w: e.w, h: e.h, pts: e.pts ? JSON.parse(JSON.stringify(e.pts)) : null, cp: e.cp ? e.cp.slice() : null }; }), moved: true };
+        this.drag = { kind: 'resize', h: hd.id, box: union(els), orig: els.map(function (e) { return { el: e, x: e.x, y: e.y, w: e.w, h: e.h, fs: e.type === 'text' ? styleOf(e, self.T).fsz : 0, pts: e.pts ? JSON.parse(JSON.stringify(e.pts)) : null, cp: e.cp ? e.cp.slice() : null }; }), moved: true };
         return;
       }
       var hit = this.topHit(p, tol);
@@ -1067,16 +1432,16 @@
         if (ev.shiftKey) {
           var members = (ev.metaKey || ev.ctrlKey) ? [hit.id] : this.groupIds([hit.id]), already = this.sel.indexOf(hit.id) >= 0;
           if (already) this.sel = this.sel.filter(function (x) { return members.indexOf(x) < 0; }); else members.forEach(function (x) { if (this.sel.indexOf(x) < 0) this.sel.push(x); }, this);
-          this.selLink = -1; this.renderPanel(); this.draw(); return;
+          this.renderPanel(); this.draw(); return;
         }
-        if (this.sel.indexOf(hit.id) < 0) { this.sel = (ev.metaKey || ev.ctrlKey) ? [hit.id] : this.groupIds([hit.id]); this.selLink = -1; this.renderPanel(); }
+        if (this.sel.indexOf(hit.id) < 0) { this.sel = (ev.metaKey || ev.ctrlKey) ? [hit.id] : this.groupIds([hit.id]); this.renderPanel(); }
         var dup = ev.altKey; var els2 = this.selEls();
         this.drag = { kind: 'move', sx: p.x, sy: p.y, items: null, moved: false, dup: dup, hit: hit };
         this.draw(); return;
       }
       var li = this.linkHit(p, tol);
-      if (li >= 0) { this.sel = []; this.selLink = li; this.renderPanel(); this.draw(); return; }
-      if (!ev.shiftKey) { this.sel = []; this.selLink = -1; this.renderPanel(); }
+      if (li >= 0) { this.sel = [this.adopt(li).id]; this.changed(); return; }
+      if (!ev.shiftKey) { this.sel = []; this.renderPanel(); }
       this.drag = { kind: 'marquee', x0: p.x, y0: p.y, x1: p.x, y1: p.y, moved: false, base: ev.shiftKey ? this.sel.slice() : [] };
       this.draw(); return;
     }
@@ -1090,7 +1455,7 @@
       this.drag = { kind: 'pen', el: pe, moved: true }; this.draw(); return;
     }
     // shape / line / arrow: created while dragging
-    this.drag = { kind: 'create', tool: tool, x0: this.sn(p.x), y0: this.sn(p.y), el: null, moved: false, snapped: false };
+    this.drag = { kind: 'create', tool: tool, x0: this.sn(p.x), y0: this.sn(p.y), rx: p.x, ry: p.y, el: null, moved: false, snapped: false };
   };
   P.afterCreateText = function (te) {
     this.tool = this.locked ? 'text' : 'select'; this.sel = [te.id]; this.refreshBars(); this.renderPanel(); this.draw();
@@ -1124,6 +1489,7 @@
         if (Math.abs(dx) + Math.abs(dy) < 3 / this.zoom) return;
         d.moved = true; this.snap();
         if (d.dup) this.dupSel(0, 0);
+        loosen(this.board.els, this.sel);
         d.items = this.selEls().map(function (e) { return { el: e, ox: e.x, oy: e.y }; });
       }
       var self = this;
@@ -1131,37 +1497,46 @@
       this.draw(); return;
     }
     if (d.kind === 'resize') {
+      if (!d.loose) { d.loose = true; loosen(this.board.els, this.sel); }
       var b = d.box, h = d.h, nx = b.x, ny = b.y, nr = b.x + b.w, nb = b.y + b.h;
       var px = this.sn(p.x), py = this.sn(p.y);
       if (h.indexOf('w') >= 0) nx = Math.min(px, nr - 8); if (h.indexOf('e') >= 0) nr = Math.max(px, nx + 8);
       if (h.indexOf('n') >= 0) ny = Math.min(py, nb - 8); if (h.indexOf('s') >= 0) nb = Math.max(py, ny + 8);
       var sx = (nr - nx) / Math.max(b.w, 1), sy = (nb - ny) / Math.max(b.h, 1);
-      if (ev.shiftKey && h.length === 2) { var s = Math.max(sx, sy); sx = sy = s; if (h.indexOf('w') >= 0) nx = nr - b.w * s; if (h.indexOf('n') >= 0) ny = nb - b.h * s; }
+      /* pictures keep their shape when dragged by a corner (hold Shift to stretch); other things do with Shift */
+      var pictures = d.orig.every(function (o) { return o.el.type === 'image'; });
+      if (h.length === 2 && (pictures ? !ev.shiftKey : ev.shiftKey)) { var s = Math.max(sx, sy); sx = sy = s; if (h.indexOf('w') >= 0) nx = nr - b.w * s; if (h.indexOf('n') >= 0) ny = nb - b.h * s; }
+      /* text on its own changes size, and the opposite edge stays put */
+      if (d.orig.length === 1 && d.orig[0].el.type === 'text') {
+        var o0 = d.orig[0], t = o0.el;
+        t.fs = textSize(o0.fs, h, sx, sy); this.fitText(t);
+        t.x = h.indexOf('w') >= 0 ? o0.x + o0.w - t.w : o0.x; t.y = h.indexOf('n') >= 0 ? o0.y + o0.h - t.h : o0.y;
+        this.draw(); return;
+      }
       var self2 = this;
       d.orig.forEach(function (o) {
         var e = o.el;
-        if (o.pts) { var ob = { x: o.x, y: o.y }; e.pts = o.pts.map(function (q) { return [q[0] * sx, q[1] * sy]; }); if (o.cp) e.cp = [o.cp[0] * sx, o.cp[1] * sy]; e.x = nx + (o.x - b.x) * sx; e.y = ny + (o.y - b.y) * sy; }
-        else { e.x = nx + (o.x - b.x) * sx; e.y = ny + (o.y - b.y) * sy; e.w = Math.max(e.type === 'code' ? 200 : 8, o.w * sx); e.h = Math.max(e.type === 'code' ? 110 : 8, o.h * sy); if (e.type === 'text') { self2.fitText(e); } }
+        if (o.pts) { delete e.bow; var ob = { x: o.x, y: o.y }; e.pts = o.pts.map(function (q) { return [q[0] * sx, q[1] * sy]; }); if (o.cp) e.cp = [o.cp[0] * sx, o.cp[1] * sy]; e.x = nx + (o.x - b.x) * sx; e.y = ny + (o.y - b.y) * sy; }
+        else { e.x = nx + (o.x - b.x) * sx; e.y = ny + (o.y - b.y) * sy; e.w = Math.max(e.type === 'code' ? 200 : 8, o.w * sx); e.h = Math.max(e.type === 'code' ? 110 : 8, o.h * sy); if (e.type === 'text') { e.fs = textSize(o.fs, 'se', Math.sqrt(sx * sy), Math.sqrt(sx * sy)); self2.fitText(e); } }
       });
       this.draw(); return;
     }
     if (d.kind === 'bend') {
       var be = d.el, P0 = [be.x + be.pts[0][0], be.y + be.pts[0][1]], last0 = be.pts[be.pts.length - 1], P2 = [be.x + last0[0], be.y + last0[1]];
       var sm = [(P0[0] + P2[0]) / 2, (P0[1] + P2[1]) / 2];
+      delete be.bow;
       if (Math.hypot(p.x - sm[0], p.y - sm[1]) < 6 / this.zoom) delete be.cp;
       else be.cp = [2 * p.x - 0.5 * (P0[0] + P2[0]) - be.x, 2 * p.y - 0.5 * (P0[1] + P2[1]) - be.y];
-      this.draw(); return;
-    }
-    if (d.kind === 'lbend') {
-      var lk = this.board.links[d.idx], byId2 = {}; this.board.els.forEach(function (x) { byId2[x.id] = x; });
-      var A = lk && byId2[lk[0]], B = lk && byId2[lk[1]]; if (!A || !B) return;
-      var ba = bb(A), bb2 = bb(B), s0 = [(ba.x + ba.w / 2 + bb2.x + bb2.w / 2) / 2, (ba.y + ba.h / 2 + bb2.y + bb2.h / 2) / 2], v = [p.x - s0[0], p.y - s0[1]];
-      if (Math.hypot(v[0], v[1]) < 6 / this.zoom) lk.length = 2; else lk[2] = v;
       this.draw(); return;
     }
     if (d.kind === 'ep') {
       var e = d.el, px2 = this.sn(p.x), py2 = this.sn(p.y), last = e.pts.length - 1;
       if (ev.shiftKey) { var ox = d.which === 'p1' ? e.x + e.pts[0][0] : e.x + e.pts[last][0], oy = d.which === 'p1' ? e.y + e.pts[0][1] : e.y + e.pts[last][1]; var q = this.angleSnap(ox, oy, px2, py2); px2 = q[0]; py2 = q[1]; }
+      var mine = d.which === 'p1' ? 'b1' : 'b0', theirs = d.which === 'p1' ? 'b0' : 'b1', far = d.which === 'p1' ? 0 : last;
+      var hold = this.holdAt(ev, p.x, p.y, e.x + e.pts[far][0], e.y + e.pts[far][1]);
+      if (hold && e[theirs] && e[theirs].id === hold.id) hold = null;
+      if (hold) e[mine] = hold; else delete e[mine];
+      delete e.bow; d.hover = hold ? [hold] : [];
       if (d.which === 'p1') e.pts[last] = [px2 - e.x, py2 - e.y];
       else { var ddx = px2 - e.x, ddy = py2 - e.y; if (e.cp) e.cp = [e.cp[0] - ddx, e.cp[1] - ddy]; e.x = px2; e.y = py2; for (var i = 1; i <= last; i++) e.pts[i] = [e.pts[i][0] - ddx, e.pts[i][1] - ddy]; e.pts[0] = [0, 0]; }
       this.draw(); return;
@@ -1182,7 +1557,15 @@
       if (!d.el) { d.el = this.newEl(t, d.x0, d.y0, 0, 0); if (!d.snapped) { this.snap(); d.snapped = true; } this.add(d.el); }
       d.moved = true;
       var e3 = d.el;
-      if (linear) { e3.x = d.x0; e3.y = d.y0; e3.pts = [[0, 0], [x1 - d.x0, y1 - d.y0]]; e3.w = Math.abs(x1 - d.x0); e3.h = Math.abs(y1 - d.y0); d.endx = x1; d.endy = y1; }
+      if (linear) {
+        e3.x = d.x0; e3.y = d.y0; e3.pts = [[0, 0], [x1 - d.x0, y1 - d.y0]]; e3.w = Math.abs(x1 - d.x0); e3.h = Math.abs(y1 - d.y0);
+        /* each tip takes hold of the object it is on or near */
+        var h0 = this.holdAt(ev, d.rx, d.ry, p.x, p.y), h1 = this.holdAt(ev, p.x, p.y, d.rx, d.ry);
+        if (h0 && h1 && h0.id === h1.id) h0 = h1 = null;
+        if (h0) e3.b0 = h0; else delete e3.b0;
+        if (h1) e3.b1 = h1; else delete e3.b1;
+        d.hover = [h0, h1].filter(Boolean);
+      }
       else { e3.x = Math.min(d.x0, x1); e3.y = Math.min(d.y0, y1); e3.w = Math.abs(x1 - d.x0); e3.h = Math.abs(y1 - d.y0); }
       this.draw();
     }
@@ -1204,7 +1587,7 @@
       this.draw(); return;
     }
     if (d.kind === 'erase') { if (!Object.keys(d.gone).length) this.hist().past.pop(); this.changed(); return; }
-    if (d.kind === 'resize' || d.kind === 'ep' || d.kind === 'bend' || d.kind === 'lbend') { this.changed(); return; }
+    if (d.kind === 'resize' || d.kind === 'ep' || d.kind === 'bend') { this.changed(); return; }
     if (d.kind === 'pen') {
       var e = d.el; if (e.pts.length < 2) e.pts.push([0.1, 0.1]);
       var u = bb(e); e.w = u.w; e.h = u.h;
@@ -1219,30 +1602,37 @@
         this.snap(); e2 = this.newEl(t, this.sn(d.x0 - dw / 2), this.sn(d.y0 - dh / 2), dw, dh); this.add(e2);
       } else if (linear) {
         if (e2.w < 4 && e2.h < 4) { this.board.els = this.board.els.filter(function (x) { return x !== e2; }); this.setTool('select'); return; }
-        if (t === 'arrow') {
-          // arrows that start and end on two different shapes become bound connectors
-          var start = { x: d.x0, y: d.y0 }, endp = { x: d.endx, y: d.endy }, A = null, B = null, els = this.board.els;
-          for (var i = els.length - 1; i >= 0; i--) { var c = els[i]; if (c === e2 || isLinear(c) || c.type === 'text') continue; if (!A && inside(c, start.x, start.y, 2)) A = c; if (!B && inside(c, endp.x, endp.y, 2)) B = c; }
-          if (A && B && A !== B && !this.board.links.some(function (l) { return l[0] === A.id && l[1] === B.id; })) {
-            this.board.els = els.filter(function (x) { return x !== e2; });
-            this.board.links.push([A.id, B.id]); this.selLink = this.board.links.length - 1; this.sel = [];
-            if (!this.locked) this.tool = 'select'; this.changed(); this.toast('Connected. The arrow follows the shapes when you move them.'); return;
-          }
-        }
+        if (e2.b0 && e2.b1) this.toast('Connected. The ends follow the objects when you move them.');
       } else if (e2.w < 8 || e2.h < 8 || t === 'code') { e2.w = Math.max(e2.w, t === 'code' ? 240 : 120); e2.h = Math.max(e2.h, t === 'code' ? 140 : 70); }
       this.afterCreate(e2);
       if (t === 'sticky' || t === 'code') { this.pendingNew = e2.id; this.changed(); this.startEdit(e2); return; }
       this.changed(); return;
     }
   };
+  /* What a double click means: a line or other mark exactly under the pointer, otherwise the smallest shape around
+     it, so that the middle of an empty shape counts. Shapes hidden under a filled one are left alone. */
+  P.writeTarget = function (p, tol) {
+    var exact = this.topHit(p, tol);
+    if (exact && !SHAPES[exact.type]) return exact;
+    var els = this.board.els, best = null;
+    for (var i = els.length - 1; i >= 0; i--) {
+      var e = els[i], q = unturned(e, [p.x, p.y]);
+      if (!SHAPES[e.type] || !inside(e, q[0], q[1], tol)) continue;
+      if (!best || e.w * e.h < best.w * best.h) best = e;
+      if (styleOf(e, this.T).fill) break;
+    }
+    return best || exact;
+  };
   P.onDbl = function (ev) {
     if (this.tool !== 'select') return;
-    var p = this.world(ev), hit = this.topHit(p, 4 / this.zoom);
-    if (hit && !isLinear(hit)) { this.sel = [hit.id]; this.renderPanel(); this.snapBeforeEdit = true; this.startEdit(hit); return; }
-    if (!hit) {
-      // double click on empty space: add text there
-      this.snap(); var te = this.newEl('text', this.sn(p.x), this.sn(p.y), 40, 24); this.add(te); this.pendingNew = te.id; this.sel = [te.id]; this.renderPanel(); this.startEdit(te);
+    var p = this.world(ev), tol = 4 / this.zoom, hit = this.writeTarget(p, tol);
+    if (!hit) { var li = this.linkHit(p, tol); if (li >= 0) hit = this.adopt(li); }
+    if (hit) {
+      if (hit.type === 'pen' || hit.type === 'image') return;
+      this.sel = [hit.id]; this.renderPanel(); this.snapBeforeEdit = true; this.startEdit(hit); return;
     }
+    // double click on empty space: add text there
+    this.snap(); var te = this.newEl('text', this.sn(p.x), this.sn(p.y), 40, 24); this.add(te); this.pendingNew = te.id; this.sel = [te.id]; this.renderPanel(); this.startEdit(te);
   };
   P.onWheel = function (ev) {
     ev.preventDefault();
@@ -1256,6 +1646,11 @@
   P.onKey = function (ev) {
     if (!this.root.isConnected || this.typing(ev.target)) return;
     if (document.querySelector('.modal-overlay, .wd-ask, .wd-setup')) return;
+    if (this.crop) {
+      if (ev.key === 'Escape') { ev.preventDefault(); this.finishCrop('cancel'); }
+      else if (ev.key === 'Enter' && !(ev.target && ev.target.tagName === 'BUTTON')) { ev.preventDefault(); this.finishCrop('png'); }
+      return;
+    }
     if ((ev.key === ' ' || ev.key === 'Enter') && ev.target && (ev.target.tagName === 'BUTTON' || ev.target.tagName === 'A')) return;
     var k = ev.key, mod = ev.metaKey || ev.ctrlKey, lk = k.length === 1 ? k.toLowerCase() : k;
     if (k === ' ' && !mod) { if (!this.space) { this.space = true; this.draw(); } ev.preventDefault(); return; }
@@ -1279,12 +1674,13 @@
       return;
     }
     if (k === 'Escape') { if (this.drag) { var dr = this.drag; this.drag = null; if (dr.moved && dr.kind !== 'pan' && dr.kind !== 'marquee') this.changed(); } if (this.tool !== 'select') this.setTool('select'); else { this.select([]); } this.closeMenus(); return; }
-    if (k === 'Delete' || k === 'Backspace') { if (this.sel.length || this.selLink >= 0) { ev.preventDefault(); this.deleteSel(); } return; }
-    if (k === 'Enter') { var one = this.selEls(); if (one.length === 1 && !isLinear(one[0])) { ev.preventDefault(); this.startEdit(one[0]); } return; }
+    if (k === 'Delete' || k === 'Backspace') { if (this.sel.length) { ev.preventDefault(); this.deleteSel(); } return; }
+    if (k === 'Enter') { var one = this.selEls(); if (one.length === 1 && one[0].type !== 'pen') { ev.preventDefault(); this.startEdit(one[0]); } return; }
     if (k.indexOf('Arrow') === 0 && this.sel.length) {
       ev.preventDefault(); var st = ev.shiftKey ? 20 : 2; var dx = k === 'ArrowLeft' ? -st : k === 'ArrowRight' ? st : 0, dy = k === 'ArrowUp' ? -st : k === 'ArrowDown' ? st : 0;
       if (!this.nudged) { this.snap(); this.nudged = true; var self = this; clearTimeout(this.nudgeT); }
       clearTimeout(this.nudgeT); var me = this; this.nudgeT = setTimeout(function () { me.nudged = false; }, 600);
+      loosen(this.board.els, this.sel);
       this.selEls().forEach(function (e) { if (ev.altKey && !isLinear(e)) { e.w = Math.max(8, e.w + dx); e.h = Math.max(8, e.h + dy); } else { e.x += dx; e.y += dy; } });
       this.changed(); return;
     }
@@ -1297,7 +1693,7 @@
   P.onKeyUp = function (ev) { if (ev.key === ' ' && this.space) { this.space = false; this.draw(); } };
 
   /* ----- menus: export and help ----- */
-  P.closeMenus = function () { this.menuView = null; this.resetArmed = false; var m = this.root.querySelectorAll('.cv-menu'); Array.prototype.forEach.call(m, function (n) { n.remove(); }); if (this.menuKind) { this.menuKind = ''; this.buildBars(); } };
+  P.closeMenus = function () { this.resetArmed = false; var m = this.root.querySelectorAll('.cv-menu'); Array.prototype.forEach.call(m, function (n) { n.remove(); }); if (this.menuKind) { this.menuKind = ''; this.buildBars(); } };
   P.openMenu = function (kind, cls, html) {
     var was = this.menuKind === kind;
     var old = this.root.querySelectorAll('.cv-menu'); Array.prototype.forEach.call(old, function (n) { n.remove(); });
@@ -1307,132 +1703,654 @@
     this.root.appendChild(m); this.menuKind = kind; this.buildBars(); this.fixBg(m); return m;
   };
   function mi(act, icon, label, key, extra) { return '<button class="cv-mi' + (extra && extra.on ? ' on' : '') + (extra && extra.danger ? ' danger' : '') + '" role="menuitem" data-act="' + act + '"' + (extra && extra.id !== undefined ? ' data-id="' + esc(extra.id) + '"' : '') + (extra && extra.v !== undefined ? ' data-v="' + esc(extra.v) + '"' : '') + '>' + (icon ? ic(icon, 17) : '') + '<span class="cv-grow">' + label + '</span>' + (key ? '<span class="cv-key">' + key + '</span>' : '') + '</button>'; }
-  P.moveMenu = function () {
-    var a = this.api || {}, v = this.menuView, self = this, h = '';
-    var board = (a.boards || []).filter(function (b) { return b.id === v.id; })[0];
-    if (!board) { this.menuView = null; return this.mainMenu(); }
-    h += mi('menuback', 'back', 'Back') + '<h5>Move “' + esc(board.name || 'Untitled') + '” to</h5>';
-    h += mi('moveto', 'file', 'No collection', '', { id: '', on: !board.collection });
-    (a.collections || []).forEach(function (c) { h += mi('moveto', 'folder', esc(c.name), '', { id: c.id, on: board.collection === c.id }); });
-    h += '<hr><div class="cv-field"><label for="cv-newcoll">New collection</label><input id="cv-newcoll" type="text" placeholder="Collection name"></div>' + mi('newcollmove', 'plus', 'Create and move here');
-    this.openMenu('main', 'cv-main', h);
-    var inp = this.root.querySelector('#cv-newcoll'); if (inp) inp.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') self.collAction('newcollmove', v.id); });
-  };
-  P.collMenu = function () {
-    var a = this.api || {}, v = this.menuView, self = this, h = '';
-    var c = v.id ? (a.collections || []).filter(function (x) { return x.id === v.id; })[0] : null;
-    h += mi('menuback', 'back', 'Back') + '<h5>' + (c ? 'Rename collection' : 'New collection') + '</h5><div class="cv-field"><label for="cv-collname">Name</label><input id="cv-collname" type="text" value="' + esc(c ? c.name : '') + '" placeholder="Collection name"></div>';
-    h += mi('savecoll', 'check', c ? 'Save name' : 'Create collection', '', { id: c ? c.id : '' });
-    if (c) h += '<hr>' + mi('delcoll', 'trash', 'Delete collection (boards are kept)', '', { id: c.id, danger: true });
-    this.openMenu('main', 'cv-main', h);
-    var inp = this.root.querySelector('#cv-collname'); if (inp) { inp.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') self.collAction('savecoll', c ? c.id : ''); }); setTimeout(function () { inp.focus(); inp.select(); }, 0); }
-  };
-  P.ask = function (title, message, run) {
-    var W = window.WD;
-    if (!W || !W.confirm) { run(); return; }
-    W.confirm({ title: title, message: message }).then(function (yes) { if (yes) run(); });
-  };
-  /* run a collection action against the page, then redraw the menu once the page has updated */
-  P.collAction = function (act, id) {
-    var a = this.api || {}, self = this, view = this.menuView, nm;
-    if (act === 'moveto') { if (a.moveBoard) a.moveBoard(view.id, id); }
-    else if (act === 'newcollmove') { var f = this.root.querySelector('#cv-newcoll'); nm = f ? f.value.trim() : ''; if (!nm) { this.toast('Type a name for the collection first.'); return; } if (a.createCollection && a.moveBoard) a.moveBoard(view.id, a.createCollection(nm)); }
-    else if (act === 'savecoll') { var g = this.root.querySelector('#cv-collname'); nm = g ? g.value.trim() : ''; if (!nm) { this.toast('Type a name for the collection first.'); return; } if (id) { if (a.renameCollection) a.renameCollection(id, nm); } else if (a.createCollection) a.createCollection(nm); }
-    else if (act === 'delcoll') { if (a.deleteCollection) a.deleteCollection(id); }
-    this.menuView = null;
-    setTimeout(function () { self.menuKind = ''; self.mainMenu(); }, 40);
-  };
   P.mainMenu = function () {
-    if (this.menuView && this.menuView.type === 'move') return this.moveMenu();
-    if (this.menuView && this.menuView.type === 'coll') return this.collMenu();
-    var a = this.api || {}, T = this.T, self = this, h = '';
+    var T = this.T, self = this, h = '';
     h += mi('open', 'open', 'Open file…', 'Ctrl+O') + mi('savefile', 'save', 'Save board to file…') + mi('exportmenu', 'image', 'Export image…', 'Shift+Ctrl+E') + mi('help', 'help', 'Help', '?') +
       mi('reset', 'trash', this.resetArmed ? 'Click again to clear everything' : 'Reset the canvas', '', { danger: true });
-    h += '<hr><h5>Boards</h5>';
-    var boards = a.boards || [], colls = a.collections || [];
-    function boardRow(b, indent) {
-      return '<div class="cv-r' + (indent ? ' cv-indent' : '') + '"><button class="cv-mi' + (b.current ? ' on' : '') + '" role="menuitem" data-act="board" data-id="' + esc(b.id) + '"><span class="cv-grow">' + esc(b.name || 'Untitled') + '</span></button>' +
-        '<button class="cv-x" data-act="moveboard" data-id="' + esc(b.id) + '" title="Move to collection" aria-label="Move board ' + esc(b.name) + ' to a collection">' + ic('folder', 14) + '</button>' +
-        (boards.length > 1 ? '<button class="cv-x" data-act="delboard" data-id="' + esc(b.id) + '" title="Delete board" aria-label="Delete board ' + esc(b.name) + '">' + ic('x', 14) + '</button>' : '') + '</div>';
-    }
-    var inColl = {}; colls.forEach(function (c) { inColl[c.id] = []; });
-    boards.forEach(function (b) { if (b.collection && inColl[b.collection]) inColl[b.collection].push(b); else h += boardRow(b, false); });
-    colls.forEach(function (c) {
-      var open = self.collClosed && self.collClosed[c.id] ? false : true;
-      h += '<div class="cv-r cv-collhead"><button class="cv-mi" role="menuitem" aria-expanded="' + open + '" data-act="togglecoll" data-id="' + esc(c.id) + '">' + ic(open ? 'folderopen' : 'folder', 17) + '<span class="cv-grow">' + esc(c.name) + '</span><span class="cv-key">' + inColl[c.id].length + '</span></button>' +
-        '<button class="cv-x" data-act="editcoll" data-id="' + esc(c.id) + '" title="Rename or delete this collection" aria-label="Rename or delete collection ' + esc(c.name) + '">' + ic('edit', 14) + '</button></div>';
-      if (open) { inColl[c.id].forEach(function (b) { h += boardRow(b, true); }); if (!inColl[c.id].length) h += '<p class="cv-muted cv-indent">Empty. Use the folder button on a board to move it here.</p>'; }
-    });
-    h += mi('newcoll', 'folder', 'New collection…');
-    h += mi('newboard', 'plus', 'New board');
-    h += '<hr><h5>Templates</h5>';
-    (a.templates || []).forEach(function (t, i) { h += '<div class="cv-r"><button class="cv-mi" role="menuitem" data-act="tpl" data-id="' + i + '"><span class="cv-grow">' + esc(t.name) + '</span><span class="cv-key">' + esc(t.tag) + '</span></button>' + (t.canDelete ? '<button class="cv-x" data-act="deltpl" data-id="' + i + '" title="Delete template" aria-label="Delete template ' + esc(t.name) + '">' + ic('x', 14) + '</button>' : '') + '</div>'; });
-    h += mi('savetpl', 'copy', 'Save this board as a template') + mi('dupboard', 'copy', 'Duplicate this board');
-    h += '<hr><h5>This board</h5><div class="cv-field"><label for="cv-bname">Name</label><input id="cv-bname" type="text" data-act="boardname" value="' + esc(a.boardName || '') + '"></div>';
-    h += '<div class="cv-field"><label for="cv-btask">Linked task</label><select id="cv-btask" data-act="boardtask"><option value="">No task linked</option>' + (a.tasks || []).map(function (t) { return '<option value="' + esc(t.id) + '"' + (t.id === a.boardTask ? ' selected' : '') + '>' + esc(t.label) + '</option>'; }).join('') + '</select></div>';
     h += '<hr><h5>Preferences</h5><div class="cv-seg"><button class="cv-op' + (!T.dark ? ' on' : '') + '" data-act="theme" data-v="light">Light</button><button class="cv-op' + (T.dark ? ' on' : '') + '" data-act="theme" data-v="dark">Dark</button></div>';
     h += '<h5>Canvas background</h5><div class="cv-sws">' + BGS[T.dark ? 'dark' : 'light'].map(function (c, i) { return '<button class="cv-sw' + (self.bgIdx === i ? ' on' : '') + '" data-act="bgcolor" data-v="' + i + '" data-bg="' + c + '" aria-label="Canvas background ' + (i + 1) + '"></button>'; }).join('') + '</div>';
     h += mi('grid', 'grid', 'Show grid', "Ctrl+'", { on: this.grid }) + mi('snap', 'snap', 'Snap to grid', '', { on: this.snapOn });
     this.openMenu('main', 'cv-main', h);
   };
+
+  /* ask before something that cannot be undone */
+  P.ask = function (title, message, run) {
+    var W = window.WD;
+    if (!W || !W.confirm) { run(); return; }
+    W.confirm({ title: title, message: message }).then(function (yes) { if (yes) run(); });
+  };
+
+  /* ----- boards panel: naming, organising and switching boards ----- */
+  /* the toolbar needs room beside the panel and the button label; narrower canvases lay the panel over the drawing */
+  P.layout = function () {
+    var w = this.root.clientWidth;
+    this.wide = w >= 900;
+    this.root.classList.toggle('cv-wide', this.wide);
+    this.root.classList.toggle('cv-labels', w >= 1000);
+    this.root.classList.toggle('cv-roomy', w >= 1280);
+    this.fitToolbar();
+  };
+  /* The toolbar sits between the corner buttons. When it does not fit there, it takes a row of its own,
+     wrapping if it must, and what is below it moves down. */
+  P.fitToolbar = function () {
+    var root = this.root, top = this.topBar, wide = this.wide;
+    if (!top || !root.clientWidth) return;
+    root.classList.remove('cv-stacked');
+    var box = root.getBoundingClientRect(), bar = top.getBoundingClientRect();
+    var left = [this.menuBtn, this.boardsBtn].reduce(function (m, el) { return el.offsetWidth ? Math.max(m, el.offsetLeft + el.offsetWidth) : m; }, 0);
+    /* where the buttons on the right will be: they may still be sliding there */
+    var right = box.width - (wide && (this.libOpen || this.layersOpen) ? 312 : 12) - this.tr.offsetWidth;
+    if (top.scrollWidth <= top.clientWidth + 1 && bar.left - box.left >= left + 4 && bar.right - box.left <= right - 4) return;
+    root.classList.add('cv-stacked');
+    root.style.setProperty('--cv-under', top.offsetTop + top.offsetHeight + 10 + 'px');
+  };
+  P.updateBoardsButton = function () {
+    var name = (this.api && this.api.boardName) || (this.api ? 'Untitled board' : 'Boards');
+    var h = '<button class="cv-b cv-boards-toggle" data-act="boards" title="Boards: rename, organise and switch" aria-label="Boards. Current board: ' + esc(name) + '" aria-expanded="' + !!this.boardsOpen + '">' + ic('folder', 18) + '<span class="cv-boards-name">' + esc(name) + '</span><span class="cv-boards-chev">' + ic('chev', 14) + '</span></button>';
+    if (h !== this.boardsBtnHtml) { this.boardsBtnHtml = h; this.boardsBtn.innerHTML = h; }
+  };
+  /* open or close, without remembering the choice */
+  P.showBoards = function (open) {
+    if (open === this.boardsOpen) return;
+    this.endDrag();
+    if (!open) this.finishRename(true);
+    this.boardsOpen = open;
+    if (this.boardsEl) { this.boardsEl.remove(); this.boardsEl = null; }
+    if (open) {
+      var self = this, d = document.createElement('aside');
+      d.className = 'cv-boards'; d.setAttribute('aria-label', 'Boards');
+      d.innerHTML = '<div class="cv-side-head"><strong>Boards</strong><button class="cv-b" data-act="boards" title="Close" aria-label="Close boards">' + ic('x') + '</button></div><div class="cv-side-body"><div class="cv-bd-this"></div><div class="cv-bd-list"></div></div>';
+      d.addEventListener('keydown', function (ev) { self.boardsKey(ev); });
+      d.addEventListener('pointerdown', function (ev) { self.boardsDown(ev); });
+      /* leaving a name box keeps what was typed */
+      d.addEventListener('focusout', function (ev) { if (ev.target.classList.contains('cv-rename')) self.finishRename(true); });
+      this.root.appendChild(d); this.boardsEl = d; this.thisSig = this.listSig = ''; this.renaming = null;
+      this.renderBoards();
+    }
+    this.buildBars();
+  };
+  P.toggleBoards = function (open) {
+    if (open === undefined) open = !this.boardsOpen;
+    this.closeMenus();
+    if (open && !this.wide && this.libOpen) this.toggleLibrary();
+    if (open && !this.wide && this.layersOpen) this.showLayers(false);
+    this.showBoards(open);
+    try { window.localStorage.setItem('wd-boards-open', open ? '1' : '0'); } catch (e) {}
+    var next = this.root.querySelector(open ? '.cv-boards [data-act="boards"]' : '.cv-boards-toggle');
+    if (next) next.focus({ preventScroll: true });
+  };
+  /* on a narrow canvas the panel covers the board, so it gets out of the way once one is chosen */
+  P.boardChosen = function () { if (!this.wide) this.toggleBoards(false); };
+  /* replace a part of the panel and put the keyboard focus back where it was */
+  function redraw(box, html) {
+    var f = document.activeElement, had = f && box.contains(f), key = had ? [f.id, f.getAttribute('data-act'), f.getAttribute('data-id')] : null;
+    box.innerHTML = html;
+    if (!key) return;
+    var all = box.querySelectorAll('button, input, select');
+    for (var i = 0; i < all.length; i++) { var n = all[i]; if (key[0] ? n.id === key[0] : n.getAttribute('data-act') === key[1] && n.getAttribute('data-id') === key[2]) { n.focus({ preventScroll: true }); return; } }
+  }
+  function option(value, label, selected) { return '<option value="' + esc(value) + '"' + (selected ? ' selected' : '') + '>' + esc(label) + '</option>'; }
+  function iconButton(act, icon, label, id) { return '<button class="cv-x" data-act="' + act + '" data-id="' + esc(id) + '" title="' + esc(label) + '" aria-label="' + esc(label) + '">' + ic(icon, 14) + '</button>'; }
+  P.renderBoards = function () {
+    var el = this.boardsEl, a = this.api; if (!el || !a) return;
+    /* rebuilding while the pointer is down would take away the thing being clicked or dragged */
+    if (this.holding) return;
+    var self = this, boards = a.boards || [], colls = a.collections || [], tpls = a.templates || [], tasks = a.tasks || [], renaming = this.renaming;
+    var cur = boards.filter(function (b) { return b.current; })[0] || {};
+
+    var thisBox = el.querySelector('.cv-bd-this'), sig = JSON.stringify([cur.id, a.boardTask, tasks]);
+    if (sig !== this.thisSig) {
+      this.thisSig = sig;
+      redraw(thisBox, '<h5>This board</h5><div class="cv-field"><label for="cv-btask">Linked task</label><select id="cv-btask" data-field="boardtask">' + option('', 'No task linked', !a.boardTask) + tasks.map(function (t) { return option(t.id, t.label, t.id === a.boardTask); }).join('') + '</select></div>' +
+        '<div class="cv-bd-actions"><button class="cv-op" data-act="dupboard">Duplicate</button><button class="cv-op" data-act="savetpl">Save as template</button></div>');
+    }
+
+    /* every board, by collection, then the templates. Names are edited where they are shown. */
+    var open = el.querySelector('.cv-rename');
+    if (renaming && open && open.getAttribute('data-kind') === renaming.kind && open.getAttribute('data-id') === renaming.id) return;
+    var listSig = JSON.stringify([boards, colls, tpls, this.collClosed, renaming]);
+    if (listSig === this.listSig) return;
+    this.listSig = listSig;
+    function nameBox(kind, id, value, label) { return '<input type="text" class="cv-rename" data-kind="' + kind + '" data-id="' + esc(id) + '" value="' + esc(value) + '" placeholder="' + label + '" aria-label="' + label + '">'; }
+    function editing(kind, id) { return !!renaming && renaming.kind === kind && renaming.id === id; }
+    function boardRow(b, indent) {
+      var label = b.name || 'Untitled', hint = (b.current ? 'Click to rename' : 'Open') + '. Drag to move it, or press Alt and the up or down arrow.';
+      return '<div class="cv-r cv-bd-row' + (indent ? ' cv-indent' : '') + '" data-board="' + esc(b.id) + '">' +
+        (editing('board', b.id) ? nameBox('board', b.id, b.name || '', 'Board name')
+          : '<button class="cv-mi' + (b.current ? ' on' : '') + '" data-act="board" data-id="' + esc(b.id) + '" title="' + hint + '"' + (b.current ? ' aria-current="true"' : '') + '><span class="cv-grow">' + esc(label) + '</span>' + (b.current ? '<span class="cv-pencil">' + ic('edit', 14) + '</span>' : '') + '</button>' +
+            (boards.length > 1 ? iconButton('delboard', 'x', 'Delete board ' + label, b.id) : '')) + '</div>';
+    }
+    var inColl = {}, loose = ''; colls.forEach(function (c) { inColl['~' + c.id] = []; });
+    boards.forEach(function (b) { if (b.collection && inColl['~' + b.collection]) inColl['~' + b.collection].push(b); else loose += boardRow(b, false); });
+    var h = '<h5>All boards</h5><div class="cv-bd-actions"><button class="cv-op" data-act="newboard">+ New board</button><button class="cv-op" data-act="newcoll">+ New collection</button></div>' +
+      '<div class="cv-bd-group" data-drop="">' + loose + '<p class="cv-bd-out">Drop here to take it out of its collection</p></div>';
+    if (editing('newcoll', '')) h += '<div class="cv-r">' + nameBox('newcoll', '', '', 'Collection name') + '</div>';
+    colls.forEach(function (c) {
+      var open = !self.collClosed[c.id], inside = inColl['~' + c.id];
+      h += '<div class="cv-bd-group" data-drop="' + esc(c.id) + '"><div class="cv-r cv-collhead"><button class="cv-x" data-act="togglecoll" data-id="' + esc(c.id) + '" aria-expanded="' + open + '" title="' + (open ? 'Collapse ' : 'Expand ') + esc(c.name) + '" aria-label="' + (open ? 'Collapse ' : 'Expand ') + 'collection ' + esc(c.name) + '">' + ic(open ? 'folderopen' : 'folder', 17) + '</button>' +
+        (editing('coll', c.id) ? nameBox('coll', c.id, c.name, 'Collection name')
+          : '<button class="cv-mi" data-act="renamecoll" data-id="' + esc(c.id) + '" title="Click to rename"><span class="cv-grow">' + esc(c.name) + '</span><span class="cv-key">' + inside.length + '</span></button>' + iconButton('delcoll', 'x', 'Delete collection ' + c.name, c.id)) + '</div>';
+      if (open) { inside.forEach(function (b) { h += boardRow(b, true); }); if (!inside.length) h += '<p class="cv-muted cv-indent">Empty. Drag a board here.</p>'; }
+      h += '</div>';
+    });
+    h += '<hr><h5>Templates</h5><p class="cv-muted cv-bd-note">Choose one to start a new board from it.</p>';
+    tpls.forEach(function (t, i) { h += '<div class="cv-r"><button class="cv-mi" data-act="tpl" data-id="' + i + '"><span class="cv-grow">' + esc(t.name) + '</span><span class="cv-key">' + esc(t.tag) + '</span></button>' + (t.canDelete ? iconButton('deltpl', 'x', 'Delete template ' + t.name, i) : '') + '</div>'; });
+    var body = el.querySelector('.cv-side-body'), keep = body.scrollTop;
+    redraw(el.querySelector('.cv-bd-list'), h);
+    body.scrollTop = keep;
+  };
+
+  /* ----- renaming in place ----- */
+  P.startRename = function (kind, id) {
+    this.finishRename(true);
+    this.renaming = { kind: kind, id: id }; this.listSig = ''; this.renderBoards();
+    var input = this.root.querySelector('.cv-rename'); if (input) { input.focus(); input.select(); }
+  };
+  /* close the name box, keeping the new name if asked and it is not blank */
+  P.finishRename = function (keep, refocus) {
+    var r = this.renaming, input = this.boardsEl && this.boardsEl.querySelector('.cv-rename');
+    if (!r) return;
+    this.renaming = null;
+    var a = this.api || {}, value = input ? input.value.trim() : '';
+    var list = r.kind === 'board' ? a.boards : a.collections, item = (list || []).filter(function (x) { return x.id === r.id; })[0];
+    if (keep && value) {
+      if (r.kind === 'newcoll') { if (a.createCollection) a.createCollection(value); }
+      else if (item && value !== item.name) {
+        item.name = value;   /* shown at once; the page sends the full list again after saving */
+        if (r.kind === 'board') { if (a.renameBoard) a.renameBoard(r.id, value); } else if (a.renameCollection) a.renameCollection(r.id, value);
+      }
+    }
+    this.renderBoards();
+    if (refocus) { var b = this.root.querySelector('.cv-boards [data-act="' + (r.kind === 'board' ? 'board' : r.kind === 'coll' ? 'renamecoll' : 'newcoll') + '"]' + (r.id ? '[data-id="' + r.id.replace(/["\\]/g, '') + '"]' : '')); if (b) b.focus(); }
+  };
+
+  /* ----- moving boards between collections ----- */
+  P.moveBoardTo = function (id, collection) {
+    var a = this.api || {}, board = (a.boards || []).filter(function (b) { return b.id === id; })[0];
+    if (!board || (board.collection || '') === collection) return;
+    var target = (a.collections || []).filter(function (c) { return c.id === collection; })[0];
+    if (collection && !target) return;
+    board.collection = collection; delete this.collClosed[collection];
+    if (a.moveBoard) a.moveBoard(id, collection);
+    this.renderBoards();
+    this.toast(target ? 'Moved to ' + target.name : 'Taken out of its collection');
+  };
+  /* ----- pressing and dragging in the panels ----- */
+  /* While the pointer is down the panels are not rebuilt. With a spec, moving drags:
+     { name, scroller, start(), over(element) -> { key, ... } or null, mark(target, on), drop(target), finish() } */
+  P.press = function (ev, spec) {
+    var self = this;
+    this.endDrag();
+    this.holding = true;
+    this.dragging = spec ? Object.assign({ x: ev.clientX, y: ev.clientY, dragging: false, target: null }, spec) : null;
+    this.onDragMove = function (e) { self.dragMove(e); };
+    this.onDragUp = function (e) { self.dragUp(e.type === 'pointerup'); };
+    this.onDragKey = function (e) {
+      if (e.key !== 'Escape' || !self.dragging || !self.dragging.dragging) return;
+      e.preventDefault(); e.stopPropagation();
+      window.addEventListener('pointerup', function () { self.suppressClick(); }, { once: true, capture: true });
+      self.endDrag(); self.renderPanels();
+    };
+    window.addEventListener('pointermove', this.onDragMove);
+    window.addEventListener('pointerup', this.onDragUp);
+    window.addEventListener('pointercancel', this.onDragUp);
+    window.addEventListener('keydown', this.onDragKey, true);
+  };
+  P.renderPanels = function () { this.renderBoards(); this.renderLayers(); };
+  P.dragMove = function (ev) {
+    var p = this.dragging; if (!p) return;
+    if (!p.dragging) {
+      if (Math.hypot(ev.clientX - p.x, ev.clientY - p.y) < 6) return;
+      p.dragging = true;
+      p.ghost = document.createElement('div'); p.ghost.className = 'cv-bd-ghost'; p.ghost.textContent = p.name; p.ghost.setAttribute('aria-hidden', 'true');
+      this.root.appendChild(p.ghost); this.root.classList.add('cv-dragging');
+      p.start();
+    }
+    var box = this.root.getBoundingClientRect();
+    p.ghost.style.left = ev.clientX - box.left + 12 + 'px'; p.ghost.style.top = ev.clientY - box.top + 8 + 'px';
+    /* near the top or bottom, scroll the list along */
+    var area = p.scroller.getBoundingClientRect();
+    if (ev.clientY < area.top + 36) p.scroller.scrollTop -= 12; else if (ev.clientY > area.bottom - 36) p.scroller.scrollTop += 12;
+    var under = document.elementFromPoint(ev.clientX, ev.clientY), target = under ? p.over(under, ev) : null;
+    if ((p.target && p.target.key) !== (target && target.key)) { if (p.target) p.mark(p.target, false); if (target) p.mark(target, true); }
+    p.target = target;
+  };
+  /* the release that ends a drag must not also count as a click on the row */
+  P.suppressClick = function () { var self = this; this.dragged = true; setTimeout(function () { self.dragged = false; }, 50); };
+  P.dragUp = function (dropped) {
+    var self = this, p = this.dragging, target = null;
+    if (p && p.dragging) { this.suppressClick(); if (dropped) target = p.target; }
+    this.endDrag();
+    if (target) p.drop(target);
+    /* after the click that follows this release */
+    setTimeout(function () { self.renderPanels(); }, 0);
+  };
+  P.endDrag = function () {
+    var p = this.dragging; this.dragging = null; this.holding = false;
+    if (this.onDragMove) {
+      window.removeEventListener('pointermove', this.onDragMove); window.removeEventListener('pointerup', this.onDragUp);
+      window.removeEventListener('pointercancel', this.onDragUp); window.removeEventListener('keydown', this.onDragKey, true);
+      this.onDragMove = null;
+    }
+    if (!p || !p.dragging) return;
+    p.ghost.remove(); this.root.classList.remove('cv-dragging');
+    if (p.target) p.mark(p.target, false);
+    p.finish();
+  };
+  P.boardsDown = function (ev) {
+    /* a native list can swallow the release, and text boxes select text: neither starts a hold */
+    if (ev.button !== 0 || (ev.target.closest && ev.target.closest('select, input'))) return;
+    var self = this, el = this.boardsEl, hit = ev.target.closest && ev.target.closest('.cv-bd-row [data-act="board"]'), id = hit && hit.getAttribute('data-id');
+    var board = id && ((this.api || {}).boards || []).filter(function (b) { return b.id === id; })[0];
+    if (!board) { this.press(ev); return; }
+    var from = board.collection || '';
+    this.press(ev, {
+      name: board.name || 'Untitled', scroller: el.querySelector('.cv-side-body'),
+      start: function () {
+        if (from) el.classList.add('cv-dragging-out');
+        Array.prototype.forEach.call(el.querySelectorAll('.cv-bd-row'), function (r) { if (r.getAttribute('data-board') === id) r.classList.add('cv-lifted'); });
+      },
+      over: function (under) {
+        var group = under.closest && under.closest('.cv-bd-group'), to = group && el.contains(group) ? group.getAttribute('data-drop') : null;
+        return to === null || to === from ? null : { key: 'c' + to, el: group, to: to };
+      },
+      mark: function (t, on) { t.el.classList.toggle('cv-over-drop', on); },
+      drop: function (t) { self.moveBoardTo(id, t.to); },
+      finish: function () { el.classList.remove('cv-dragging-out'); Array.prototype.forEach.call(el.querySelectorAll('.cv-lifted'), function (r) { r.classList.remove('cv-lifted'); }); }
+    });
+  };
+
+  P.boardsKey = function (ev) {
+    var t = ev.target;
+    if (t.classList.contains('cv-rename')) {
+      if (ev.key === 'Enter') { ev.preventDefault(); this.finishRename(true, true); }
+      else if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); this.finishRename(false, true); }
+      return;
+    }
+    var row = t.getAttribute && (t.getAttribute('data-act') === 'board' || t.getAttribute('data-act') === 'renamecoll') ? t : null;
+    if (row && ev.key === 'F2') { ev.preventDefault(); this.startRename(row.getAttribute('data-act') === 'board' ? 'board' : 'coll', row.getAttribute('data-id')); return; }
+    /* the keyboard's way of dragging: step through "no collection" and then each collection */
+    if (row && row.getAttribute('data-act') === 'board' && ev.altKey && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) {
+      ev.preventDefault(); ev.stopPropagation();
+      var a = this.api || {}, id = row.getAttribute('data-id'), board = (a.boards || []).filter(function (b) { return b.id === id; })[0];
+      if (!board) return;
+      var places = [''].concat((a.collections || []).map(function (c) { return c.id; })), at = Math.max(0, places.indexOf(board.collection || ''));
+      this.moveBoardTo(id, places[clamp(at + (ev.key === 'ArrowDown' ? 1 : -1), 0, places.length - 1)]);
+      var moved = this.root.querySelector('.cv-boards [data-act="board"][data-id="' + id.replace(/["\\]/g, '') + '"]'); if (moved) moved.focus();
+      return;
+    }
+    if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); this.toggleBoards(false); }
+  };
+
+  /* ----- pictures ----- */
+  /* a picture's entry: { state: 'loading' | 'ok' | 'missing', url, blob, ready } */
+  P.asset = function (name) {
+    var a = this.assets[name]; if (a) return a;
+    var self = this, W = window.WD;
+    a = this.assets[name] = { state: 'loading', url: '' };
+    function done(blob) {
+      if (blob) { a.blob = blob; a.url = URL.createObjectURL(blob); a.state = 'ok'; } else a.state = 'missing';
+      self.draw(); return a;
+    }
+    a.ready = Promise.resolve(W && W.images ? W.images.get(name) : null).then(done, function () { return done(null); });
+    return a;
+  };
+  /* one picture, centred on the point given or on the middle of the view */
+  P.addPicture = function (file, at) {
+    var self = this, W = window.WD, board = this.board;
+    if (!W || !W.images) return;
+    if (file.size > MAX_PICTURE) { this.toast('That image is larger than 20 MB.'); return; }
+    preparePicture(file).then(function (p) {
+      return W.images.put(p.blob, p.ext).then(function (name) {
+        if (self.board !== board) { self.toast('The image was not added because the board changed.'); return; }
+        var old = self.assets[name];
+        if (!old || old.state !== 'ok') self.assets[name] = { state: 'ok', blob: p.blob, url: URL.createObjectURL(p.blob), ready: null };
+        var r = self.svg.getBoundingClientRect(), k = Math.min(1, r.width * 0.6 / self.zoom / p.w, r.height * 0.6 / self.zoom / p.h);
+        /* a small drawing such as an icon has no fixed size, so it starts large enough to work with */
+        if (p.ext === 'svg') k = Math.min(Math.max(k, 200 / Math.max(p.w, p.h)), r.width * 0.6 / self.zoom / p.w, r.height * 0.6 / self.zoom / p.h);
+        var w = p.w * k, h = p.h * k, cx = at ? at.x : (r.width / 2 - self.px) / self.zoom, cy = at ? at.y : (r.height / 2 - self.py) / self.zoom;
+        if (self.editing) self.commitEdit();
+        var e = { id: uid(), type: 'image', asset: name, x: cx - w / 2, y: cy - h / 2, w: w, h: h, text: '', color: 'none', stroke: '', op: 100, rough: 0, seed: 1 };
+        self.snap(); self.add(e); self.tool = 'select'; self.sel = [e.id]; self.changed(); self.root.focus({ preventScroll: true });
+      }, function (err) { self.toast('Could not save the image: ' + (err && err.message || err)); });
+    }, function () { self.toast('Dayplait cannot read that image.'); });
+  };
+  /* files that were pasted, dropped or chosen: one image at a time, or libraries and scenes */
+  P.addFiles = function (files, at, pasted) {
+    var list = Array.prototype.slice.call(files || []);
+    if (!list.length) return;
+    if (list.some(isPictureFile)) { if (list.length > 1) this.toast('Add one image at a time.'); else this.addPicture(list[0], at); }
+    else if (pasted) this.toast('Only an image or text can be pasted.');
+    else this.handleFiles(list, at);
+  };
+  P.onPaste = function (ev) {
+    if (!this.root.isConnected || this.typing(ev.target) || this.crop || this.codeEl) return;
+    if (ev.target !== document.body && !this.root.contains(ev.target)) return;
+    if (document.querySelector('.modal-overlay, .wd-ask, .wd-setup')) return;
+    var data = ev.clipboardData, t = data && data.getData('text/plain'), files = data ? data.files : [];
+    clearTimeout(this.pasteTimer); ev.preventDefault();
+    var ours = !!t && t === this.clipMark;
+    if (!ours && files && files.length) this.addFiles(files, null, true);
+    else if (!ours && t && SVG_TEXT.test(t)) this.addPicture(new File([t], 'pasted.svg', { type: 'image/svg+xml' }));
+    else if (this.clip && (!t || !this.clipMark || ours)) this.paste();
+    else if (t && t.indexOf('dayplait-canvas:') !== 0) this.pasteText(t);
+  };
+
+  /* ----- layers panel, on the right ----- */
+  var KIND = { image: 'Image', rect: 'Rectangle', ellipse: 'Ellipse', diamond: 'Diamond', sticky: 'Sticky note', text: 'Text', line: 'Line', arrow: 'Arrow', pen: 'Drawing', code: 'Code block' };
+  function layerName(e) { var line = String(e.text || '').trim().split('\n')[0]; return line ? (line.length > 60 ? line.slice(0, 60) + '…' : line) : KIND[e.type] || 'Element'; }
+  /* what a thumbnail depends on: everything but where the element is */
+  function thumbKey(e, dark, picture) { return JSON.stringify([picture, e.asset, dark, e.id, e.type, e.text, e.color, e.stroke, e.fillStyle, e.sw, e.dash, e.op, e.a, e.lang, e.cth, e.ah0, e.ah1, Math.round(e.w), Math.round(e.h), e.pts && [e.pts.length, e.pts[0], e.pts[e.pts.length - 1]], e.cp]); }
+  P.thumb = function (e, key) {
+    if (this.thumbs[e.id] && this.thumbs[e.id].key === key) return this.thumbs[e.id].svg;
+    var copy = Object.assign({}, e, { id: 'thumb-' + e.id }), u = drawnBounds([copy]), defs = {}, body = renderEl(copy, this.T, null, defs, this.href), pad = 4;
+    var svg = '<svg viewBox="' + f(u.x - pad) + ' ' + f(u.y - pad) + ' ' + f(Math.max(u.w, 1) + pad * 2) + ' ' + f(Math.max(u.h, 1) + pad * 2) + '" aria-hidden="true"><defs>' + Object.keys(defs).map(function (k) { return defs[k]; }).join('') + '</defs>' + body + '</svg>';
+    this.thumbs[e.id] = { key: key, svg: svg };
+    return svg;
+  };
+  P.showLayers = function (open) {
+    if (open === this.layersOpen) return;
+    this.endDrag(); this.finishGroupName(true);
+    if (open && this.libOpen) this.toggleLibrary();
+    this.layersOpen = open;
+    if (this.layersEl) { this.layersEl.remove(); this.layersEl = null; }
+    if (open) {
+      var self = this, d = document.createElement('aside');
+      d.className = 'cv-layers'; d.setAttribute('aria-label', 'Layers');
+      function tool(act, icon, label, v) { return '<button class="cv-b" data-act="' + act + '"' + (v ? ' data-v="' + v + '"' : '') + ' title="' + label + '" aria-label="' + label.replace(/ \(.*/, '') + '">' + ic(icon, 17) + '</button>'; }
+      d.innerHTML = '<div class="cv-side-head"><strong>Layers</strong><button class="cv-b" data-act="layers" title="Close" aria-label="Close layers">' + ic('x') + '</button></div>' +
+        '<div class="cv-ly-tools" role="toolbar" aria-label="Arrange the selected layers">' + tool('layer', 'front', 'Bring to front (Ctrl Shift ])', 'front') + tool('layer', 'up', 'Bring forward (Ctrl ])', 'forward') + tool('layer', 'down', 'Send backward (Ctrl [)', 'backward') + tool('layer', 'backmost', 'Send to back (Ctrl Shift [)', 'back') +
+        '<span class="cv-sep"></span>' + tool('group', 'group', 'Group (Ctrl G)') + tool('ungroup', 'ungroup', 'Ungroup (Ctrl Shift G)') + tool('dup', 'copy', 'Duplicate (Ctrl D)') + tool('del', 'trash', 'Delete (Del)') + '</div>' +
+        '<div class="cv-side-body"><div class="cv-ly-list"></div></div>';
+      d.addEventListener('keydown', function (ev) { self.layersKey(ev); });
+      d.addEventListener('pointerdown', function (ev) { self.layersDown(ev); });
+      d.addEventListener('focusout', function (ev) { if (ev.target.classList.contains('cv-rename')) self.finishGroupName(true); });
+      this.root.appendChild(d); this.layersEl = d; this.lySig = ''; this.lySel = '';
+      this.renderLayers();
+    }
+    this.buildBars();
+  };
+  P.toggleLayers = function (open) {
+    if (open === undefined) open = !this.layersOpen;
+    this.closeMenus();
+    if (open && !this.wide && this.boardsOpen) this.showBoards(false);
+    this.showLayers(open);
+    try { window.localStorage.setItem('wd-layers-open', open ? '1' : '0'); } catch (e) {}
+    var next = this.root.querySelector(open ? '.cv-layers [data-act="layers"]' : '.cv-tr [data-act="layers"]');
+    if (next) next.focus({ preventScroll: true });
+  };
+  P.renderLayers = function () {
+    var el = this.layersEl; if (!el || !this.board || this.holding) return;
+    var self = this, T = this.T, els = this.board.els, sel = this.sel, keys = {};
+    els.forEach(function (e) { keys[e.id] = thumbKey(e, T.dark, e.type === 'image' ? self.href(e.asset) : ''); });
+    var renaming = this.groupRename;
+    if (renaming && !els.some(function (e) { return e.g === renaming; })) renaming = this.groupRename = '';
+    /* a name being typed is never rebuilt underneath the person typing it */
+    var box = el.querySelector('.cv-rename'); if (renaming && box && box.getAttribute('data-id') === renaming) return;
+    var sig = JSON.stringify([this.board.id, sel, this.lyClosed, renaming, this.board.links.length > 0, els.map(function (e) { return [keys[e.id], e.g, e.gn]; })]);
+    if (sig === this.lySig) return;
+    this.lySig = sig;
+    var chosen = this.selEls();
+    Array.prototype.forEach.call(el.querySelectorAll('.cv-ly-tools [data-act]'), function (b) {
+      var a = b.getAttribute('data-act');
+      b.disabled = !chosen.length || (a === 'group' && (chosen.length < 2 || chosen.every(function (e) { return e.g && e.g === chosen[0].g; }))) || (a === 'ungroup' && !chosen.some(function (e) { return e.g; }));
+    });
+    var order = this.lyOrder = [], groupNo = 0, tree = layerTree(els);
+    var groups = tree.filter(function (n) { return n.g; }).length;
+    function only(g) { return self.groupSelected(g); }
+    function row(e, indent) {
+      var on = sel.indexOf(e.id) >= 0, name = layerName(e);
+      order.push(e.id);
+      return '<div class="cv-ly-row' + (indent ? ' cv-ly-child' : '') + '" data-layer="' + esc(e.id) + '"><button class="cv-mi' + (on ? ' on' : '') + '" data-act="layerpick" data-id="' + esc(e.id) + '" aria-pressed="' + on + '" title="' + (KIND[e.type] || '') + '"><span class="cv-ly-thumb">' + self.thumb(e, keys[e.id]) + '</span><span class="cv-grow">' + esc(name) + '</span></button></div>';
+    }
+    var h = tree.map(function (n) {
+      if (n.el) return row(n.el, false);
+      /* numbered from the bottom, so a new group on top does not renumber the others */
+      var number = 'Group ' + (groups - groupNo++), label = groupName(n.items, n.g) || number, open = !self.lyClosed[n.g], on = n.items.every(function (e) { return sel.indexOf(e.id) >= 0; });
+      self.lyLabels[n.g] = label;
+      return '<div class="cv-ly-row cv-ly-group" data-group="' + esc(n.g) + '"><button class="cv-x" data-act="layertoggle" data-id="' + esc(n.g) + '" aria-expanded="' + open + '" aria-label="' + (open ? 'Collapse ' : 'Expand ') + esc(label) + '"><span class="cv-chev">' + ic('chev', 14) + '</span></button>' +
+        (renaming === n.g ? '<input type="text" class="cv-rename" data-id="' + esc(n.g) + '" value="' + esc(label) + '" maxlength="80" aria-label="Group name">'
+          : '<button class="cv-mi' + (on ? ' on' : '') + '" data-act="layergroup" data-id="' + esc(n.g) + '" aria-pressed="' + on + '" title="' + (only(n.g) ? 'Click to rename' : 'Select the group. Click again to rename') + '">' + ic('folder', 16) + '<span class="cv-grow">' + esc(label) + '</span>' + (only(n.g) ? '<span class="cv-pencil">' + ic('edit', 14) + '</span>' : '') + '<span class="cv-key">' + n.items.length + '</span></button>') + '</div>' +
+        (open ? n.items.map(function (e) { return row(e, true); }).join('') : '');
+    }).join('');
+    if (!els.length) h = '<p class="cv-muted">Nothing on this board yet. Draw a shape and it appears here.</p>';
+    else h += '<p class="cv-muted">The top of the list is the front. Drag to reorder, or onto a group to add to it. Click a selected group to rename it.' + (this.board.links.length ? ' Connectors are always drawn in front.' : '') + '</p>';
+    var body = el.querySelector('.cv-side-body'), keep = body.scrollTop;
+    redraw(el.querySelector('.cv-ly-list'), h);
+    body.scrollTop = keep;
+    /* show what was just picked on the drawing */
+    if (sel.join() !== this.lySel && !el.contains(document.activeElement)) { var first = el.querySelector('.cv-ly-row .cv-mi.on'); if (first) first.scrollIntoView({ block: 'nearest' }); }
+    this.lySel = sel.join();
+  };
+  P.members = function (g) { return this.board.els.filter(function (e) { return e.g === g; }).map(function (e) { return e.id; }); };
+  /* is this group, and nothing else, selected? */
+  P.groupSelected = function (g) { var ids = this.members(g), sel = this.sel; return ids.length > 0 && ids.length === sel.length && ids.every(function (i) { return sel.indexOf(i) >= 0; }); };
+  /* ----- naming a group, in place ----- */
+  P.startGroupName = function (g) {
+    this.finishGroupName(true);
+    this.groupRename = g; this.lySig = ''; this.renderLayers();
+    var input = this.layersEl && this.layersEl.querySelector('.cv-rename'); if (input) { input.focus(); input.select(); }
+  };
+  /* close the name box, keeping the new name if asked and it is not blank */
+  P.finishGroupName = function (keep, refocus) {
+    var g = this.groupRename, input = this.layersEl && this.layersEl.querySelector('.cv-rename');
+    if (!g) return;
+    this.groupRename = '';
+    var value = input ? input.value.trim().slice(0, 80) : '', members = this.board.els.filter(function (e) { return e.g === g; });
+    if (keep && value && members.length && value !== this.lyLabels[g]) {
+      this.snap(); members.forEach(function (e) { e.gn = value; }); this.lyLabels[g] = value; this.changed();
+    }
+    this.lySig = ''; this.renderLayers();
+    if (refocus) { var b = this.layersEl && this.layersEl.querySelector('[data-act="layergroup"][data-id="' + g.replace(/["\\]/g, '') + '"]'); if (b) b.focus(); }
+  };
+  /* Click picks, Ctrl or Cmd adds and removes, Shift picks everything between */
+  P.pickLayers = function (ids, ev) {
+    if (this.editing) this.commitEdit();
+    var sel = this.sel, next, order = this.lyOrder || [];
+    var from = order.indexOf(this.lyAnchor), to = order.indexOf(ids[0]);
+    if (ev.shiftKey && from >= 0 && to >= 0) next = order.slice(Math.min(from, to), Math.max(from, to) + 1);
+    else if (ev.metaKey || ev.ctrlKey) {
+      var all = ids.every(function (i) { return sel.indexOf(i) >= 0; });
+      next = all ? sel.filter(function (i) { return ids.indexOf(i) < 0; }) : sel.concat(ids.filter(function (i) { return sel.indexOf(i) < 0; }));
+    } else next = ids.slice();
+    if (!ev.shiftKey) this.lyAnchor = ids[0];
+    this.tool = 'select'; this.select(next); this.refreshBars();
+  };
+  P.layersDown = function (ev) {
+    if (ev.button !== 0 || (ev.target.closest && ev.target.closest('input'))) return;
+    var self = this, el = this.layersEl, hit = ev.target.closest && ev.target.closest('.cv-ly-row .cv-mi');
+    if (!hit) { this.press(ev); return; }
+    var id = hit.getAttribute('data-id'), isGroup = hit.getAttribute('data-act') === 'layergroup', mine = isGroup ? this.members(id) : [id], sel = this.sel;
+    /* dragging something that is selected takes the whole selection with it */
+    var ids = mine.every(function (i) { return sel.indexOf(i) >= 0; }) && sel.length > mine.length ? sel.slice() : mine;
+    var headerOnly = isGroup && ids.length === mine.length;
+    var first = this.board.els.filter(function (e) { return e.id === mine[0]; })[0];
+    function lifted(on) { Array.prototype.forEach.call(el.querySelectorAll('.cv-ly-row'), function (r) { var g = r.getAttribute('data-group'); if (ids.indexOf(r.getAttribute('data-layer')) >= 0 || (g && self.members(g).every(function (i) { return ids.indexOf(i) >= 0; }))) r.classList.toggle('cv-lifted', on); }); }
+    this.press(ev, {
+      name: isGroup && headerOnly ? this.lyLabels[id] : ids.length > 1 ? ids.length + ' layers' : layerName(first),
+      scroller: el.querySelector('.cv-side-body'),
+      start: function () { lifted(true); },
+      over: function (under, e) {
+        if (!el.contains(under)) return null;
+        var row = under.closest('.cv-ly-row'), to = null, mark = row;
+        if (!row) { var body = under.closest('.cv-side-body'); if (!body) return null; var rows = el.querySelectorAll('.cv-ly-row'); mark = rows[rows.length - 1]; if (!mark || e.clientY < mark.getBoundingClientRect().bottom) return null; to = { end: true }; }
+        else {
+          var box = row.getBoundingClientRect(), part = (e.clientY - box.top) / box.height, g = row.getAttribute('data-group'), layer = row.getAttribute('data-layer');
+          if (g) to = { group: g, place: headerOnly ? (part < 0.5 || !self.lyClosed[g] ? 'above' : 'below') : part < 0.3 ? 'above' : part > 0.7 && self.lyClosed[g] ? 'below' : 'into' };
+          else {
+            var inGroup = self.board.els.filter(function (x) { return x.id === layer; })[0].g;
+            /* groups do not nest, so a dragged group goes beside another group */
+            to = headerOnly && inGroup ? { group: inGroup, place: 'above' } : { id: layer, place: part < 0.5 ? 'above' : 'below' };
+            if (headerOnly && inGroup) mark = el.querySelector('.cv-ly-group[data-group="' + inGroup.replace(/["\\]/g, '') + '"]') || row;
+          }
+        }
+        var result = moveLayers(self.board.els, ids, to);
+        return result ? { key: JSON.stringify(to), el: mark, side: to.end ? 'below' : to.place, result: result } : null;
+      },
+      mark: function (t, on) { t.el.classList.toggle('cv-drop-' + t.side, on); },
+      drop: function (t) { self.snap(); self.board.els = t.result; self.sel = ids; self.tool = 'select'; self.changed(); },
+      finish: function () { lifted(false); }
+    });
+  };
+  P.layersKey = function (ev) {
+    var t = ev.target, act = t.getAttribute && t.getAttribute('data-act');
+    if (t.classList.contains('cv-rename')) {
+      if (ev.key === 'Enter') { ev.preventDefault(); this.finishGroupName(true, true); }
+      else if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); this.finishGroupName(false, true); }
+      return;
+    }
+    if (act === 'layergroup' && ev.key === 'F2') { ev.preventDefault(); this.startGroupName(t.getAttribute('data-id')); return; }
+    if ((act === 'layerpick' || act === 'layergroup') && ev.altKey && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) {
+      ev.preventDefault(); ev.stopPropagation();
+      var id = t.getAttribute('data-id'), ids = act === 'layergroup' ? this.members(id) : [id], sel = this.sel;
+      if (!ids.every(function (i) { return sel.indexOf(i) >= 0; })) this.select(ids);
+      this.layer(ev.key === 'ArrowUp' ? 'forward' : 'backward'); this.renderLayers();
+      return;
+    }
+    if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); this.toggleLayers(false); }
+  };
+
   P.moreMenu = function () {
     this.openMenu('more', 'cv-more', mi('library', 'library', 'Library', '', { on: this.libOpen }) + mi('grid', 'grid', 'Show grid', "Ctrl+'", { on: this.grid }) + mi('snap', 'snap', 'Snap to grid', '', { on: this.snapOn }) + mi('lock', 'lock', 'Keep tool active', 'Q', { on: this.locked }) + '<hr>' + mi('fit', 'fit', 'Fit everything', 'Shift+1') + mi('fitsel', 'fit', 'Fit selection', 'Shift+2'));
   };
   P.showHelp = function () {
     var rows = [['Tools', 'H hand · V select · R rectangle · D diamond · O ellipse · A arrow · L line · P draw · T text · S sticky note · E eraser (or the numbers 0–9)'],
-      ['Draw', 'Drag on the canvas. Hold <kbd>Shift</kbd> for a square, a circle or a straight angle'], ['Connect', 'Drag an arrow from one shape to another to bind them'], ['Bend', 'Select an arrow or line and drag the filled dot in its middle to curve it; drag it back to straighten'],
-      ['Edit text', 'Double-click a shape or empty space, or select a shape and press <kbd>Enter</kbd>'], ['Code block', 'Press <kbd>C</kbd> and drag. Double-click to edit. If the code is longer than the block, use <b>More…</b> to read all of it in a popup'], ['Move', 'Drag. <kbd>Alt</kbd>+drag duplicates. Arrow keys nudge, <kbd>Shift</kbd> nudges more'],
+      ['Draw', 'Drag on the canvas. Hold <kbd>Shift</kbd> for a square, a circle or a straight angle'], ['Bend', 'Select an arrow or line and drag the filled dot in its middle to curve it; drag it back to straighten'],
+      ['Edit text', 'Double-click a shape, line, arrow or empty space, or select one and press <kbd>Enter</kbd>'], ['Connect', 'Draw or drag the tip of a line or arrow onto an object. Near its edge the tip stays on that spot; further inside it faces the other end. Attached tips follow when the object moves. Hold <kbd>Shift</kbd>, <kbd>Ctrl</kbd> or <kbd>Cmd</kbd> not to attach; drag the line itself to detach it'], ['Arrowheads', 'Under Edges, choose one end or both'], ['Code block', 'Press <kbd>C</kbd> and drag. Double-click to edit. If the code is longer than the block, use <b>More…</b> to read all of it in a popup'], ['Move', 'Drag. <kbd>Alt</kbd>+drag duplicates. Arrow keys nudge, <kbd>Shift</kbd> nudges more'],
       ['Pan', 'Hold <kbd>Space</kbd> and drag, use the hand tool, or scroll'], ['Zoom', '<kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + scroll or pinch · <kbd>Ctrl +</kbd> <kbd>Ctrl -</kbd> <kbd>Ctrl 0</kbd>'],
       ['Fit', '<kbd>Shift 1</kbd> everything · <kbd>Shift 2</kbd> selection'], ['Select', 'Click, <kbd>Shift</kbd>-click, drag a box, <kbd>Ctrl A</kbd> for all'],
       ['Edit', '<kbd>Ctrl C</kbd> <kbd>X</kbd> <kbd>V</kbd> · <kbd>Ctrl D</kbd> duplicate · <kbd>Del</kbd> delete · <kbd>Ctrl Z</kbd> undo'], ['Groups', '<kbd>Ctrl G</kbd> group · <kbd>Ctrl Shift G</kbd> ungroup. Clicking one member selects the whole group; <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+click picks a single element'], ['Layers', '<kbd>Ctrl ]</kbd> forward · <kbd>Ctrl [</kbd> backward · add <kbd>Shift</kbd> for front / back'],
-      ['Library', 'Drop a <b>.excalidrawlib</b> file on the window, or open the Library and choose Import. Free libraries: libraries.excalidraw.com'], ['Other', '<kbd>Q</kbd> keep tool active']];
+      ['Boards', 'The button beside the menu opens the panel. Click the open board’s name to rename it (or press <kbd>F2</kbd>). Drag a board onto a collection to move it, or press <kbd>Alt</kbd> and the up or down arrow'], ['Images', 'Paste a copied image or image file, drop one on the board, or use Open file. One at a time, including SVG. Drag a corner to resize; hold <kbd>Shift</kbd> to stretch'], ['Resize text', 'Select the text and drag a handle'], ['Export', 'Export saves the whole drawing, or choose <b>an area</b> and drag a box around what you want'], ['Layers panel', 'The layers button at the top right lists everything on the board, front first. Click to select, drag to reorder or into a group; click a selected group (or press <kbd>F2</kbd>) to rename it; <kbd>Alt</kbd> and the up or down arrow also moves a layer'], ['Library', 'Drop a <b>.excalidrawlib</b> file on the window, or open the Library and choose Import. Free libraries: libraries.excalidraw.com'], ['Other', '<kbd>Q</kbd> keep tool active']];
     var old = this.root.querySelector('.cv-help-wrap'); if (old) old.remove();
     var d = document.createElement('div'); d.className = 'cv-help-wrap'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Help and keyboard shortcuts');
     d.innerHTML = '<div class="cv-help"><div class="cv-help-head"><strong>Help and shortcuts</strong><button class="cv-op" data-act="closehelp">Close</button></div><table>' + rows.map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>'; }).join('') + '</table></div>';
     this.root.appendChild(d);
   };
-  P.exportSvg = function (onlySel, css) {
-    var els = onlySel && this.sel.length ? this.selEls() : this.board.els;
-    var u = drawnBounds(els); if (!u) return null;
-    var pad = 24, sc = this.sceneSvg(els, this.board.links, null, false);
-    var w = Math.ceil(u.w + pad * 2), h = Math.ceil(u.h + pad * 2);
-    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">' + (css ? '<style>' + css + '</style>' : '') + sc.defs + '<rect width="100%" height="100%" fill="' + this.T.bg + '"/><g transform="translate(' + f(pad - u.x) + ' ' + f(pad - u.y) + ')">' + sc.body + '</g></svg>';
-    return { svg: svg, w: w, h: h };
+  /* everything on the board, measured as drawn: text that spills out, bent connectors and arrowheads included */
+  P.drawingArea = function () {
+    var els = this.board.els, u = drawnBounds(els); if (!u) return null;
+    var probe = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), sc = this.sceneSvg(els, this.board.links, null);
+    probe.setAttribute('class', 'cv-probe'); probe.innerHTML = sc.defs + '<g>' + sc.body + '</g>'; this.root.appendChild(probe);
+    var g = null; try { g = probe.lastChild.getBBox(); } catch (e) {} probe.remove();
+    if (g && g.width + g.height > 0) u = union([{ type: 'rect', x: u.x, y: u.y, w: u.w, h: u.h }, { type: 'rect', x: g.x, y: g.y, w: g.width, h: g.height }]);
+    var pad = 24;
+    return { x: Math.floor(u.x - pad), y: Math.floor(u.y - pad), w: Math.ceil(u.w + pad * 2), h: Math.ceil(u.h + pad * 2) };
   };
-  P.exportPng = function (cb, onlySel) {
+  /* -> { svg, w, h } for an area of the drawing; pictures maps each picture's name to a data address */
+  P.exportSvg = function (area, css, pictures) {
+    var sc = this.sceneSvg(this.board.els, this.board.links, null, function (name) { return (pictures && pictures[name]) || false; });
+    var at = ' x="' + f(area.x) + '" y="' + f(area.y) + '" width="' + f(area.w) + '" height="' + f(area.h) + '"';
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + f(area.w) + '" height="' + f(area.h) + '" viewBox="' + f(area.x) + ' ' + f(area.y) + ' ' + f(area.w) + ' ' + f(area.h) + '">' + (css ? '<style>' + css + '</style>' : '') + sc.defs + '<rect' + at + ' fill="' + this.T.bg + '"/>' + sc.body + '</svg>';
+    return { svg: svg, w: area.w, h: area.h };
+  };
+  /* load the board's pictures, put them inside the export, and find how much detail the PNG needs */
+  P.buildExport = function (area) {
+    var self = this, els = this.board.els.filter(function (e) { return e.type === 'image'; }), pictures = {}, detail = 0;
+    return Promise.all(els.map(function (e) {
+      var a = self.asset(e.asset);
+      return Promise.resolve(a.ready).then(function () {
+        if (!a.blob) return;
+        var inside = e.x < area.x + area.w && e.x + e.w > area.x && e.y < area.y + area.h && e.y + e.h > area.y;
+        return new Promise(function (resolve) { var r = new FileReader(); r.onload = function () { pictures[e.asset] = r.result; resolve(); }; r.onerror = resolve; r.readAsDataURL(a.blob); })
+          .then(function () { if (inside && !/\.svg$/.test(e.asset)) return decode(a.blob).then(function (img) { detail = Math.max(detail, img.naturalWidth / Math.max(e.w, 1), img.naturalHeight / Math.max(e.h, 1)); }, function () {}); });
+      });
+    })).then(function () { return new Promise(function (resolve) { self.fontCss(resolve); }); })
+      .then(function (css) { var out = self.exportSvg(area, css, pictures); out.detail = detail; return out; });
+  };
+  /* -> { blob, scale }; tries again smaller if the system cannot make an image that large */
+  P.renderPng = function (ex, scale) {
     var self = this;
-    this.fontCss(function (css) { self.exportPngWith(cb, onlySel, css); });
-  };
-  P.exportPngWith = function (cb, onlySel, css) {
-    var ex = this.exportSvg(onlySel, css); if (!ex) { cb(null); return; }
-    var img = new Image(), url = URL.createObjectURL(new Blob([ex.svg], { type: 'image/svg+xml;charset=utf-8' }));
-    img.onload = function () {
-      var c = document.createElement('canvas'), sc = Math.min(2, 8192 / ex.w, 8192 / ex.h); c.width = Math.round(ex.w * sc); c.height = Math.round(ex.h * sc);
-      var g = c.getContext('2d'); g.scale(sc, sc); g.drawImage(img, 0, 0, ex.w, ex.h); URL.revokeObjectURL(url);
-      c.toBlob(function (b) { cb(b); }, 'image/png');
-    };
-    img.onerror = function () { URL.revokeObjectURL(url); cb(null); };
-    img.src = url;
+    return decode(new Blob([ex.svg], { type: 'image/svg+xml;charset=utf-8' })).then(function (img) {
+      var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(ex.w * scale)); c.height = Math.max(1, Math.round(ex.h * scale));
+      var g = c.getContext('2d'); g.scale(scale, scale); g.drawImage(img, 0, 0, ex.w, ex.h);
+      return new Promise(function (resolve) { c.toBlob(resolve, 'image/png'); });
+    }).then(function (blob) {
+      if (blob) return { blob: blob, scale: scale };
+      if (scale > 0.25) return self.renderPng(ex, scale / 2);
+      throw new Error('too large');
+    });
   };
   P.safeName = function () { return ((this.board && this.board.name) || 'board').replace(/[^\p{L}\p{M}\p{N}_\- ]+/gu, '').trim().replace(/\s+/g, '-') || 'board'; };
   P.exportMenu = function () {
-    var has = this.sel.length ? ' (selection)' : '';
-    this.openMenu('export', 'cv-export', mi('exp-png', 'image', 'Save as PNG' + has) + mi('exp-svg', 'image', 'Save as SVG' + has) + mi('exp-copy', 'copy', 'Copy PNG to clipboard' + has));
+    this.endCrop();
+    this.openMenu('export', 'cv-export', '<h5>Whole drawing</h5>' + mi('exp-png', 'image', 'Save as PNG') + mi('exp-svg', 'image', 'Save as SVG') + mi('exp-copy', 'copy', 'Copy PNG to clipboard') + '<hr>' + mi('exp-area', 'crop', 'Choose an area…'));
   };
-  P.doExport = function (kind) {
-    var self = this, name = this.safeName(), sel = this.sel.length > 0;
+  /* kind: png, svg or copy. area: a part of the drawing, or null for all of it */
+  P.doExport = function (kind, area) {
+    var self = this, name = this.safeName() + (area ? '-area' : '');
     this.closeMenus();
-    if (kind === 'svg') {
-      this.fontCss(function (css) { var ex = self.exportSvg(sel, css); if (!ex) { self.toast('Nothing to export yet.'); return; } self.save(name + '.svg', ex.svg, 'image/svg+xml'); });
-    } else {
-      this.exportPng(function (blob) {
-        if (!blob) { self.toast('Nothing to export yet.'); return; }
-        if (kind === 'copy') {
-          try { navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).then(function () { self.toast('PNG copied to the clipboard'); }, function () { self.toast('Copy was blocked. Use Save as PNG instead.'); }); } catch (e) { self.toast('Copy was blocked. Use Save as PNG instead.'); }
-        } else self.save(name + '.png', blob, 'image/png');
-      }, sel);
+    area = area || (this.board.els.length ? this.drawingArea() : null);
+    if (!area) { this.toast('Nothing to export yet.'); return; }
+    var built = this.buildExport(area);
+    if (kind === 'svg') { built.then(function (ex) { self.save(name + '.svg', ex.svg, 'image/svg+xml'); }, function () { self.toast('Could not export.'); }); return; }
+    var png = built.then(function (ex) { return self.renderPng(ex, exportScale(ex.w, ex.h, ex.detail)); });
+    function reduced(p) { return p.scale < 1 ? ' at reduced resolution, because the area is very large' : ''; }
+    function blocked() { self.toast('Copy was blocked. Use Save as PNG instead.'); }
+    if (kind === 'copy') {
+      /* the clipboard must be asked during the click itself, with the image to follow */
+      try { navigator.clipboard.write([new ClipboardItem({ 'image/png': png.then(function (p) { return p.blob; }) })]).then(function () { return png.then(function (p) { self.toast('PNG copied to the clipboard' + reduced(p)); }); }).catch(blocked); } catch (e) { png.catch(function () {}); blocked(); }
+      return;
     }
+    png.then(function (p) { if (p.scale < 1) self.toast('Saving' + reduced(p) + '. Save as SVG keeps full detail.'); self.save(name + '.png', p.blob, 'image/png'); }, function () { self.toast('Could not make the PNG. Save as SVG instead.'); });
   };
+
+  /* ----- choosing the area to export ----- */
+  P.startCrop = function () {
+    var self = this;
+    this.closeMenus(); this.endCrop();
+    if (this.editing) this.commitEdit();
+    if (!this.board.els.length) { this.toast('Nothing to export yet.'); return; }
+    var u = this.sel.length ? drawnBounds(this.selEls()) : null;
+    this.crop = u ? { x: u.x - 12, y: u.y - 12, w: u.w + 24, h: u.h + 24 } : { x: 0, y: 0, w: 0, h: 0 };
+    var d = document.createElement('div'); d.className = 'cv-crop'; d.tabIndex = -1; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Choose the area to export');
+    d.innerHTML = '<div class="cv-crop-box">' + ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map(function (h) { return '<span class="cv-crop-h" data-h="' + h + '"></span>'; }).join('') + '</div>' +
+      '<div class="cv-crop-bar"><span class="cv-crop-note" role="status"></span><button class="cv-primary" data-crop="png">Save PNG</button><button class="cv-op" data-crop="svg">Save SVG</button><button class="cv-op" data-crop="copy">Copy</button><button class="cv-op" data-crop="cancel">Cancel</button></div>';
+    this.root.appendChild(d); this.cropEl = d;
+    var drag = null;
+    d.addEventListener('pointerdown', function (ev) {
+      if (ev.target.closest('.cv-crop-bar') || ev.button !== 0) return;
+      ev.preventDefault(); d.setPointerCapture(ev.pointerId);
+      var p = self.world(ev), c = self.crop, h = ev.target.getAttribute('data-h');
+      if (h) drag = { h: h, x0: c.x, y0: c.y, x1: c.x + c.w, y1: c.y + c.h };
+      else if (ev.target.classList.contains('cv-crop-box')) drag = { move: true, dx: p.x - c.x, dy: p.y - c.y };
+      else drag = { h: 'se', x0: p.x, y0: p.y, x1: p.x, y1: p.y };
+    });
+    d.addEventListener('pointermove', function (ev) {
+      if (!drag) return;
+      var p = self.world(ev), c = self.crop;
+      if (drag.move) { c.x = p.x - drag.dx; c.y = p.y - drag.dy; }
+      else {
+        if (drag.h.indexOf('w') >= 0) drag.x0 = p.x; if (drag.h.indexOf('e') >= 0) drag.x1 = p.x;
+        if (drag.h.indexOf('n') >= 0) drag.y0 = p.y; if (drag.h.indexOf('s') >= 0) drag.y1 = p.y;
+        c.x = Math.min(drag.x0, drag.x1); c.y = Math.min(drag.y0, drag.y1); c.w = Math.abs(drag.x1 - drag.x0); c.h = Math.abs(drag.y1 - drag.y0);
+      }
+      self.placeCrop();
+    });
+    function stop() { drag = null; var c = self.crop; if (c && (c.w * self.zoom < 6 || c.h * self.zoom < 6)) { c.w = c.h = 0; self.placeCrop(); } }
+    d.addEventListener('pointerup', stop); d.addEventListener('pointercancel', stop);
+    d.addEventListener('wheel', function (ev) { self.onWheel(ev); self.placeCrop(); }, { passive: false });
+    d.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var b = ev.target.closest('[data-crop]'); if (b) self.finishCrop(b.getAttribute('data-crop'));
+    });
+    this.placeCrop(); d.focus({ preventScroll: true });
+  };
+  P.placeCrop = function () {
+    var d = this.cropEl, c = this.crop; if (!d) return;
+    var has = c.w > 0 && c.h > 0, box = d.querySelector('.cv-crop-box'), s = this.screen(c.x, c.y);
+    d.classList.toggle('cv-crop-empty', !has); box.hidden = !has;
+    box.style.left = s.x + 'px'; box.style.top = s.y + 'px'; box.style.width = c.w * this.zoom + 'px'; box.style.height = c.h * this.zoom + 'px';
+    d.querySelector('.cv-crop-note').textContent = has ? Math.round(c.w) + ' × ' + Math.round(c.h) : 'Drag to choose the area';
+    Array.prototype.forEach.call(d.querySelectorAll('[data-crop]'), function (b) { b.disabled = !has && b.getAttribute('data-crop') !== 'cancel'; });
+  };
+  P.finishCrop = function (kind) {
+    var c = this.crop;
+    if (kind !== 'cancel' && !(c && c.w > 0 && c.h > 0)) return;
+    var area = c && { x: Math.round(c.x), y: Math.round(c.y), w: Math.max(1, Math.round(c.w)), h: Math.max(1, Math.round(c.h)) };
+    this.endCrop();
+    if (kind !== 'cancel') this.doExport(kind, area);
+  };
+  P.endCrop = function () { if (this.cropEl) { this.cropEl.remove(); this.cropEl = null; this.root.focus({ preventScroll: true }); } this.crop = null; };
   P.save = function (name, data, mime) {
     var self = this;
     if (this.opts.saveFile) { this.opts.saveFile(name, data, mime).then(function (r) { self.toast(r && r.ok ? (r.path ? 'Saved to ' + r.path : 'Saved ' + name) : 'Could not save: ' + ((r && r.error) || 'blocked')); }); return; }
@@ -1442,7 +2360,10 @@
 
   /* ----- library panel ----- */
   P.toggleLibrary = function () {
+    /* the library and the layers share the right-hand side */
+    if (!this.libOpen && this.layersOpen) this.showLayers(false);
     this.libOpen = !this.libOpen;
+    if (this.libOpen && !this.wide && this.boardsOpen) this.showBoards(false);
     var old = this.root.querySelector('.cv-side'); if (old) old.remove();
     if (this.libOpen) {
       var d = document.createElement('aside'); d.className = 'cv-side'; d.setAttribute('aria-label', 'Library');
@@ -1498,14 +2419,24 @@
     if (cx === undefined) { cx = (r.width / 2 - this.px) / this.zoom; cy = (r.height / 2 - this.py) / this.zoom; }
     placeAt(conv.els, cx, cy);
     this.snap(); var self = this; conv.els.forEach(function (e) { self.board.els.push(e); });
-    this.tool = 'select'; this.sel = conv.els.map(function (e) { return e.id; }); this.selLink = -1;
+    this.tool = 'select'; this.sel = conv.els.map(function (e) { return e.id; });
     this.changed(); this.root.focus({ preventScroll: true });
     if (conv.skipped) this.toast('Inserted. ' + conv.skipped + ' image/frame element(s) were skipped.');
   };
+  P.saveBoardFile = function () {
+    var self = this, W = window.WD, file = { type: 'dayplait-board', version: 1, els: this.board.els, links: this.board.links }, name = this.safeName() + '.dayplait-board.json';
+    Promise.resolve(W && W.images ? W.images.pack({ boards: [this.board] }) : {}).then(function (pictures) {
+      if (Object.keys(pictures).length) file.images = pictures;
+      self.save(name, JSON.stringify(file, null, 2), 'application/json');
+    });
+  };
   P.insertNative = function (o) {
+    var self0 = this, W = window.WD;
+    if (o.images && W && W.images) { W.images.unpack(o.images).then(function () { self0.insertNative({ els: o.els, links: o.links }); }, function () { self0.toast('Could not save the pictures in that file.'); }); return; }
     var src = cleanBoard(JSON.parse(JSON.stringify({ els: o.els, links: o.links }))), map = {}, groups = {};
     var els = src.els.map(function (c) { var nid = uid(); map[c.id] = nid; c.id = nid; if (c.g) { if (!own(groups, c.g)) groups[c.g] = 'g' + uid(); c.g = groups[c.g]; } return c; });
     var links = src.links.map(function (l) { return [map[l[0]], map[l[1]]].concat(l.slice(2)); });
+    rebind(els, map);
     if (!els.length) return; this.snap(); var self = this;
     els.forEach(function (e) { self.board.els.push(e); }); links.forEach(function (l) { self.board.links.push(l); });
     this.sel = els.map(function (e) { return e.id; }); this.changed(); this.toast('Inserted ' + els.length + ' element(s)');
@@ -1555,25 +2486,35 @@
       if (b.hasAttribute('data-tool')) { self.setTool(b.getAttribute('data-tool')); return; }
       var a = b.getAttribute('data-act'), v = b.getAttribute('data-v'), id = b.getAttribute('data-id'), api = self.api || {};
       if (!b.closest('.cv-menu') && a !== 'mainmenu' && a !== 'more' && a !== 'exportmenu' && self.menuKind) self.closeMenus();
-      var keepOpen = ['theme', 'bgcolor', 'reset', 'grid', 'snap', 'lock', 'moveboard', 'newcoll', 'editcoll', 'menuback', 'togglecoll', 'savecoll', 'delcoll', 'moveto', 'newcollmove'];
+      var keepOpen = ['theme', 'bgcolor', 'reset', 'grid', 'snap', 'lock'];
       var closeAfter = !!b.closest('.cv-menu') && keepOpen.indexOf(a) < 0;
       switch (a) {
         case 'mainmenu': self.resetArmed = false; self.mainMenu(); break;
         case 'more': self.moreMenu(); break;
         case 'open': { var fi0 = self.root.querySelector('.cv-file'); if (fi0) fi0.click(); break; }
-        case 'savefile': self.save(self.safeName() + '.dayplait-board.json', JSON.stringify({ type: 'dayplait-board', version: 1, els: self.board.els, links: self.board.links }, null, 2), 'application/json'); break;
+        case 'savefile': self.saveBoardFile(); break;
         case 'reset': if (!self.resetArmed) { self.resetArmed = true; self.mainMenu(); } else { self.resetArmed = false; self.snap(); self.board.els = []; self.board.links = []; self.sel = []; self.changed(); self.toast('Canvas cleared. You can undo this.'); } break;
-        case 'board': if (api.switchBoard) api.switchBoard(id); break;
+        case 'boards': self.toggleBoards(); break;
+        /* another board opens; the open board's name becomes editable */
+        case 'board': {
+          if (self.dragged) break;
+          var open = (api.boards || []).filter(function (x) { return x.id === id; })[0];
+          if (open && open.current) self.startRename('board', id); else { if (api.switchBoard) api.switchBoard(id); self.boardChosen(); }
+          break;
+        }
         case 'delboard': { var db = (api.boards || []).filter(function (x) { return x.id === id; })[0]; self.ask('Delete this board?', (db && db.name) || 'Untitled', function () { if (self.api && self.api.deleteBoard) self.api.deleteBoard(id); }); break; }
-        case 'newboard': if (api.newBoard) api.newBoard(); break;
-        case 'moveboard': self.menuView = { type: 'move', id: id }; self.menuKind = ''; self.mainMenu(); break;
-        case 'newcoll': self.menuView = { type: 'coll', id: '' }; self.menuKind = ''; self.mainMenu(); break;
-        case 'editcoll': self.menuView = { type: 'coll', id: id }; self.menuKind = ''; self.mainMenu(); break;
-        case 'menuback': self.menuView = null; self.menuKind = ''; self.mainMenu(); break;
-        case 'togglecoll': self.collClosed = self.collClosed || {}; self.collClosed[id] = !self.collClosed[id]; self.menuKind = ''; self.mainMenu(); break;
-        case 'moveto': case 'newcollmove': case 'savecoll': case 'delcoll': self.collAction(a, id); break;
-        case 'tpl': if (api.useTemplate) api.useTemplate(parseInt(id, 10)); break;
-        case 'deltpl': { var dt = (api.templates || [])[parseInt(id, 10)]; self.ask('Delete this template?', dt && dt.name, function () { if (self.api && self.api.deleteTemplate) self.api.deleteTemplate(parseInt(id, 10)); setTimeout(function () { self.menuKind = ''; self.mainMenu(); }, 40); }); break; }
+        case 'newboard': if (api.newBoard) api.newBoard(); self.boardChosen(); break;
+        case 'newcoll': self.startRename('newcoll', ''); break;
+        case 'renamecoll': self.startRename('coll', id); break;
+        case 'togglecoll': self.collClosed[id] = !self.collClosed[id]; self.renderBoards(); break;
+        case 'delcoll': { var dc = (api.collections || []).filter(function (x) { return x.id === id; })[0]; self.ask('Delete this collection?', ((dc && dc.name) || 'Untitled') + '. Its boards are kept.', function () { if (self.api && self.api.deleteCollection) self.api.deleteCollection(id); }); break; }
+        case 'layers': self.toggleLayers(); break;
+        case 'layerpick': if (!self.dragged) self.pickLayers([id], ev); break;
+        /* the first click selects the group; clicking it again renames it */
+        case 'layergroup': { if (self.dragged) break; if (self.groupSelected(id) && !(ev.shiftKey || ev.metaKey || ev.ctrlKey)) self.startGroupName(id); else self.pickLayers(self.members(id), ev); break; }
+        case 'layertoggle': self.lyClosed[id] = !self.lyClosed[id]; self.renderLayers(); break;
+        case 'tpl': if (api.useTemplate) api.useTemplate(parseInt(id, 10)); self.boardChosen(); break;
+        case 'deltpl': { var dt = (api.templates || [])[parseInt(id, 10)]; self.ask('Delete this template?', dt && dt.name, function () { if (self.api && self.api.deleteTemplate) self.api.deleteTemplate(parseInt(id, 10)); }); break; }
         case 'savetpl': if (api.saveTemplate) { api.saveTemplate(); self.toast('Saved as a template'); } break;
         case 'dupboard': if (api.dupBoard) api.dupBoard(); break;
         case 'theme': if (api.setDark) api.setDark(v === 'dark'); break;
@@ -1586,7 +2527,7 @@
         case 'snap': self.snapOn = !self.snapOn; self.refreshBars(); self.toast(self.snapOn ? 'Snap to grid on' : 'Snap to grid off'); if (self.menuKind === 'more') { self.menuKind = ''; self.moreMenu(); } else if (self.menuKind === 'main') { self.menuKind = ''; self.mainMenu(); } break;
         case 'fit': self.fit(false); break;
         case 'exportmenu': self.exportMenu(); break;
-        case 'exp-png': self.doExport('png'); break; case 'exp-svg': self.doExport('svg'); break; case 'exp-copy': self.doExport('copy'); break;
+        case 'exp-png': self.doExport('png'); break; case 'exp-svg': self.doExport('svg'); break; case 'exp-copy': self.doExport('copy'); break; case 'exp-area': self.startCrop(); break;
         case 'help': self.showHelp(); break;
         case 'library': self.toggleLibrary(); break;
         case 'group': self.group(); break;
@@ -1606,6 +2547,7 @@
         case 'sw': self.style('sw', parseFloat(v)); break;
         case 'dash': self.style('dash', v); break;
         case 'rough': self.style('rough', parseInt(v, 10)); break;
+        case 'heads': self.setHeads(v); break;
         case 'ff': self.style('ff', v); break;
         case 'fs': self.style('fs', parseInt(v, 10)); break;
         case 'layer': self.layer(v); break;
@@ -1615,10 +2557,10 @@
       }
       if (closeAfter && self.menuKind && ['reset', 'exportmenu'].indexOf(a) < 0 && a !== 'deltpl') self.closeMenus();
     });
+    /* the linked task list is a field, not a button, so clicking it does nothing else */
     this.root.addEventListener('change', function (ev) {
-      var t = ev.target, act = t.getAttribute && t.getAttribute('data-act'), api = self.api || {};
-      if (act === 'boardname' && api.setName) api.setName(t.value);
-      if (act === 'boardtask' && api.setTask) api.setTask(t.value);
+      var t = ev.target, api = self.api || {};
+      if (t.getAttribute && t.getAttribute('data-field') === 'boardtask' && api.setTask) api.setTask(t.value);
     });
     this.root.addEventListener('input', function (ev) {
       var t = ev.target, ac = t.getAttribute && t.getAttribute('data-act');
@@ -1631,7 +2573,7 @@
     this.root.addEventListener('input', function (ev) { var t = ev.target; if (t.getAttribute && t.getAttribute('data-act') === 'libsearch') { self.libQ = t.value; self.renderLibrary(); return; } if (t.getAttribute && t.getAttribute('data-act') === 'opacity') { var v = parseInt(t.value, 10); var els = self.selEls(); self.defaults.op = v; if (els.length) { if (!self.opSnap) { self.snap(); self.opSnap = true; } els.forEach(function (e) { e.op = v; }); self.draw(); } } });
     this.root.addEventListener('change', function (ev) { var t = ev.target; var ac = t.getAttribute && t.getAttribute('data-act'); if (ac === 'opacity') { self.opSnap = false; self.changed(); } if (ac === 'fillcustom' || ac === 'strokecustom') { self.liveSnap = false; self.changed(); } if (ac === 'codelang') self.style('lang', t.value); if (ac === 'codetheme') self.style('cth', t.value); });
     var fileIn = this.root.querySelector('.cv-file');
-    fileIn.addEventListener('change', function () { self.handleFiles(fileIn.files); fileIn.value = ''; });
+    fileIn.addEventListener('change', function () { self.addFiles(fileIn.files); fileIn.value = ''; });
     function hasFiles(e) { return e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0; }
     this.root.addEventListener('dragstart', function (ev) { var b = ev.target.closest && ev.target.closest('[data-act="libitem"]'); if (!b) return; self.dragLib = [parseInt(b.getAttribute('data-lib'), 10), parseInt(b.getAttribute('data-i'), 10)]; try { ev.dataTransfer.setData('text/plain', 'wd-lib'); ev.dataTransfer.effectAllowed = 'copy'; } catch (e) {} });
     this.root.addEventListener('dragend', function () { self.dragLib = null; });
@@ -1640,23 +2582,22 @@
     this.root.addEventListener('drop', function (ev) {
       self.root.classList.remove('cv-over');
       if (self.dragLib) { ev.preventDefault(); ev._wdHandled = true; var p = self.world(ev), d = self.dragLib; self.dragLib = null; self.insertLibItem(d[0], d[1], p.x, p.y); return; }
-      if (hasFiles(ev)) { ev.preventDefault(); ev._wdHandled = true; self.handleFiles(ev.dataTransfer.files, self.world(ev)); }
+      if (hasFiles(ev)) {
+        ev.preventDefault(); ev._wdHandled = true;
+        var folder = Array.prototype.some.call(ev.dataTransfer.items || [], function (item) { var entry = item.webkitGetAsEntry && item.webkitGetAsEntry(); return !!entry && entry.isDirectory; });
+        if (folder) self.toast('Folders cannot be added. Drop a single image file.'); else self.addFiles(ev.dataTransfer.files, self.world(ev));
+      } else if (Array.prototype.indexOf.call(ev.dataTransfer.types || [], 'text/uri-list') >= 0) { ev.preventDefault(); self.toast('To add an image from a web page, copy it and paste it here.'); }
     });
     this.kd = function (e) { self.onKey(e); }; this.ku = function (e) { self.onKeyUp(e); };
     window.addEventListener('keydown', this.kd); window.addEventListener('keyup', this.ku);
-    if (window.ResizeObserver) { this.ro = new ResizeObserver(function () { self.draw(); }); this.ro.observe(this.root); }
-    this.root.addEventListener('paste', function (ev) {
-      if (self.typing(ev.target)) return;
-      var t = ev.clipboardData && ev.clipboardData.getData('text/plain');
-      clearTimeout(self.pasteTimer); ev.preventDefault();
-      if (self.clip && (!t || !self.clipMark || t === self.clipMark)) self.paste();
-      else if (t && t.indexOf('dayplait-canvas:') !== 0) self.pasteText(t);
-    });
+    if (window.ResizeObserver) { this.ro = new ResizeObserver(function () { self.layout(); self.draw(); }); this.ro.observe(this.root); }
+    this.pasteHandler = function (e) { self.onPaste(e); };
+    document.addEventListener('paste', this.pasteHandler);
   };
-  P.destroy = function () { window.removeEventListener('keydown', this.kd); window.removeEventListener('keyup', this.ku); if (this.ro) this.ro.disconnect(); if (this.root.parentNode) this.root.remove(); };
+  P.destroy = function () { this.endDrag(); this.endCrop(); document.removeEventListener('paste', this.pasteHandler); var assets = this.assets; Object.keys(assets).forEach(function (k) { if (assets[k].url) URL.revokeObjectURL(assets[k].url); }); window.removeEventListener('keydown', this.kd); window.removeEventListener('keyup', this.ku); if (this.ro) this.ro.disconnect(); if (this.root.parentNode) this.root.remove(); };
 
   window.WDCanvas = {
     create: function (host, opts) { return new Editor(host, opts); },
-    _t: { cleanEl: cleanEl, cleanBoard: cleanBoard, drawnBounds: drawnBounds, CODE_THEMES: CODE_THEMES, codeLayout: codeLayout, tokenize: tokenize, codeMoreHit: codeMoreHit, fromExcalidraw: fromExcalidraw, bb: bb, union: union, inside: inside, hitTest: hitTest, edgePoint: edgePoint, polyPath: polyPath, wrapText: wrapText, styleOf: styleOf, renderEl: renderEl, penPath: penPath, cleanPath: cleanPath, theme: theme }
+    _t: { bindingAt: bindingAt, pinPoint: pinPoint, settle: settle, loosen: loosen, rebind: rebind, adoptLink: adoptLink, linkGeom: linkGeom, renderEl: renderEl, textSize: textSize, exportScale: exportScale, arrange: arrange, stepLayers: stepLayers, moveLayers: moveLayers, cleanEl: cleanEl, cleanBoard: cleanBoard, drawnBounds: drawnBounds, CODE_THEMES: CODE_THEMES, codeLayout: codeLayout, tokenize: tokenize, codeMoreHit: codeMoreHit, fromExcalidraw: fromExcalidraw, bb: bb, union: union, inside: inside, hitTest: hitTest, edgePoint: edgePoint, polyPath: polyPath, wrapText: wrapText, styleOf: styleOf, penPath: penPath, cleanPath: cleanPath, theme: theme }
   };
 })();

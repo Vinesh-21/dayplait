@@ -50,6 +50,11 @@ export const TauriBridge = {
   /** Move a damaged data file into the Backups folder. */
   async setAsideData(label) { return invoke('set_aside_data', { label }); },
 
+  /** Pictures live in <storage folder>/Images. */
+  async saveImage(name, base64) { return invoke('save_image', { name, data: base64 }); },
+  /** Resolves to an ArrayBuffer. */
+  async readImage(name) { return invoke('read_image', { name }); },
+
   async storageInfo() {
     if (!isTauriEnv) return null;
     return invoke('storage_info');

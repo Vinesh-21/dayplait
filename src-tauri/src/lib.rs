@@ -11,6 +11,7 @@ const CONFIG_FILE: &str = "settings.json";
 const OLD_DATA_FILE: &str = "workday-data.json";
 const OLD_APP_ID: &str = "com.workday.workspace";
 const BACKUP_DIR: &str = "Backups";
+const IMAGE_DIR: &str = "Images";
 /// How many automatic daily backups are kept.
 const KEEP_DAILY: usize = 14;
 /// Longest file name written, in bytes (file systems allow 255).
@@ -344,6 +345,37 @@ fn backup_path(dir: &Path, label: &str) -> Result<PathBuf, String> {
   Ok(unused_path(&backups, &name))
 }
 
+/// Pictures are named by their content: 32 to 64 lowercase hex digits and a known extension.
+/// Nothing else is accepted, so a name can never point outside the folder.
+fn image_path(dir: &Path, name: &str) -> Result<PathBuf, String> {
+  let valid = name.split_once('.').is_some_and(|(stem, ext)| {
+    (32..=64).contains(&stem.len())
+      && stem.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+      && matches!(ext, "png" | "jpg" | "gif" | "webp" | "svg" | "bmp")
+  });
+  if valid { Ok(dir.join(IMAGE_DIR).join(name)) } else { Err("Not a picture name".into()) }
+}
+
+/// The same name means the same picture, so an existing file is left as it is.
+fn save_image_in(dir: &Path, name: &str, bytes: &[u8]) -> Result<(), String> {
+  let p = image_path(dir, name)?;
+  if p.is_file() { Ok(()) } else { atomic_write(&p, bytes) }
+}
+
+fn read_image_in(dir: &Path, name: &str) -> Result<Vec<u8>, String> {
+  fs::read(image_path(dir, name)?).map_err(|e| format!("Cannot read the picture: {e}"))
+}
+
+#[tauri::command]
+fn save_image(app: AppHandle, name: String, data: String) -> Result<(), String> {
+  save_image_in(&active_dir(&app)?, &name, &b64_decode(&data)?)
+}
+
+#[tauri::command]
+fn read_image(app: AppHandle, name: String) -> Result<tauri::ipc::Response, String> {
+  read_image_in(&active_dir(&app)?, &name).map(tauri::ipc::Response::new)
+}
+
 #[tauri::command]
 fn storage_info(app: AppHandle) -> Result<StorageInfo, String> {
   info(&app)
@@ -412,6 +444,12 @@ fn set_storage_dir(app: AppHandle, dir: Option<String>) -> Result<StorageInfo, S
   // a folder used under the previous name already holds data, which must be kept
   adopt_old_file(&target)?;
   let new_file = target.join(DATA_FILE);
+  // pictures are copied even when the new folder already has data: names never clash
+  if let Some(from) = old_file.as_ref().and_then(|f| f.parent()) {
+    if from != target {
+      copy_missing(&from.join(IMAGE_DIR), &target.join(IMAGE_DIR)).map_err(|e| format!("Could not copy your pictures: {e}"))?;
+    }
+  }
   if let Some(old) = old_file {
     if old.is_file() && !new_file.exists() && old != new_file {
       fs::copy(&old, &new_file).map_err(|e| format!("Could not copy your data: {e}"))?;
@@ -540,7 +578,7 @@ pub fn run() {
     .plugin(tauri_plugin_dialog::init())
     .invoke_handler(tauri::generate_handler![
       storage_info, read_data, write_data, set_storage_dir, save_text, save_base64, save_backup, list_backups, read_backup,
-      set_aside_data, list_libraries, save_library, delete_library
+      set_aside_data, save_image, read_image, list_libraries, save_library, delete_library
     ])
     .setup(|app| {
       if cfg!(debug_assertions) {
@@ -709,6 +747,19 @@ mod tests {
     assert_eq!(safe_name("compare.md"), "compare.md");
     let long = safe_name(&format!("{}.md", "\u{6f22}".repeat(120)));
     assert!(long.len() <= MAX_NAME && long.ends_with(".md"));
+  }
+
+  #[test]
+  fn pictures_have_safe_names_and_are_written_once() {
+    let dir = temp_dir("images");
+    let name = format!("{}.png", "a1".repeat(32));
+    save_image_in(&dir, &name, b"one").unwrap();
+    save_image_in(&dir, &name, b"two").unwrap();
+    assert_eq!(read_image_in(&dir, &name).unwrap(), b"one");
+    for bad in ["x.png", "../secret.png", &format!("{}.exe", "a1".repeat(32)), &format!("../{name}"), &name.to_uppercase()] {
+      assert!(save_image_in(&dir, bad, b"x").is_err(), "{bad}");
+      assert!(read_image_in(&dir, bad).is_err(), "{bad}");
+    }
   }
 
   #[test]
