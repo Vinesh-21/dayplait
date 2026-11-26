@@ -1,0 +1,26 @@
+{
+  "name": "dayplait",
+  "version": "0.3.0",
+  "description": "Dayplait: a personal work planner with tasks, doubts, notes and a whiteboard.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test tests/storage.test.js tests/data.test.js tests/canvas.test.js tests/runtime.test.js",
+    "tauri": "tauri",
+    "tauri:build": "PATH=\"$HOME/.cargo/bin:$PATH\" tauri build && mkdir -p src-tauri/target/release/bundle/dmg && hdiutil create -volname Dayplait -srcfolder src-tauri/target/release/bundle/macos/Dayplait.app -ov -format UDZO \"src-tauri/target/release/bundle/dmg/Dayplait_${npm_package_version}_$(uname -m).dmg\""
+  },
+  "keywords": [],
+  "author": "Vinesh_SR",
+  "license": "MIT",
+  "type": "commonjs",
+  "dependencies": {
+    "@tauri-apps/api": "^2.12.5",
+    "@tauri-apps/plugin-dialog": "^2.8.4"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.12.6",
+    "vite": "^6.4.6"
+  },
+  "private": true
+}

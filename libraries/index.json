@@ -1,0 +1,26 @@
+[
+  {
+    "file": "software-architecture.excalidrawlib",
+    "title": "Software Architecture",
+    "name": "Software Architecture",
+    "author": "Youri Tjang"
+  },
+  {
+    "file": "system-design.excalidrawlib",
+    "title": "System Design",
+    "name": "System Design Components",
+    "author": "Rohan Pithadiya"
+  },
+  {
+    "file": "systemdesignicons.excalidrawlib",
+    "title": "System Design Icons",
+    "name": "System Design Icons",
+    "author": "niknm"
+  },
+  {
+    "file": "uml-library-activity-diagram.excalidrawlib",
+    "title": "UML Activity Diagram",
+    "name": "UML Library: Activity Diagram",
+    "author": "Krzysztof Koper"
+  }
+]

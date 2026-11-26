@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>html{background:#f5f5f5}html.wd-dark{background:#0c0a09}body{background:transparent}@view-transition{navigation:auto}</style>
+<script>try{var __s=JSON.parse(localStorage.getItem('dayplait-store-v1')||'null');if(__s&&__s.dark)document.documentElement.className='wd-dark'}catch(e){}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/svg+xml" href="./app-icon.svg">
+<link rel="stylesheet" href="./responsive.css">
+<title>Dayplait: Canvas</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/dc.js"></script>
+<script type="module" src="./tauri-bridge.js"></script>
+<link rel="stylesheet" href="./canvas-editor.css">
+<script src="./store.js"></script>
+<script src="./canvas-editor.js"></script>
+<link rel="stylesheet" href="./fonts/ui/ui.css">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+</style>
+</head>
+<body>
+<div id="wd-root"></div>
+<script type="text/x-wd-template" id="wd-template">
+<div class="app-shell" tabIndex="-1" onKeyDown="{{rootKey}}" style="font-family: Inter, sans-serif; letter-spacing: 0.15px; {{t.root}}">
+
+<nav class="app-nav" aria-label="Workspace" style="border-right: 1px solid {{t.hair}};">
+<div class="brand-title"><img src="./app-icon.svg" alt="" width="30" height="30">Dayplait</div>
+<div class="nav-links">
+<sc-for list="{{nav}}" as="n" hint-placeholder-count="6"><a href="{{n.href}}" style="{{n.style}}box-sizing: border-box;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.d}}"></path></svg>{{n.label}}</a></sc-for>
+</div>
+<div class="nav-spacer"></div>
+<div class="nav-footer">
+<button type="button" onClick="{{openCap}}" style="{{t.btnP}}">Quick capture</button>
+<button type="button" onClick="{{openSearch}}" style="{{t.btnO}}">Search</button>
+<div class="nav-hint" style="color: {{t.muted}}">Ctrl or Cmd + K to capture</div>
+<button type="button" onClick="{{toggleDark}}" aria-pressed="{{dark}}" style="{{t.btnO}}">{{themeLabel}}</button>
+</div>
+</nav>
+
+<main class="app-main canvas-main">
+<div id="cv-host" role="application" aria-label="Whiteboard canvas"></div>
+</main>
+
+<sc-if value="{{capOpen}}" hint-placeholder-val="{{ false }}">
+<div class="modal-overlay" onMouseDown="{{closeCap}}">
+<div class="modal-dialog" role="dialog" aria-modal="true" aria-label="Quick capture and search" onMouseDown="{{stopClick}}" onKeyDown="{{dialogKey}}" style="{{t.card}}display: flex; flex-direction: column; gap: 14px;">
+<div style="display: flex; gap: 8px">
+<sc-for list="{{capTabs}}" as="x" hint-placeholder-count="2"><button type="button" aria-pressed="{{x.on}}" onClick="{{x.pick}}" style="{{x.style}}">{{x.label}}</button></sc-for>
+<div style="flex-grow: 1"></div>
+<button type="button" onClick="{{closeCap}}" style="{{t.btnO}}height: 36px; padding: 0 14px; font-size: 14px;">Close</button>
+</div>
+<sc-if value="{{isCapture}}" hint-placeholder-val="{{ true }}">
+<form onSubmit="{{submitCap}}" style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{capKinds}}" as="k" hint-placeholder-count="5"><button type="button" aria-pressed="{{k.on}}" onClick="{{k.pick}}" style="{{k.style}}">{{k.label}}</button></sc-for>
+</div>
+<label for="captext" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Text</label>
+<input id="captext" type="text" autoFocus="{{capYes}}" value="{{capText}}" onChange="{{onCapText}}" placeholder="{{capPlaceholder}}" style="{{t.input}}width: 100%;">
+<sc-if value="{{showTo}}" hint-placeholder-val="{{ true }}"><input type="text" aria-label="{{capToLabel}}" value="{{capTo}}" onChange="{{onCapTo}}" placeholder="{{capToPlaceholder}}" style="{{t.input}}width: 100%;"></sc-if>
+<sc-if value="{{showTask}}" hint-placeholder-val="{{ true }}">
+<select aria-label="Task" value="{{capTask}}" onChange="{{onCapTask}}" style="{{t.input}}width: 100%;">
+<option value="">No task</option>
+<sc-for list="{{capTaskOpts}}" as="o" hint-placeholder-count="3"><option value="{{o.id}}">{{o.label}}</option></sc-for>
+</select>
+</sc-if>
+<sc-if value="{{showLearning}}" hint-placeholder-val="{{ true }}"><label style="display: flex; gap: 8px; align-items: center; font-size: 15px"><input type="checkbox" checked="{{capLearning}}" onChange="{{onCapLearning}}" style="width: 18px; height: 18px; margin: 0; accent-color: {{t.btn}}">Learning question</label></sc-if>
+<div style="display: flex; align-items: center; gap: 12px"><button type="submit" style="{{t.btnP}}">Add</button><span aria-live="polite" style="font-size: 14px; color: {{t.muted}}">{{capMsg}}</span></div>
+</form>
+</sc-if>
+<sc-if value="{{isSearch}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<input type="text" aria-label="Search" autoFocus="{{capYes}}" value="{{searchQ}}" onChange="{{onSearchQ}}" placeholder="Search tasks, logs, doubts, notes and boards" style="{{t.input}}width: 100%;">
+<div style="display: flex; flex-direction: column; max-height: 320px; overflow-y: auto">
+<sc-for list="{{results}}" as="r" hint-placeholder-count="3">
+<a href="{{r.href}}" onClick="{{r.go}}" style="display: flex; gap: 12px; align-items: center; padding: 12px 0; color: {{t.ink}}; {{t.row}}"><span style="{{t.pill}}background: {{t.chip}}; color: {{t.ink}};">{{r.kind}}</span><span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 500">{{r.title}}</span><span style="font-size: 13px; color: {{t.muted}}">{{r.sub}}</span></span></a>
+</sc-for>
+<sc-if value="{{noResults}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 8px 0; font-size: 15px; color: {{t.muted}}">No matches.</p></sc-if>
+</div>
+</div>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+</div>
+</script>
+<script>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { boardId: '', headerMenu: false, hint: '' };
+this.cv = null;
+}
+componentDidMount() {
+const f = WD.takeFocus('canvas');
+if (f) this.setState({ boardId: f.id });
+WD.onChange(() => this.forceUpdate());
+this.mountEditor(0);
+}
+componentDidUpdate() {
+this.syncEditor();
+}
+componentWillUnmount() {
+if (this.cv) { this.cv.destroy(); this.cv = null; }
+}
+mountEditor(tries) {
+const host = document.getElementById('cv-host');
+if (!host || !window.WDCanvas) { if (tries < 30) setTimeout(() => this.mountEditor(tries + 1), 50); return; }
+if (this.cv && this.cv.root.parentNode === host) return;
+this.cv = window.WDCanvas.create(host, {
+onChange: () => WD.save(),
+saveFile: (name, data, mime) => {
+const B = window.TauriBridge;
+if (B && B.isTauri()) {
+if (data instanceof Blob) {
+return new Promise((resolve) => {
+const r = new FileReader();
+r.onload = () => B.saveBinary(name, String(r.result).split(',')[1]).then((x) => resolve({ ok: !!x.success, path: x.path, error: x.error }));
+r.onerror = () => resolve({ ok: false, error: 'Could not read the image' });
+r.readAsDataURL(data);
+});
+}
+return B.saveTextToDocuments(name, data).then((x) => ({ ok: !!x.success, path: x.path, error: x.error }));
+}
+try {
+const blob = data instanceof Blob ? data : new Blob([data], { type: mime });
+const a = document.createElement('a');
+a.href = URL.createObjectURL(blob); a.download = name;
+document.body.appendChild(a); a.click(); a.remove();
+return Promise.resolve({ ok: true });
+} catch (e) { return Promise.resolve({ ok: false, error: 'download blocked' }); }
+}
+});
+this.syncEditor();
+}
+syncEditor() {
+if (!this.cv) { this.mountEditor(0); return; }
+if (this.curApi) this.cv.setApi(this.curApi);
+if (this.curT) this.cv.setTheme(this.curT);
+if (this.curBoard) this.cv.setBoard(this.curBoard);
+}
+commit() {
+WD.save();
+this.forceUpdate();
+}
+renderVals() {
+const self = this;
+const d = WD.load();
+if (!d.templates) d.templates = [];
+if (!d.boards) d.boards = [];
+if (!d.boards.length) d.boards.push({ id: WD.uid('b'), name: 'Untitled board', task: '', els: [], links: [] });
+const dark = WD.isDark(d, this.props);
+const t = WD.theme(dark);
+const board = d.boards.find((b) => b.id === this.state.boardId) || d.boards[0];
+this.curT = t;
+this.curBoard = board;
+setTimeout(() => this.syncEditor(), 0);
+const E = (type, x, y, w, h, text, color) => ({ type, x, y, w, h, text, color });
+const builtins = {
+blank: { name: 'Blank', tag: 'Empty', els: [], links: [] },
+flow: { name: 'Flowchart', tag: 'Flow', els: [E('ellipse', 40, 240, 130, 56, 'Start', 'mint'), E('rect', 230, 236, 150, 64, 'Process', 'none'), E('diamond', 440, 200, 170, 110, 'Decision?', 'peach'), E('rect', 700, 110, 150, 64, 'Do A', 'sky'), E('rect', 700, 340, 150, 64, 'Do B', 'lavender')], links: [[0, 1], [1, 2], [2, 3], [2, 4]] },
+arch: { name: 'System architecture', tag: 'Diagram', els: [E('rect', 40, 220, 130, 64, 'Client', 'none'), E('rect', 230, 220, 150, 64, 'API gateway', 'sky'), E('rect', 440, 220, 140, 64, 'Queue', 'peach'), E('rect', 650, 140, 150, 64, 'Worker', 'none'), E('rect', 650, 320, 150, 64, 'Database', 'lavender')], links: [[0, 1], [1, 2], [2, 3], [3, 4]] },
+brain: { name: 'Brainstorm', tag: 'Ideas', els: [E('ellipse', 340, 230, 190, 90, 'Main idea', 'lavender'), E('sticky', 60, 60, 200, 90, 'Idea one', 'mint'), E('sticky', 600, 60, 200, 90, 'Idea two', 'peach'), E('sticky', 60, 380, 200, 90, 'Idea three', 'sky'), E('sticky', 600, 380, 200, 90, 'Idea four', 'rose')], links: [[0, 1], [0, 2], [0, 3], [0, 4]] },
+retro: { name: 'Retro board', tag: 'Team', els: [E('text', 40, 30, 220, 36, 'Went well', 'none'), E('text', 320, 30, 220, 36, 'To improve', 'none'), E('text', 600, 30, 220, 36, 'Actions', 'none'), E('sticky', 40, 90, 220, 90, 'Add a point', 'mint'), E('sticky', 320, 90, 220, 90, 'Add a point', 'peach'), E('sticky', 600, 90, 220, 90, 'Add an action', 'sky')], links: [] }
+};
+const instantiate = (tpl) => {
+const ids = tpl.els.map(() => WD.uid('e'));
+return {
+els: tpl.els.map((e, i) => Object.assign({ stroke: '', fillStyle: 'solid', sw: 2, dash: 'solid', op: 100, rough: e.type === 'sticky' ? 0 : 1, seed: 1 + Math.floor(Math.random() * 2e9), ff: 'hand', fs: e.type === 'text' ? 28 : 18 }, e, { id: ids[i] })),
+links: tpl.links.map((l) => [typeof l[0] === 'number' ? ids[l[0]] : l[0], typeof l[1] === 'number' ? ids[l[1]] : l[1]])
+};
+};
+const cloneBoard = (src, name) => {
+const map = {};
+const els = src.els.map((e) => { const id = WD.uid('e'); map[e.id] = id; return Object.assign(JSON.parse(JSON.stringify(e)), { id }); });
+const links = src.links.filter((l) => map[l[0]] && map[l[1]]).map((l) => [map[l[0]], map[l[1]]].concat(l.slice(2)));
+return { id: WD.uid('b'), name, task: '', collection: src.collection || '', els, links };
+};
+const boardRows = d.boards.map((b) => ({
+name: b.name || 'Untitled',
+current: b.id === board.id ? 'true' : 'false',
+bg: b.id === board.id ? t.hairSoft : 'transparent',
+delLabel: 'Delete board ' + b.name,
+pick: () => self.setState({ boardId: b.id }),
+remove: () => { d.boards = d.boards.filter((x) => x.id !== b.id); self.setState({ boardId: '' }); self.commit(); }
+}));
+const makeBoard = (name, src) => {
+const nb = { id: WD.uid('b'), name, task: '', els: src.els, links: src.links };
+d.boards.push(nb);
+self.setState({ boardId: nb.id });
+self.commit();
+};
+const tplRows = Object.keys(builtins).map((k) => ({
+name: builtins[k].name,
+tag: builtins[k].tag,
+useLabel: 'New board from template ' + builtins[k].name,
+canDelete: false,
+delLabel: '',
+use: () => makeBoard(builtins[k].name === 'Blank' ? 'Untitled board' : builtins[k].name, instantiate(builtins[k])),
+remove: () => {}
+})).concat(d.templates.map((tp) => ({
+name: tp.name,
+tag: 'Mine',
+useLabel: 'New board from template ' + tp.name,
+canDelete: true,
+delLabel: 'Delete template ' + tp.name,
+use: () => { const c = cloneBoard(tp, tp.name); makeBoard(tp.name, { els: c.els, links: c.links }); },
+remove: () => { d.templates = d.templates.filter((x) => x.id !== tp.id); self.commit(); }
+})));
+this.curApi = {
+boards: d.boards.map((b) => ({ id: b.id, name: b.name, collection: b.collection || '', current: b.id === board.id })),
+collections: (d.collections || []).map((c) => ({ id: c.id, name: c.name })),
+createCollection: (name) => { if (!d.collections) d.collections = []; const c = { id: WD.uid('c'), name }; d.collections.push(c); self.commit(); return c.id; },
+renameCollection: (id, name) => { const c = (d.collections || []).find((x) => x.id === id); if (c) { c.name = name; self.commit(); } },
+deleteCollection: (id) => { d.collections = (d.collections || []).filter((x) => x.id !== id); d.boards.forEach((b) => { if (b.collection === id) b.collection = ''; }); self.commit(); },
+moveBoard: (bid, cid) => { const b = d.boards.find((x) => x.id === bid); if (b) { b.collection = cid || ''; self.commit(); } },
+templates: tplRows.map((p) => ({ name: p.name, tag: p.tag, canDelete: p.canDelete })),
+tasks: d.tasks.map((x) => ({ id: x.id, label: x.id + ' ' + x.title })),
+boardName: board.name || '',
+boardTask: board.task || '',
+switchBoard: (id) => self.setState({ boardId: id }),
+deleteBoard: (id) => { d.boards = d.boards.filter((x) => x.id !== id); self.setState({ boardId: '' }); self.commit(); },
+newBoard: () => makeBoard('Untitled board', { els: [], links: [] }),
+useTemplate: (i) => { if (tplRows[i]) tplRows[i].use(); },
+deleteTemplate: (i) => { if (tplRows[i]) tplRows[i].remove(); },
+saveTemplate: () => { d.templates.push({ id: WD.uid('t'), name: board.name || 'Untitled template', els: JSON.parse(JSON.stringify(board.els)), links: JSON.parse(JSON.stringify(board.links)) }); self.commit(); },
+dupBoard: () => { const c = cloneBoard(board, (board.name || 'Board') + ' copy'); d.boards.push(c); self.setState({ boardId: c.id }); self.commit(); },
+setName: (v) => { board.name = v; self.commit(); },
+setTask: (v) => { board.task = v; self.commit(); },
+setDark: (v) => { d.dark = v; WD.save(); self.forceUpdate(); }
+};
+const base = {
+t,
+dark,
+nav: WD.nav('Canvas.dc.html', t),
+themeLabel: dark ? 'Light mode' : 'Dark mode',
+toggleDark: () => { d.dark = !dark; WD.save(); self.forceUpdate(); },
+boardName: board.name,
+setBoardName: (ev) => { board.name = ev.target.value; self.commit(); },
+saveTemplate: () => { d.templates.push({ id: WD.uid('t'), name: board.name || 'Untitled template', els: JSON.parse(JSON.stringify(board.els)), links: JSON.parse(JSON.stringify(board.links)) }); self.setState({ headerMenu: false }); self.commit(); },
+dupBoard: () => { const c = cloneBoard(board, (board.name || 'Board') + ' copy'); d.boards.push(c); self.setState({ boardId: c.id, headerMenu: false }); self.commit(); },
+newBoard: () => makeBoard('Untitled board', { els: [], links: [] }),
+boardRows,
+tplRows,
+taskOpts: d.tasks.map((x) => ({ id: x.id, label: x.id + ' ' + x.title })),
+boardTask: board.task || '',
+setBoardTask: (ev) => { board.task = ev.target.value; self.commit(); },
+headerMenuOpen: !!self.state.headerMenu,
+toggleHeaderMenu: () => self.setState({ headerMenu: !self.state.headerMenu }),
+closeHeaderMenu: () => self.setState({ headerMenu: false })
+};
+return Object.assign(base, WD.captureVals(self, d, t));
+}
+}
+</script>
+</body>
+</html>

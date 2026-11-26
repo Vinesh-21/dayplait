@@ -1,0 +1,48 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "Dayplait",
+  "version": "0.3.0",
+  "identifier": "io.github.vinesh-21.dayplait",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:5173",
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Dayplait",
+        "backgroundColor": "#f5f5f5",
+        "dragDropEnabled": false,
+        "url": "Main.dc.html",
+        "width": 1360,
+        "height": 900,
+        "minWidth": 340,
+        "minHeight": 460,
+        "resizable": true,
+        "fullscreen": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self' tauri: data: blob:; script-src 'self' tauri: 'unsafe-inline'; style-src 'self' tauri: 'unsafe-inline'; font-src 'self' tauri: data:; connect-src 'self' tauri: ipc: http://ipc.localhost;"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app"],
+    "license": "MIT",
+    "copyright": "Copyright (c) 2026 Vinesh_SR",
+    "resources": {
+      "../LICENSE": "LICENSE",
+      "../THIRD-PARTY-NOTICES.md": "THIRD-PARTY-NOTICES.md"
+    },
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  }
+}

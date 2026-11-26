@@ -1,0 +1,449 @@
+/* ==========================================================================
+   Dayplait - Production Responsive & Fluid Layout System
+   Optimized for Windows, macOS, Split-Screen Snap & Compact Displays
+   ========================================================================== */
+
+/* Universal box-sizing and smoothing */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+/* Universal link and interactive text reset: ensures navigatable elements never turn browser default blue */
+a, a:link, a:visited {
+  color: inherit !important;
+  text-decoration: none;
+}
+
+a:hover, a:active {
+  color: inherit !important;
+}
+
+a:focus-visible {
+  outline: 2px solid rgba(140, 130, 122, 0.5);
+  outline-offset: 2px;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+  width: 100%;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* Modern sleek desktop scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(140, 130, 122, 0.25);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(140, 130, 122, 0.45);
+}
+
+/* ==========================================================================
+   App Shell & Desktop Navigation Layout
+   ========================================================================== */
+
+.app-shell {
+  min-height: 100vh;
+  width: 100%;
+  display: flex;
+  flex-direction: row;
+  outline: none;
+  position: relative;
+  overflow-x: clip; /* clip, not hidden: keeps the sticky nav working */
+}
+
+/* Desktop Sidebar (Default ≥ 860px) */
+.app-nav {
+  width: 240px;
+  min-width: 240px;
+  max-width: 240px;
+  height: 100vh;
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  box-sizing: border-box;
+  padding: 24px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  z-index: 30;
+  flex-shrink: 0;
+}
+
+.app-nav .brand-title {
+  font-family: 'Newsreader', 'Times New Roman', serif;
+  font-weight: 300;
+  font-size: 26px;
+  letter-spacing: -0.3px;
+  padding: 0 10px 20px;
+  user-select: none;
+  color: inherit;
+}
+
+.app-nav .nav-links {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.app-nav .nav-links a {
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.app-nav .nav-spacer {
+  flex-grow: 1;
+  min-height: 24px;
+}
+
+.app-nav .nav-footer {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 12px;
+}
+
+.app-nav .nav-footer button {
+  width: 100%;
+}
+
+.app-nav .nav-hint {
+  font-size: 11px;
+  padding: 4px;
+  text-align: center;
+  opacity: 0.75;
+}
+
+/* Main Content Area */
+.app-main {
+  flex: 1 1 0%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: clamp(20px, 3vw, 40px) clamp(18px, 3.5vw, 48px);
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  max-width: 1560px;
+  width: 100%;
+}
+
+/* Responsive header area */
+.app-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-end;
+  justify-content: space-between;
+  width: 100%;
+}
+
+/* Quick Capture & Search Modal Dialog */
+.modal-overlay {
+  position: fixed;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(12, 10, 9, 0.45);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: clamp(20px, 5vw, 64px) 16px 20px;
+  box-sizing: border-box;
+  z-index: 1000;
+  overflow-y: auto;
+}
+
+.modal-dialog {
+  width: 100%;
+  max-width: 580px;
+  max-height: calc(100vh - 80px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+  margin: auto 0;
+}
+
+/* Canvas board responsive scaling */
+.canvas-surface {
+  min-width: 100% !important;
+  height: clamp(420px, 64vh, 720px) !important;
+}
+
+/* ==========================================================================
+   Tablet & Split-Screen Viewport (< 860px)
+   e.g. 50% split on laptop or iPad/tablet
+   ========================================================================== */
+@media (max-width: 859px) {
+  .app-shell {
+    flex-direction: column;
+  }
+
+  .app-nav {
+    width: 100%;
+    min-width: 100%;
+    max-width: 100%;
+    height: auto;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    border-right: none !important;
+    border-bottom: 1px solid rgba(120, 113, 108, 0.2);
+    padding: 10px 16px !important;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    background: inherit;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .app-nav .brand-title {
+    padding: 0 !important;
+    font-size: 22px !important;
+  }
+
+  .app-nav .nav-links {
+    flex-direction: row;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    gap: 6px;
+    padding: 4px 0;
+    scrollbar-width: none;
+    max-width: 100%;
+    order: 3;
+    width: 100%;
+  }
+  .app-nav .nav-links::-webkit-scrollbar {
+    display: none;
+  }
+
+  .app-nav .nav-links a {
+    padding: 6px 12px !important;
+    font-size: 13px !important;
+    white-space: nowrap;
+    border-radius: 6px !important;
+  }
+
+  .app-nav .nav-spacer {
+    display: none;
+  }
+
+  .app-nav .nav-footer {
+    flex-direction: row;
+    gap: 8px;
+    padding-top: 0 !important;
+    margin-top: 0 !important;
+    order: 2;
+    align-items: center;
+  }
+
+  .app-nav .nav-footer button {
+    width: auto !important;
+    height: 32px !important;
+    padding: 0 12px !important;
+    font-size: 13px !important;
+    margin: 0 !important;
+  }
+
+  .app-nav .nav-hint {
+    display: none;
+  }
+
+  .app-main {
+    padding: 18px 16px 36px !important;
+    gap: 20px !important;
+  }
+
+  /* Two-column layout stack on smaller screens */
+  section[aria-label="Note list"],
+  article[aria-label="Note editor"],
+  aside[style*="max-width: 380px"],
+  section[aria-label="Task detail"] {
+    max-width: 100% !important;
+    flex: 1 1 100% !important;
+    width: 100% !important;
+  }
+}
+
+/* ==========================================================================
+   Small Mobile Screens (< 600px)
+   ========================================================================== */
+@media (max-width: 599px) {
+  .app-main {
+    padding: 14px 12px 32px !important;
+  }
+
+  .app-header {
+    flex-direction: column;
+    align-items: flex-start !important;
+    gap: 12px !important;
+  }
+
+  /* Compact button styling on phones */
+  button {
+    touch-action: manipulation;
+  }
+
+  /* Responsive inputs */
+  input, select, textarea {
+    max-width: 100% !important;
+  }
+}
+
+
+/* ==========================================================================
+   Extra fit rules: any window size, half or quarter screen
+   ========================================================================== */
+.app-main { overflow-wrap: break-word; }
+.app-main img, .app-main svg, .app-main video { max-width: 100%; }
+.app-main pre, .app-main code { max-width: 100%; }
+.app-main pre { overflow-x: auto; }
+input, select, textarea { max-width: 100%; }
+
+/* Narrow desktop / half screen on a small laptop: slimmer sidebar */
+@media (min-width: 860px) and (max-width: 1119px) {
+  .app-nav {
+    width: 200px;
+    min-width: 200px;
+    max-width: 200px;
+    padding: 20px 12px;
+  }
+  .app-nav .nav-hint { display: none; }
+  .app-nav .brand-title { font-size: 22px; padding-bottom: 14px; }
+}
+
+/* Short windows: keep the sidebar usable by letting it scroll */
+@media (min-width: 860px) and (max-height: 640px) {
+  .app-nav .nav-spacer { min-height: 8px; }
+  .app-nav .brand-title { padding-bottom: 8px; }
+}
+
+/* Top bar mode (below 860px): keep the buttons from overflowing */
+@media (max-width: 859px) {
+  .app-nav .nav-footer { flex-wrap: wrap; }
+  .app-nav .nav-links { order: 3; }
+  .modal-dialog { max-height: calc(100vh - 40px); }
+}
+
+/* Quarter screen / phone width */
+@media (max-width: 479px) {
+  .app-nav { padding: 8px 10px !important; }
+  .app-nav .brand-title { font-size: 20px !important; }
+  .app-nav .nav-footer button { padding: 0 10px !important; font-size: 12px !important; }
+  .modal-overlay { padding: 12px 8px; }
+  .canvas-surface { height: clamp(360px, 60vh, 560px) !important; }
+}
+
+
+/* ==========================================================================
+   First-run storage screen
+   ========================================================================== */
+.wd-setup { position: fixed; inset: 0; z-index: 5000; display: flex; align-items: center; justify-content: center; padding: 20px; background: #f5f5f5; color: #0c0a09; font-family: Inter, sans-serif; overflow-y: auto; }
+html.wd-dark .wd-setup { background: #0c0a09; color: #fafaf9; }
+.wd-setup-card { width: 100%; max-width: 560px; background: #fff; border: 1px solid #e7e5e4; border-radius: 16px; padding: clamp(22px, 4vw, 40px); display: flex; flex-direction: column; gap: 18px; box-sizing: border-box; }
+html.wd-dark .wd-setup-card { background: #1c1917; border-color: #292524; }
+.wd-setup-card h1 { margin: 0; font-family: 'Newsreader', 'Times New Roman', serif; font-weight: 300; font-size: clamp(28px, 4vw, 38px); letter-spacing: -0.5px; }
+.wd-setup-card p { margin: 0; font-size: 15px; line-height: 1.55; color: #4e4e4e; }
+html.wd-dark .wd-setup-card p { color: #d6d3d1; }
+.wd-setup-path { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 10px; background: #fafafa; border: 1px solid #f0efed; }
+html.wd-dark .wd-setup-path { background: #171413; border-color: #292524; }
+.wd-setup-path span { font-size: 12px; font-weight: 600; letter-spacing: .9px; text-transform: uppercase; color: #6b655e; }
+.wd-setup-path code { font-size: 13px; word-break: break-all; }
+.wd-setup-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.wd-setup-actions button { height: 42px; padding: 0 20px; border-radius: 9px; font: 500 15px Inter, sans-serif; cursor: pointer; }
+.wd-setup-primary { border: 0; background: #292524; color: #fff; }
+html.wd-dark .wd-setup-primary { background: #fafaf9; color: #0c0a09; }
+.wd-setup-secondary { border: 1px solid #d6d3d1; background: transparent; color: inherit; }
+.wd-setup-actions button:disabled { opacity: .55; cursor: default; }
+.wd-setup-actions button:focus-visible { outline: 2px solid #6965db; outline-offset: 2px; }
+.wd-setup .wd-setup-msg { color: #b42318; min-height: 20px; font-size: 14px; }
+
+
+/* ==========================================================================
+   Reason dialog (blocked tasks, moving a task out of today's plan)
+   ========================================================================== */
+.wd-ask { position: fixed; inset: 0; z-index: 4000; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(12, 10, 9, 0.5); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); font-family: Inter, sans-serif; overflow-y: auto; }
+.wd-ask-card { width: 100%; max-width: 520px; background: #fff; color: #0c0a09; border: 1px solid #e7e5e4; border-radius: 16px; padding: clamp(20px, 3vw, 30px); display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.3); }
+html.wd-dark .wd-ask-card { background: #1c1917; color: #fafaf9; border-color: #292524; }
+.wd-ask-card h2 { margin: 0; font-family: 'Newsreader', 'Times New Roman', serif; font-weight: 300; font-size: 26px; letter-spacing: -0.3px; }
+.wd-ask-sub { margin: 0; font-size: 15px; color: #6b655e; word-break: break-word; }
+html.wd-dark .wd-ask-sub { color: #a8a29e; }
+.wd-ask-card label { font-size: 14px; font-weight: 500; margin-top: 6px; }
+.wd-ask-card label span { font-weight: 400; color: #b42318; }
+.wd-ask-card textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 8px; border: 1px solid #d6d3d1; background: transparent; color: inherit; font: 15px/1.5 Inter, sans-serif; resize: vertical; }
+.wd-ask-card textarea:focus-visible { outline: 2px solid #6965db; outline-offset: 1px; }
+html.wd-dark .wd-ask-card textarea { border-color: #44403c; }
+.wd-ask-hint { margin: 0; font-size: 13px; color: #6b655e; }
+.wd-ask-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+.wd-ask-actions button { height: 40px; padding: 0 18px; border-radius: 8px; font: 500 14px Inter, sans-serif; cursor: pointer; }
+.wd-ask-cancel { border: 1px solid #d6d3d1; background: transparent; color: inherit; }
+.wd-ask-ok { border: 0; background: #292524; color: #fff; }
+html.wd-dark .wd-ask-ok { background: #fafaf9; color: #0c0a09; }
+.wd-ask-ok:disabled { opacity: 0.4; cursor: not-allowed; }
+.wd-ask-actions button:focus-visible { outline: 2px solid #6965db; outline-offset: 2px; }
+
+
+/* ==========================================================================
+   Assistant page (mock): microphone, waveform, typing dots, layout
+   ========================================================================== */
+.app-main.assistant-main { padding: 0 !important; gap: 0 !important; max-width: none !important; height: 100vh; min-height: 0; overflow: hidden; }
+@media (max-width: 859px) { .app-main.assistant-main { height: calc(100vh - 104px); } }
+.as-scroll { overflow-y: auto; min-height: 0; flex: 1 1 auto; }
+.as-mic { position: relative; border: 0; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; flex: 0 0 auto; transition: transform .15s ease, width .25s ease, height .25s ease; }
+.as-mic:hover { transform: scale(1.04); }
+.as-mic:focus-visible { outline: 3px solid #6965db; outline-offset: 4px; }
+.as-mic.on::before, .as-mic.on::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #6965db; animation: as-pulse 1.8s ease-out infinite; pointer-events: none; }
+.as-mic.on::after { animation-delay: .9s; }
+@keyframes as-pulse { 0% { transform: scale(1); opacity: .75; } 100% { transform: scale(1.85); opacity: 0; } }
+.as-bars { display: flex; gap: 4px; align-items: center; height: 30px; }
+.as-bars span { width: 4px; height: 8px; border-radius: 2px; background: currentColor; animation: as-bar 1s ease-in-out infinite; }
+.as-bars span:nth-child(2) { animation-delay: .1s; } .as-bars span:nth-child(3) { animation-delay: .2s; } .as-bars span:nth-child(4) { animation-delay: .3s; } .as-bars span:nth-child(5) { animation-delay: .4s; }
+@keyframes as-bar { 0%, 100% { height: 6px; } 50% { height: 28px; } }
+.as-dots { display: inline-flex; gap: 4px; align-items: center; height: 20px; }
+.as-dots span { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .35; animation: as-blink 1.2s infinite; }
+.as-dots span:nth-child(2) { animation-delay: .2s; } .as-dots span:nth-child(3) { animation-delay: .4s; }
+@keyframes as-blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .as-mic.on::before, .as-mic.on::after, .as-bars span, .as-dots span { animation: none; } .as-mic { transition: none; } }
+.as-opt { transition: background .12s ease, border-color .12s ease; }
+.as-opt:hover { border-color: #6965db !important; }
+.as-opt:focus-visible, .as-chip:focus-visible, .as-send:focus-visible { outline: 2px solid #6965db; outline-offset: 2px; }
+.as-readme { position: fixed; inset: 0; z-index: 3000; display: flex; align-items: center; justify-content: center; padding: clamp(12px, 3vw, 40px); background: rgba(12, 10, 9, .55); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.as-readme-card { width: min(980px, 100%); max-height: 100%; display: flex; flex-direction: column; overflow: hidden; }
+.as-readme-body { overflow-y: auto; min-height: 0; }
+.as-readme-body h3 { margin: 28px 0 8px; }
+.as-readme-body h3:first-child { margin-top: 0; }
+.as-readme-body p, .as-readme-body li { line-height: 1.6; }
+.as-readme-body table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.as-readme-body th, .as-readme-body td { text-align: left; padding: 8px 10px; vertical-align: top; border-top: 1px solid rgba(120, 113, 108, .25); }
+.as-readme-body th { font-size: 12px; letter-spacing: .6px; text-transform: uppercase; opacity: .7; border-top: 0; }
+
+/* messages about saving, and the choices on the "cannot open your data" screen */
+.wd-banners { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 4500; width: min(720px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 8px; font-family: Inter, sans-serif; }
+.wd-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 16px; border-radius: 12px; background: #292524; color: #fff; font-size: 14px; line-height: 1.45; box-shadow: 0 8px 24px rgba(0, 0, 0, .3); }
+.wd-banner span { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.wd-banner button { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #78716c; background: transparent; color: inherit; font: 500 13px Inter, sans-serif; cursor: pointer; }
+.wd-banner button:focus-visible { outline: 2px solid #a8a3ff; outline-offset: 2px; }
+.wd-recover-list { display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow-y: auto; font-size: 14px; }
+.wd-recover-list button { text-align: left; padding: 8px 12px; border-radius: 8px; font: 500 14px Inter, sans-serif; cursor: pointer; }
+
+/* the logo beside the name */
+.app-nav .brand-title { display: flex; align-items: center; gap: 9px; }
+.app-nav .brand-title img { flex: 0 0 auto; display: block; }

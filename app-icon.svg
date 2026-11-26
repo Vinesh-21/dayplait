@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>Dayplait</title>
+  <rect x="64" y="64" width="896" height="896" rx="204" fill="#1c1917"/>
+  <g stroke-linecap="round">
+    <line x1="485" y1="811" x2="723" y2="657" stroke="#1c1917" stroke-width="190"/>
+    <line x1="485" y1="811" x2="723" y2="657" stroke="#a7e5d3" stroke-width="138"/>
+    <line x1="301" y1="509" x2="539" y2="663" stroke="#1c1917" stroke-width="190"/>
+    <line x1="301" y1="509" x2="539" y2="663" stroke="#c8b8e0" stroke-width="138"/>
+    <line x1="485" y1="515" x2="723" y2="361" stroke="#1c1917" stroke-width="190"/>
+    <line x1="485" y1="515" x2="723" y2="361" stroke="#a8c8e8" stroke-width="138"/>
+    <line x1="301" y1="213" x2="539" y2="367" stroke="#1c1917" stroke-width="190"/>
+    <line x1="301" y1="213" x2="539" y2="367" stroke="#a7e5d3" stroke-width="138"/>
+  </g>
+</svg>

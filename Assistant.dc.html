@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>html{background:#f5f5f5}html.wd-dark{background:#0c0a09}body{background:transparent}@view-transition{navigation:auto}</style>
+<script>try{var __s=JSON.parse(localStorage.getItem('dayplait-store-v1')||'null');if(__s&&__s.dark)document.documentElement.className='wd-dark'}catch(e){}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/svg+xml" href="./app-icon.svg">
+<link rel="stylesheet" href="./responsive.css">
+<title>Dayplait: Assistant</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/dc.js"></script>
+<script type="module" src="./tauri-bridge.js"></script>
+<script src="./store.js"></script>
+<link rel="stylesheet" href="./fonts/ui/ui.css">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+</style>
+</head>
+<body>
+<div id="wd-root"></div>
+<script type="text/x-wd-template" id="wd-template">
+<div class="app-shell" tabIndex="-1" onKeyDown="{{rootKey}}" style="font-family: Inter, sans-serif; letter-spacing: 0.15px; {{t.root}}">
+
+<nav class="app-nav" aria-label="Workspace" style="border-right: 1px solid {{t.hair}};">
+<div class="brand-title"><img src="./app-icon.svg" alt="" width="30" height="30">Dayplait</div>
+<div class="nav-links">
+<sc-for list="{{nav}}" as="n" hint-placeholder-count="6"><a href="{{n.href}}" style="{{n.style}}box-sizing: border-box;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.d}}"></path></svg>{{n.label}}</a></sc-for>
+</div>
+<div class="nav-spacer"></div>
+<div class="nav-footer">
+<button type="button" onClick="{{openCap}}" style="{{t.btnP}}">Quick capture</button>
+<button type="button" onClick="{{openSearch}}" style="{{t.btnO}}">Search</button>
+<div class="nav-hint" style="color: {{t.muted}}">Ctrl or Cmd + K to capture</div>
+<button type="button" onClick="{{toggleDark}}" aria-pressed="{{dark}}" style="{{t.btnO}}">{{themeLabel}}</button>
+</div>
+</nav>
+
+<main class="app-main assistant-main" style="display: flex; flex-direction: column;">
+
+<header style="display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 14px clamp(16px, 3vw, 32px); border-bottom: 1px solid {{t.hair}}; flex: 0 0 auto">
+<div style="flex: 1 1 auto; display: flex; align-items: center; gap: 12px; min-width: 0">
+<h1 style="{{t.h2}}">Assistant</h1>
+<span style="{{t.pill}}background: #f4c5a8;" title="Responses are simulated and nothing is saved">Mock</span>
+</div>
+<button type="button" onClick="{{openReadme}}" aria-haspopup="dialog" style="{{t.btnO}}gap: 8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h6a3 3 0 013 3v13a2 2 0 00-2-2H5zM19 4h-5a3 3 0 00-3 3"></path></svg>README</button>
+</header>
+
+<div id="as-scroll" class="as-scroll">
+<div style="max-width: 820px; margin: 0 auto; padding: 24px clamp(16px, 3vw, 32px); display: flex; flex-direction: column; gap: 18px; min-height: 100%; box-sizing: border-box">
+
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{ true }}">
+<div style="margin: auto 0; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; padding: 24px 0">
+<h2 style="{{t.h1}}">What should we get done?</h2>
+<p style="margin: 0; max-width: 560px; font-size: 16px; line-height: 1.55; color: {{t.body}}">Tap the microphone and say it, or type below. The assistant works out what you mean, asks you when it is unsure, and shows what it is about to change before it does anything.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 6px">
+<sc-for list="{{chips}}" as="c" hint-placeholder-count="4"><button type="button" class="as-chip" onClick="{{c.pick}}" style="{{t.btnO}}height: auto; padding: 8px 14px; text-align: left; font-weight: 400; line-height: 1.35">{{c.label}}</button></sc-for>
+</div>
+</div>
+</sc-if>
+
+<sc-for list="{{msgs}}" as="m" hint-placeholder-count="2">
+<div style="display: flex; flex-direction: column; gap: 6px; align-items: {{m.align}}">
+<sc-if value="{{m.isUser}}" hint-placeholder-val="{{ false }}">
+<div style="max-width: min(640px, 88%); padding: 12px 16px; border-radius: 18px; background: {{t.chip}}; font-size: 16px; line-height: 1.5; white-space: pre-wrap; word-break: break-word"><sc-if value="{{m.isVoice}}" hint-placeholder-val="{{ false }}"><span style="{{t.eyebrow}}display: block; margin-bottom: 4px">Voice</span></sc-if>{{m.text}}</div>
+</sc-if>
+<sc-if value="{{m.isAssistant}}" hint-placeholder-val="{{ false }}">
+<div style="max-width: min(680px, 94%); font-size: 16px; line-height: 1.6; white-space: pre-wrap; word-break: break-word"><span style="{{t.eyebrow}}display: block; margin-bottom: 4px">Assistant</span>{{m.text}}</div>
+</sc-if>
+<sc-if value="{{m.isCard}}" hint-placeholder-val="{{ false }}">
+<div style="width: min(680px, 100%); box-sizing: border-box; border: 1px solid {{t.line}}; border-radius: 14px; background: {{t.cardBg}}; overflow: hidden">
+<div style="padding: 12px 16px; background: {{t.soft}}; border-bottom: 1px solid {{t.hair}}; display: flex; align-items: center; gap: 10px; flex-wrap: wrap"><span style="{{t.eyebrow}}">Proposed change</span><strong style="font-size: 15px; font-weight: 600">{{m.title}}</strong></div>
+<div style="padding: 8px 16px">
+<sc-for list="{{m.rows}}" as="r" hint-placeholder-count="3"><div style="display: flex; gap: 14px; padding: 8px 0; border-top: 1px solid {{t.hairSoft}}; font-size: 15px"><span style="flex: 0 0 110px; color: {{t.muted}}">{{r.k}}</span><span style="flex: 1 1 auto; min-width: 0; word-break: break-word">{{r.v}}</span></div></sc-for>
+</div>
+<sc-if value="{{m.canDecide}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px 16px"><button type="button" onClick="{{m.approve}}" style="{{t.btnP}}">Approve</button><button type="button" onClick="{{m.reject}}" style="{{t.btnO}}">Discard</button></div></sc-if>
+<sc-if value="{{m.decided}}" hint-placeholder-val="{{ false }}"><div style="padding: 12px 16px; border-top: 1px solid {{t.hair}}; font-size: 14px; color: {{t.muted}}">{{m.outcome}}</div></sc-if>
+</div>
+</sc-if>
+</div>
+</sc-for>
+
+<sc-if value="{{typing}}" hint-placeholder-val="{{ false }}"><div role="status" aria-label="The assistant is thinking" style="color: {{t.muted}}"><span class="as-dots"><span></span><span></span><span></span></span></div></sc-if>
+</div>
+</div>
+
+<div style="flex: 0 0 auto; border-top: 1px solid {{t.hair}}; background: {{t.bg}}; padding: 12px clamp(16px, 3vw, 32px) 14px">
+<div style="max-width: 820px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px">
+
+<div style="display: flex; flex-direction: column; align-items: center; gap: 6px">
+<button type="button" class="as-mic {{micOn}}" onClick="{{toggleMic}}" aria-pressed="{{listening}}" aria-label="{{micLabel}}" style="width: {{micSize}}px; height: {{micSize}}px; background: {{micBg}}; color: {{micInk}}">
+<sc-if value="{{listening}}" hint-placeholder-val="{{ false }}"><span class="as-bars" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></span></sc-if>
+<sc-if value="{{notListening}}" hint-placeholder-val="{{ true }}"><svg width="{{micIcon}}" height="{{micIcon}}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM6 11a6 6 0 0012 0M12 17v4M9 21h6"></path></svg></sc-if>
+</button>
+<span aria-live="polite" style="font-size: 14px; color: {{t.muted}}">{{micHint}}</span>
+</div>
+
+<sc-if value="{{hasQuestion}}" hint-placeholder-val="{{ false }}">
+<section aria-label="The assistant needs your input" style="border: 1px solid #6965db; border-radius: 16px; background: {{t.cardBg}}; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 6px 24px rgba(105, 101, 219, 0.12)">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap"><span style="{{t.pill}}background: #e0dfff; color: #2b2a6b;">Needs your input</span><span style="font-size: 13px; color: {{t.muted}}">{{qStep}}</span></div>
+<div role="group" aria-label="{{qText}}" style="display: flex; flex-direction: column; gap: 12px">
+<p style="margin: 0; font-size: 17px; font-weight: 500; line-height: 1.4">{{qText}}</p>
+<sc-if value="{{qHasOptions}}" hint-placeholder-val="{{ true }}"><div style="display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{qOptions}}" as="o" hint-placeholder-count="3"><button type="button" class="as-opt" onClick="{{o.pick}}" style="display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 11px 14px; border-radius: 10px; border: 1px solid {{t.line}}; background: transparent; color: {{t.ink}}; font: 15px Inter, sans-serif; cursor: pointer"><span style="flex: 0 0 24px; height: 24px; border-radius: 50%; border: 1px solid {{t.line}}; display: flex; align-items: center; justify-content: center; font-size: 12px; color: {{t.muted}}">{{o.n}}</span><span style="flex: 1 1 auto; min-width: 0"><span style="display: block; font-weight: 500">{{o.label}}</span><sc-if value="{{o.hasNote}}" hint-placeholder-val="{{ false }}"><span style="display: block; font-size: 13px; color: {{t.muted}}; margin-top: 2px">{{o.note}}</span></sc-if></span></button></sc-for>
+</div></sc-if>
+<sc-if value="{{qAllowText}}" hint-placeholder-val="{{ true }}"><form onSubmit="{{submitQText}}" style="display: flex; gap: 8px; flex-wrap: wrap">
+<label for="qtext" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">{{qText}}</label>
+<input id="qtext" type="text" value="{{qTextVal}}" onChange="{{onQText}}" placeholder="{{qPlaceholder}}" style="{{t.input}}flex: 1 1 220px; min-width: 0;">
+<button type="submit" style="{{t.btnP}}">{{qSubmitLabel}}</button>
+</form></sc-if>
+</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end">
+<sc-if value="{{qCanSkip}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{skipQ}}" style="{{t.btnO}}{{t.btnS}}">Skip this</button></sc-if>
+<button type="button" onClick="{{cancelRequest}}" style="{{t.btnO}}{{t.btnS}}">Cancel request</button>
+</div>
+</section>
+</sc-if>
+
+<form onSubmit="{{send}}" style="display: flex; align-items: flex-end; gap: 8px; border: 1px solid {{t.line}}; border-radius: 20px; background: {{t.cardBg}}; padding: 8px 8px 8px 16px">
+<label for="aschat" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Message the assistant</label>
+<textarea id="aschat" rows="{{draftRows}}" value="{{draft}}" onChange="{{onDraft}}" onKeyDown="{{onDraftKey}}" placeholder="{{draftPlaceholder}}" style="flex: 1 1 auto; min-width: 0; border: 0; outline: none; resize: none; background: transparent; color: {{t.ink}}; font: 16px/1.5 Inter, sans-serif; padding: 8px 0; max-height: 160px"></textarea>
+<button type="submit" class="as-send" aria-label="Send message" disabled="{{cantSend}}" style="width: 40px; height: 40px; flex: 0 0 auto; border: 0; border-radius: 50%; background: {{t.btn}}; color: {{t.btnInk}}; cursor: pointer; display: flex; align-items: center; justify-content: center; opacity: {{sendOpacity}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"></path></svg></button>
+</form>
+<p style="margin: 0; text-align: center; font-size: 12px; color: {{t.muted}}">Mock assistant: replies are simulated and nothing in your workspace is changed. Press Enter to send, Shift + Enter for a new line.</p>
+</div>
+</div>
+
+</main>
+
+<sc-if value="{{readmeOpen}}" hint-placeholder-val="{{ false }}">
+<div class="as-readme" onMouseDown="{{closeReadme}}">
+<div class="as-readme-card" role="dialog" aria-modal="true" aria-labelledby="as-readme-title" tabIndex="-1" onMouseDown="{{stopClick}}" onKeyDown="{{readmeKey}}" style="{{t.card}}padding: 0; background: {{t.cardBg}}">
+<div style="display: flex; align-items: center; gap: 12px; padding: 18px 24px; border-bottom: 1px solid {{t.hair}}; flex: 0 0 auto">
+<div style="flex: 1 1 auto; min-width: 0"><span style="{{t.eyebrow}}">README</span><h2 id="as-readme-title" style="{{t.h2}}">Voice and chat assistant</h2></div>
+<button type="button" autoFocus="{{capYes}}" onClick="{{closeReadme}}" style="{{t.btnO}}">Close</button>
+</div>
+<div class="as-readme-body" style="padding: 22px 24px 28px; color: {{t.body}}; font-size: 16px">
+
+<h3 style="{{t.h3}}">What it is</h3>
+<p style="margin: 0">Today you fill in Dayplait by hand: open a task, type a log, add a doubt, set a status. The assistant is meant to replace that typing. You <strong>say</strong> or <strong>type</strong> what happened, and an AI agent turns it into the same changes you would have made yourself, on your tasks, doubts, notes, plan and boards.</p>
+<p style="margin: 10px 0 0"><strong>This page is a mock.</strong> The microphone is a demo, the replies come from simple built-in rules, and nothing is saved. It exists to agree on how the experience should look and feel before the real agent is connected.</p>
+
+<h3 style="{{t.h3}}">How a request flows</h3>
+<ol style="margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px">
+<li><strong>Speak or type.</strong> Tap the microphone and talk, or use the chat box. Voice is turned into text and shown in the chat so you can see what was heard.</li>
+<li><strong>Understand.</strong> The agent works out the intent (add a doubt, log progress, block a task, plan the day, create a note or task) and fills in what it can from your words and from your existing tasks.</li>
+<li><strong>Ask when unsure.</strong> If something is missing or ambiguous, a <em>Needs your input</em> card appears above the chat box with a few answers to pick from, or a box for your own words. You can skip optional questions or cancel the whole request.</li>
+<li><strong>Show before doing.</strong> The agent lays out exactly what it will change as a <em>Proposed change</em> card.</li>
+<li><strong>You approve.</strong> Nothing is written until you press <em>Approve</em>. <em>Discard</em> throws it away.</li>
+</ol>
+
+<h3 style="{{t.h3}}">Things you could say</h3>
+<table>
+<thead><tr><th>You say</th><th>The agent prepares</th></tr></thead>
+<tbody>
+<tr><td>"Add a doubt on the Kafka task: why does the consumer retry twice? Ask Ravi."</td><td>A doubt linked to that task, asked to Ravi, marked open.</td></tr>
+<tr><td>"Mark TASK-123 as blocked."</td><td>Asks <em>why</em> (a reason is required), then sets the status to Blocked and adds a tagged entry to the task's progress log.</td></tr>
+<tr><td>"Log progress on the report: finished the first draft."</td><td>A timestamped progress log entry on the matching task.</td></tr>
+<tr><td>"Plan my day."</td><td>Proposes adding your in-progress tasks to today's plan.</td></tr>
+<tr><td>"Create a task to review the migration, due Friday."</td><td>A new task with a date, in To do.</td></tr>
+<tr><td>"Take a note: retries are set in two places."</td><td>A note, optionally linked to a task.</td></tr>
+</tbody>
+</table>
+
+<h3 style="{{t.h3}}">Human in the loop</h3>
+<ul style="margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px">
+<li><strong>Questions over guesses.</strong> When two tasks could match, or a person or reason is missing, the agent asks instead of guessing.</li>
+<li><strong>You always see the change first.</strong> Every write is shown field by field and waits for your approval.</li>
+<li><strong>Same rules as the app.</strong> Blocking a task or moving it out of today's plan still needs a reason, and it still lands in the progress log with its tag.</li>
+<li><strong>Reversible.</strong> Each applied change will be one undo step, so a wrong guess is easy to take back.</li>
+</ul>
+
+<h3 style="{{t.h3}}">Privacy</h3>
+<p style="margin: 0">Dayplait keeps your data in a local file you choose. In the real version you will pick how voice and language understanding are done (on this computer, or with an AI provider you configure). Only what is needed for the request would be sent, never the whole data file, and you will see which provider is in use on this page.</p>
+
+<h3 style="{{t.h3}}">What is real today, and what is next</h3>
+<table>
+<thead><tr><th>Part</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td>Page layout, microphone, chat box, question card, proposal card</td><td>Built (this mock)</td></tr>
+<tr><td>Speech to text</td><td>Not connected. The microphone plays a demo phrase.</td></tr>
+<tr><td>AI agent that understands requests</td><td>Not connected. Simple keyword rules stand in for it.</td></tr>
+<tr><td>Writing approved changes to your data</td><td>Not connected. Approving only shows a confirmation.</td></tr>
+<tr><td>Undo, history of what the agent did, provider settings</td><td>Planned</td></tr>
+</tbody>
+</table>
+
+<h3 style="{{t.h3}}">Try it now</h3>
+<p style="margin: 0">Close this window and tap a suggestion, press the microphone to hear the demo, or type something like <em>"add a doubt about the retry bug, ask Priya"</em> and answer the questions that appear.</p>
+</div>
+</div>
+</div>
+</sc-if>
+
+
+<sc-if value="{{capOpen}}" hint-placeholder-val="{{ false }}">
+<div class="modal-overlay" onMouseDown="{{closeCap}}">
+<div class="modal-dialog" role="dialog" aria-modal="true" aria-label="Quick capture and search" onMouseDown="{{stopClick}}" onKeyDown="{{dialogKey}}" style="{{t.card}}display: flex; flex-direction: column; gap: 14px;">
+<div style="display: flex; gap: 8px">
+<sc-for list="{{capTabs}}" as="x" hint-placeholder-count="2"><button type="button" aria-pressed="{{x.on}}" onClick="{{x.pick}}" style="{{x.style}}">{{x.label}}</button></sc-for>
+<div style="flex-grow: 1"></div>
+<button type="button" onClick="{{closeCap}}" style="{{t.btnO}}height: 36px; padding: 0 14px; font-size: 14px;">Close</button>
+</div>
+<sc-if value="{{isCapture}}" hint-placeholder-val="{{ true }}">
+<form onSubmit="{{submitCap}}" style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{capKinds}}" as="k" hint-placeholder-count="5"><button type="button" aria-pressed="{{k.on}}" onClick="{{k.pick}}" style="{{k.style}}">{{k.label}}</button></sc-for>
+</div>
+<label for="captext" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Text</label>
+<input id="captext" type="text" autoFocus="{{capYes}}" value="{{capText}}" onChange="{{onCapText}}" placeholder="{{capPlaceholder}}" style="{{t.input}}width: 100%;">
+<sc-if value="{{showTo}}" hint-placeholder-val="{{ true }}"><input type="text" aria-label="{{capToLabel}}" value="{{capTo}}" onChange="{{onCapTo}}" placeholder="{{capToPlaceholder}}" style="{{t.input}}width: 100%;"></sc-if>
+<sc-if value="{{showTask}}" hint-placeholder-val="{{ true }}">
+<select aria-label="Task" value="{{capTask}}" onChange="{{onCapTask}}" style="{{t.input}}width: 100%;">
+<option value="">No task</option>
+<sc-for list="{{capTaskOpts}}" as="o" hint-placeholder-count="3"><option value="{{o.id}}">{{o.label}}</option></sc-for>
+</select>
+</sc-if>
+<sc-if value="{{showLearning}}" hint-placeholder-val="{{ true }}"><label style="display: flex; gap: 8px; align-items: center; font-size: 15px"><input type="checkbox" checked="{{capLearning}}" onChange="{{onCapLearning}}" style="width: 18px; height: 18px; margin: 0; accent-color: {{t.btn}}">Learning question</label></sc-if>
+<div style="display: flex; align-items: center; gap: 12px"><button type="submit" style="{{t.btnP}}">Add</button><span aria-live="polite" style="font-size: 14px; color: {{t.muted}}">{{capMsg}}</span></div>
+</form>
+</sc-if>
+<sc-if value="{{isSearch}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<input type="text" aria-label="Search" autoFocus="{{capYes}}" value="{{searchQ}}" onChange="{{onSearchQ}}" placeholder="Search tasks, logs, doubts, notes and boards" style="{{t.input}}width: 100%;">
+<div style="display: flex; flex-direction: column; max-height: 320px; overflow-y: auto">
+<sc-for list="{{results}}" as="r" hint-placeholder-count="3">
+<a href="{{r.href}}" onClick="{{r.go}}" style="display: flex; gap: 12px; align-items: center; padding: 12px 0; color: {{t.ink}}; {{t.row}}"><span style="{{t.pill}}background: {{t.chip}}; color: {{t.ink}};">{{r.kind}}</span><span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 500">{{r.title}}</span><span style="font-size: 13px; color: {{t.muted}}">{{r.sub}}</span></span></a>
+</sc-for>
+<sc-if value="{{noResults}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 8px 0; font-size: 15px; color: {{t.muted}}">No matches.</p></sc-if>
+</div>
+</div>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+</div>
+</script>
+<script>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { listening: false, draft: '', qTextVal: '', readmeOpen: false };
+this.msgs = [];
+this.pend = null;
+this.q = null;
+this.typing = false;
+this.nid = 1;
+this.sampleIx = 0;
+this.timers = [];
+}
+componentDidMount() {
+WD.onChange(() => this.forceUpdate());
+}
+componentWillUnmount() {
+this.timers.forEach((x) => clearTimeout(x));
+}
+later(fn, ms) {
+const h = setTimeout(fn, ms);
+this.timers.push(h);
+}
+scrollDown() {
+setTimeout(() => { const el = document.getElementById('as-scroll'); if (el) el.scrollTop = el.scrollHeight; }, 30);
+}
+
+/* ---------- read-only look at the workspace (this page never writes) ---------- */
+workspace() {
+const d = WD.load();
+const demo = d.tasks.length === 0;
+const tasks = demo
+? [{ id: 'TASK-101', title: 'Fix Kafka consumer retry', status: 'in-progress' }, { id: 'TASK-102', title: 'Write the weekly report', status: 'in-progress' }, { id: 'TASK-103', title: 'Review the migration plan', status: 'todo' }]
+: d.tasks.map((x) => ({ id: x.id, title: x.title, status: x.status }));
+const names = [];
+d.doubts.forEach((x) => x.askedTo.forEach((n) => { if (names.indexOf(n) < 0) names.push(n); }));
+['Ravi', 'Priya', 'Meera'].forEach((n) => { if (names.length < 3 && names.indexOf(n) < 0) names.push(n); });
+return { tasks, names: names.slice(0, 4), demo };
+}
+
+/* ---------- messages ---------- */
+push(m) { m.id = this.nid++; this.msgs.push(m); this.scrollDown(); return m; }
+say(text) { this.push({ role: 'assistant', text }); }
+reply(fn, ms) { this.typing = true; this.forceUpdate(); this.scrollDown(); this.later(() => { this.typing = false; fn(); this.forceUpdate(); this.scrollDown(); }, ms || 700); }
+
+/* ---------- understanding a request (stand-in for the real AI agent) ---------- */
+intentOf(text) {
+const t = text.toLowerCase();
+if (/\bblock(ed|er)?\b/.test(t)) return 'block';
+if (/\bdoubt\b|\bask\b|\bquestion\b|\bwhy\b.*\?/.test(t)) return 'doubt';
+if (/\bplan\b|\bmy day\b|\btoday'?s? plan\b/.test(t)) return 'plan';
+if (/\bnote\b/.test(t)) return 'note';
+if (/\blog\b|\bprogress\b|\bfinished\b|\bcompleted\b/.test(t)) return 'log';
+if (/\b(create|add|new)\b.*\btask\b|\btask\b.*\b(create|add|new)\b/.test(t)) return 'task';
+return '';
+}
+extract(intent, text) {
+const slots = {};
+const ws = this.workspace();
+const m = /#?task-(\d+)/i.exec(text);
+if (m) { const t = ws.tasks.find((x) => x.id.toLowerCase() === 'task-' + m[1]); if (t) slots.task = t.id; }
+if (!slots.task) {
+const words = text.toLowerCase().match(/[a-z]{4,}/g) || [];
+let best = null, score = 0;
+ws.tasks.forEach((x) => { const tw = x.title.toLowerCase().match(/[a-z]{4,}/g) || []; const sc = tw.filter((w) => words.indexOf(w) >= 0).length; if (sc > score) { score = sc; best = x; } });
+if (best) slots.task = best.id;
+}
+const pm = /\b[Aa]sk(?:ed)?\s+([A-Z][a-z]+(?:(?:\s*,\s*|\s+and\s+)[A-Z][a-z]+)*)/.exec(text);
+if (pm) slots.people = pm[1].split(/\s*,\s*|\s+and\s+/);
+const colon = text.indexOf(':');
+let body = colon >= 0 ? text.slice(colon + 1).trim() : '';
+if (!body) body = text.replace(/^\s*(please\s+)?(can you\s+)?(add|create|log|make|take)\s+(a\s+|an\s+)?(doubt|question|note|task|progress|log)?[^,:.?]*?\b(about|on|for|to|that)\b\s*/i, '').trim();
+body = body.replace(/[,.]?\s*\b[Aa]sk(?:ed)?\s+[A-Z][a-z]+(?:(?:\s*,\s*|\s+and\s+)[A-Z][a-z]+)*\.?\s*$/, '').trim();
+if (intent === 'doubt' && body && body.toLowerCase() !== text.toLowerCase()) slots.text = body;
+else if (intent === 'doubt') slots.text = text.replace(/\b[Aa]sk(?:ed)?\s+[A-Z][a-z]+.*$/, '').trim();
+if ((intent === 'log' || intent === 'note' || intent === 'task') && colon >= 0 && body) { if (intent === 'log') slots.text = body; else slots.title = body; }
+if (intent === 'block') { const r = /\b(because|since|waiting (for|on)|due to)\b(.*)$/i.exec(text); if (r) slots.reason = (r[1] + r[3]).trim(); }
+return slots;
+}
+
+/* ---------- the questions the agent can ask (human in the loop) ---------- */
+neededSlots(intent, slots) {
+const order = { doubt: ['text', 'task', 'people'], block: ['task', 'reason'], log: ['task', 'text'], note: ['title', 'task'], task: ['title', 'when'], plan: [] }[intent] || [];
+return order.filter((k) => slots[k] === undefined || slots[k] === null);
+}
+questionFor(slot, intent) {
+const ws = this.workspace();
+const taskOpts = ws.tasks.map((x) => ({ label: x.id + ' ' + x.title, note: ws.demo ? 'Example task' : (x.status === 'in-progress' ? 'In progress' : ''), value: x.id }));
+const optional = (intent === 'doubt' && slot === 'task') || (intent === 'note' && slot === 'task') || (slot === 'when') || (intent === 'doubt' && slot === 'people');
+const Q = {
+task: { text: intent === 'block' ? 'Which task is blocked?' : 'Which task is this about?', options: taskOpts.concat(optional ? [{ label: 'None, keep it standalone', note: '', value: '' }] : []), allowText: false },
+people: { text: 'Who should I ask?', options: ws.names.map((n) => ({ label: n, note: '', value: [n] })).concat([{ label: 'Not asked yet', note: 'Save it without sending to anyone', value: [] }]), allowText: true, placeholder: 'Someone else (Ravi, Priya)' },
+reason: { text: 'Why is it blocked? A reason is required and goes into the task\'s progress log.', options: [{ label: 'Waiting on another person', note: '', value: 'Waiting on another person' }, { label: 'Waiting on access or approval', note: '', value: 'Waiting on access or approval' }, { label: 'Waiting on a dependency or release', note: '', value: 'Waiting on a dependency or release' }], allowText: true, placeholder: 'Or write your own reason' },
+text: { text: intent === 'doubt' ? 'What is your question?' : 'What should the entry say?', options: [], allowText: true, placeholder: 'Type it here', submit: 'Use this' },
+title: { text: intent === 'note' ? 'What should the note be called?' : 'What is the task called?', options: [], allowText: true, placeholder: 'Type a title', submit: 'Use this' },
+when: { text: 'Does it have a date?', options: [{ label: 'No date', note: '', value: 'No date' }, { label: 'Today', note: '', value: 'Today' }, { label: 'Tomorrow', note: '', value: 'Tomorrow' }, { label: 'This week (a range)', note: 'Monday to Friday', value: 'This week' }], allowText: true, placeholder: 'Or type a date, like 28 Nov' }
+}[slot];
+return Object.assign({ slot, optional, submit: 'Send' }, Q);
+}
+askNext() {
+const p = this.pend;
+if (!p) return;
+const need = this.neededSlots(p.intent, p.slots);
+if (!need.length) { this.q = null; this.propose(); return; }
+const first = !p.total;
+p.total = p.total || need.length;
+p.asked = (p.asked || 0) + 1;
+this.q = this.questionFor(need[0], p.intent);
+this.q.step = 'Question ' + Math.min(p.asked, p.total) + ' of ' + p.total;
+if (first) this.say('I can do that. I need ' + (need.length === 1 ? 'one detail' : need.length + ' details') + ' first.');
+}
+answer(label, value) {
+const p = this.pend, q = this.q;
+if (!p || !q) return;
+this.push({ role: 'user', text: label });
+p.slots[q.slot] = value;
+this.q = null;
+this.state.qTextVal = '';
+this.reply(() => this.askNext(), 450);
+}
+skip() {
+const p = this.pend, q = this.q;
+if (!p || !q) return;
+this.push({ role: 'user', text: 'Skip' });
+p.slots[q.slot] = q.slot === 'people' ? [] : '';
+this.q = null;
+this.reply(() => this.askNext(), 350);
+}
+cancelRequest() {
+this.pend = null;
+this.q = null;
+this.state.qTextVal = '';
+this.push({ role: 'user', text: 'Cancel' });
+this.reply(() => this.say('Okay, I dropped that request. Nothing was changed.'), 350);
+}
+
+/* ---------- the change the agent wants to make ---------- */
+propose() {
+const p = this.pend;
+const s = p.slots;
+const ws = this.workspace();
+const task = s.task ? ws.tasks.find((x) => x.id === s.task) : null;
+const taskText = task ? task.id + ' ' + task.title : 'None';
+let title = '', rows = [];
+if (p.intent === 'doubt') { title = 'Add a doubt'; rows = [{ k: 'Question', v: s.text }, { k: 'Task', v: taskText }, { k: 'Asked to', v: (s.people && s.people.length) ? s.people.join(', ') : 'Not asked yet' }, { k: 'Status', v: 'Open' }]; }
+if (p.intent === 'block') { title = 'Block a task'; rows = [{ k: 'Task', v: taskText }, { k: 'New status', v: 'Blocked' }, { k: 'Reason', v: s.reason }, { k: 'Log entry', v: 'Added to the progress log with the tag “Blocked”' }]; }
+if (p.intent === 'log') { title = 'Add a progress log entry'; rows = [{ k: 'Task', v: taskText }, { k: 'Entry', v: s.text }, { k: 'Time', v: 'Now' }]; }
+if (p.intent === 'note') { title = 'Create a note'; rows = [{ k: 'Title', v: s.title }, { k: 'Linked task', v: taskText }]; }
+if (p.intent === 'task') { title = 'Create a task'; rows = [{ k: 'Title', v: s.title }, { k: 'Status', v: 'To do' }, { k: 'Date', v: s.when || 'No date' }]; }
+if (p.intent === 'plan') {
+const act = ws.tasks.filter((x) => x.status === 'in-progress');
+title = 'Plan today';
+rows = act.length ? act.map((x, i) => ({ k: i === 0 ? 'Add to today' : '', v: x.id + ' ' + x.title })) : [{ k: 'Add to today', v: 'No tasks are in progress' }];
+}
+this.say('Here is what I am about to do. Nothing is saved until you approve.');
+const card = this.push({ role: 'card', title, rows, state: 'pending', outcome: '' });
+p.card = card;
+}
+decide(card, ok) {
+if (card.state !== 'pending') return;
+card.state = ok ? 'approved' : 'rejected';
+card.outcome = ok ? 'Approved. This is a mock, so nothing was changed in your workspace.' : 'Discarded. Nothing was changed.';
+this.pend = null;
+this.forceUpdate();
+this.reply(() => this.say(ok ? 'Done (demo). When the real agent is connected, this is the point where it would write the change and give you an undo.' : 'No problem, I discarded it. What else can I do?'), 500);
+}
+
+/* ---------- user input ---------- */
+handle(text, voice) {
+const t = text.trim();
+if (!t) return;
+if (this.q && this.q.allowText && !voice) { this.answer(t, this.valueForText(this.q, t)); return; }
+this.push({ role: 'user', text: t, voice: !!voice });
+this.pend = null;
+this.q = null;
+const intent = this.intentOf(t);
+this.reply(() => {
+if (!intent) {
+this.say('I can help with things like:\n• Add a doubt on a task and ask someone\n• Mark a task as blocked, with a reason\n• Log progress on a task\n• Plan your day, create a note or a task\n\nTry one of the suggestions, or say it in your own words.');
+return;
+}
+this.pend = { intent, slots: this.extract(intent, t) };
+this.askNext();
+}, 800);
+}
+valueForText(q, t) {
+if (q.slot === 'people') return t.split(/\s*,\s*|\s+and\s+/).filter(Boolean);
+return t;
+}
+renderVals() {
+const self = this;
+const d = WD.load();
+const dark = WD.isDark(d, this.props);
+const t = WD.theme(dark);
+const listening = this.state.listening;
+const empty = this.msgs.length === 0 && !this.typing;
+const q = this.q;
+const draft = this.state.draft;
+const samples = ['Add a doubt on the Kafka task: why does the consumer retry twice? Ask Ravi', 'Mark TASK-101 as blocked', 'Log progress on the weekly report: finished the first draft', 'Plan my day'];
+const chips = ['Add a doubt on the Kafka task and ask Ravi', 'Mark a task as blocked', 'Log progress on a task', 'Plan my day'].map((label, i) => ({ label, pick: () => self.handle(samples[i], false) }));
+const msgs = this.msgs.map((m) => ({
+align: m.role === 'user' ? 'flex-end' : 'flex-start',
+isUser: m.role === 'user', isAssistant: m.role === 'assistant', isCard: m.role === 'card',
+isVoice: !!m.voice, text: m.text || '',
+title: m.title || '', rows: m.rows || [],
+canDecide: m.role === 'card' && m.state === 'pending',
+decided: m.role === 'card' && m.state !== 'pending',
+outcome: m.outcome || '',
+approve: () => self.decide(m, true),
+reject: () => self.decide(m, false)
+}));
+const micSize = empty ? 112 : 64;
+const base = {
+t, dark,
+nav: WD.nav('Assistant.dc.html', t),
+themeLabel: dark ? 'Light mode' : 'Dark mode',
+toggleDark: () => { d.dark = !dark; WD.save(); self.forceUpdate(); },
+isEmpty: empty, chips, msgs, typing: this.typing,
+listening, notListening: !listening,
+micOn: listening ? 'on' : '',
+micSize, micIcon: empty ? 44 : 26,
+micBg: listening ? '#6965db' : t.btn, micInk: listening ? '#ffffff' : t.btnInk,
+micLabel: listening ? 'Stop listening and send' : 'Start speaking',
+micHint: listening ? 'Listening… tap again to send (demo)' : (empty ? 'Tap to speak (demo)' : 'Tap to speak'),
+toggleMic: () => {
+if (!self.state.listening) { self.setState({ listening: true }); return; }
+self.setState({ listening: false });
+const phrase = samples[self.sampleIx % samples.length];
+self.sampleIx++;
+self.handle(phrase, true);
+},
+hasQuestion: !!q,
+qText: q ? q.text : '', qStep: q ? q.step : '',
+qHasOptions: !!(q && q.options.length), qAllowText: !!(q && q.allowText),
+qPlaceholder: q ? (q.placeholder || '') : '', qSubmitLabel: q ? (q.submit || 'Send') : 'Send',
+qOptions: q ? q.options.map((o, i) => ({ n: i + 1, label: o.label, hasNote: !!o.note, note: o.note || '', pick: () => self.answer(o.label, o.value) })) : [],
+qCanSkip: !!(q && q.optional),
+qTextVal: this.state.qTextVal,
+onQText: (e) => self.setState({ qTextVal: e.target.value }),
+submitQText: (e) => { if (e && e.preventDefault) e.preventDefault(); const v = self.state.qTextVal.trim(); if (!v || !self.q) return; self.answer(v, self.valueForText(self.q, v)); },
+skipQ: () => self.skip(),
+cancelRequest: () => self.cancelRequest(),
+draft,
+draftRows: Math.min(6, Math.max(1, draft.split('\n').length)),
+draftPlaceholder: q && q.allowText ? 'Type your answer, or pick an option above' : 'Message the assistant, or tap the microphone',
+onDraft: (e) => self.setState({ draft: e.target.value }),
+onDraftKey: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); const v = self.state.draft; self.setState({ draft: '' }); self.handle(v, false); } },
+send: (e) => { if (e && e.preventDefault) e.preventDefault(); const v = self.state.draft; if (!v.trim()) return; self.setState({ draft: '' }); self.handle(v, false); },
+cantSend: !draft.trim(), sendOpacity: draft.trim() ? 1 : 0.35,
+readmeOpen: this.state.readmeOpen,
+openReadme: () => self.setState({ readmeOpen: true }),
+closeReadme: () => self.setState({ readmeOpen: false }),
+readmeKey: (e) => { if (e.key === 'Escape') { e.preventDefault(); self.setState({ readmeOpen: false }); } },
+stopClick: (e) => { if (e && e.stopPropagation) e.stopPropagation(); }
+};
+return Object.assign(base, WD.captureVals(self, d, t));
+}
+}
+</script>
+</body>
+</html>

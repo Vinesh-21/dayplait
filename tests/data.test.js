@@ -1,0 +1,109 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { page, storage, plain, day, data, task } = require('./helpers');
+
+const open = (extra) => {
+  const cache = storage({ 'dayplait-store-v1': JSON.stringify(data(extra)) });
+  const p = page({ cache });
+  return { ...p, d: p.WD.load() };
+};
+const item = (id, date, extra) => Object.assign({ id, title: id, task: '', done: false, date }, extra);
+
+test('unfinished plan items are carried over and stay in history', () => {
+  const { d } = open({ plan: [item('a', day(-1)), item('b', day(-1), { done: true })] });
+  assert.deepEqual(plain(d.plan.filter((p) => p.date === day(-1)).map((p) => p.id)), ['a', 'b']);
+  const today = d.plan.filter((p) => p.date === day(0));
+  assert.equal(today.length, 1);
+  assert.equal(today[0].title, 'a');
+  assert.equal(today[0].carried, true);
+});
+
+test('carrying over happens once', () => {
+  const first = open({ plan: [item('a', day(-3))] });
+  first.WD.save();
+  const again = page({ cache: first.cache }).WD.load();
+  assert.equal(again.plan.length, 2);
+});
+
+test('a task already planned today is not added twice', () => {
+  const { d } = open({ tasks: [task(101)], plan: [item('a', day(-1), { task: 'TASK-101' }), item('b', day(0), { task: 'TASK-101' })] });
+  assert.equal(d.plan.filter((p) => p.date === day(0)).length, 1);
+});
+
+test('weekly numbers count carried work once and keep unfinished days', () => {
+  const start = '2020-01-06';
+  const { WD, d } = open({ plan: [
+    item('a', '2020-01-06', { carriedOn: '2020-01-07' }), item('a~2020-01-07', '2020-01-07', { done: true, carried: true }),
+    item('u', '2020-01-06', { unplanned: true, reason: 'Meeting', done: true }),
+    item('late', '2020-01-12', { carriedOn: '2020-01-13' }),
+  ] });
+  const w = WD.weekStats(d, start);
+  assert.equal(w.total, 3);
+  assert.equal(w.done, 2);
+  assert.equal(w.unplanned, 1);
+  assert.equal(w.days[0].items.length, 2);
+  assert.equal(w.days[0].done, 1);
+});
+
+test('changing a task status leaves past days alone', () => {
+  const { WD, d } = open({ tasks: [task(101)], plan: [item('old', day(-1), { task: 'TASK-101', carriedOn: day(0) }), item('now', day(0), { task: 'TASK-101' })] });
+  WD.setTaskStatus(d, d.tasks[0], 'done');
+  assert.deepEqual(plain(d.plan.map((p) => p.done)), [false, true]);
+});
+
+test('deleting a task keeps its finished history and unlinks references', () => {
+  const { WD, d } = open({ tasks: [task(101)], plan: [item('old', day(-1), { task: 'TASK-101', done: true }), item('now', day(0), { task: 'TASK-101' })], notes: [{ id: 'n', title: 'n', body: '', tags: [], task: 'TASK-101' }] });
+  WD.removeTask(d, 'TASK-101');
+  assert.equal(d.tasks.length, 0);
+  assert.deepEqual(plain(d.plan.map((p) => [p.id, p.task])), [['old', '']]);
+  assert.equal(d.notes[0].task, '');
+});
+
+test('task numbers are never reused', () => {
+  const { WD, d } = open({ tasks: [task(101), task(102)] });
+  WD.removeTask(d, 'TASK-102');
+  assert.equal(WD.nextTaskId(d), 'TASK-103');
+});
+
+test('upgraded data does not reuse a number that is still mentioned', () => {
+  const { WD, d } = open({ tasks: [task(101)], notes: [{ id: 'n', title: 'n', body: 'see #TASK-107', tags: [] }] });
+  assert.equal(WD.nextTaskId(d), 'TASK-108');
+});
+
+test('ages count calendar days', () => {
+  const { WD } = open();
+  const lateYesterday = new Date();
+  lateYesterday.setDate(lateYesterday.getDate() - 1);
+  lateYesterday.setHours(23, 59, 0, 0);
+  assert.equal(WD.ageLabel(lateYesterday.toISOString()), 'yesterday');
+});
+
+test('names are trimmed and listed once, whatever their capitals', () => {
+  const { WD, d } = open({ doubts: [{ id: 'a', text: 'a', askedTo: ['Ravi'], status: 'open' }, { id: 'b', text: 'b', askedTo: [' ravi ', 'RAVI'], status: 'open' }] });
+  assert.deepEqual(plain(WD.people('Priya, priya ,, Meera')), ['Priya', 'Meera']);
+  const groups = WD.groupOpenByPerson(d);
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].items.length, 2);
+});
+
+test('malformed data is repaired instead of crashing the app', () => {
+  const { WD, d } = open({
+    tasks: [null, 5, { title: 7 }, { id: 'TASK-101', status: 'nonsense', logs: [null, { text: 3 }] }, { id: 'TASK-101' }],
+    plan: [{}, 'x'], doubts: [{ askedTo: 'Ravi' }], notes: [{ tags: [1, null, 'a'], body: 4 }],
+    boards: [{ els: [null, 3], links: [null, ['a']] }], dayLogs: [], collections: [null],
+  });
+  assert.equal(d.tasks.length, 3);
+  assert.equal(new Set(d.tasks.map((t) => t.id)).size, 3);
+  assert.ok(d.tasks.every((t) => /^TASK-\d+$/.test(t.id) && typeof t.title === 'string' && ['todo', 'in-progress', 'blocked', 'done'].includes(t.status)));
+  assert.equal(d.plan.length, 0);
+  assert.deepEqual(plain(d.notes[0].tags), ['1', 'a']);
+  assert.equal(d.boards[0].els.length, 0);
+  assert.equal(d.boards[0].links.length, 0);
+  assert.doesNotThrow(() => { WD.standup(d); WD.exportMarkdown(d); WD.groupOpenByPerson(d); });
+});
+
+test('only Dayplait backups are accepted', () => {
+  const { WD } = open();
+  assert.equal(WD.isBackup(data()), true);
+  for (const bad of [null, [], {}, { tasks: [] }, { tasks: {}, notes: [] }, { tasks: [], notes: [], plan: 1 }]) assert.equal(WD.isBackup(bad), false);
+});

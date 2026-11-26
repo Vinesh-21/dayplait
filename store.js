@@ -1,0 +1,1033 @@
+(function () {
+  var KEY = 'dayplait-store-v1';
+  var mem = null;
+  var subs = [];
+
+  /* move anything saved under the app's previous name to the current keys */
+  try {
+    ['store-v1', 'libs-v1'].forEach(function (k) {
+      var ls = window.localStorage, old = ls.getItem('workday-' + k);
+      if (old === null || ls.getItem('dayplait-' + k) !== null) return;
+      ls.setItem('dayplait-' + k, old);
+      ls.removeItem('workday-' + k);
+    });
+  } catch (e) {}
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function dayKey(date) { var d = date || new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function todayKey() { return dayKey(new Date()); }
+  function keyToDate(key) { var p = key.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function addDays(key, n) { var d = keyToDate(key); d.setDate(d.getDate() + n); return dayKey(d); }
+  function fmtDay(key) { try { return keyToDate(key).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); } catch (e) { return key; } }
+  function fmtLong(key) { try { return keyToDate(key).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); } catch (e) { return key; } }
+  function fmtDateTime(iso) { try { return new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
+  /* whole calendar days since then: anything from yesterday evening is 1 */
+  function ageDays(iso) { var t = new Date(iso); if (isNaN(t.getTime())) return 0; return Math.round((keyToDate(todayKey()) - keyToDate(dayKey(t))) / 86400000); }
+  function ageLabel(iso) { var n = ageDays(iso); return n <= 0 ? 'today' : n === 1 ? 'yesterday' : n + ' days ago'; }
+  function uid(p) { return p + Math.random().toString(36).slice(2, 8); }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function weekStart(key) { var d = keyToDate(key); var wd = (d.getDay() + 6) % 7; d.setDate(d.getDate() - wd); return dayKey(d); }
+
+  function newRev() { return 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+
+  /* A new install starts empty: no sample tasks, notes or boards. */
+  function makeSeed() {
+    return { v: 2, dark: null, dayLogs: {}, reviewSample: true, sampleRemoved: true, tasks: [], plan: [], doubts: [], notes: [], templates: [], boards: [], collections: [] };
+  }
+
+  /* One-time removal of the sample data older versions created. An item is removed only if its id AND text still match the sample, so anything you added or edited stays. */
+  var SAMPLE = {
+    tasks: { 'TASK-118': 'Review PR for payment webhook', 'TASK-119': 'Update API docs for retry config', 'TASK-123': 'Fix Kafka consumer retry', 'TASK-124': 'Write migration notes for orders table', 'TASK-125': 'Compare vector index options' },
+    plan: { p1: 'Review PR for payment webhook', p2: 'Fix Kafka consumer retry', p3: 'Write migration notes for orders table', p4: 'Update API docs for retry config', p5: 'Help Priya with staging deploy' },
+    doubts: { d1: 'Why does the consumer retry twice here?', d2: 'Is the dead letter topic shared across services?', d3: 'Should the orders migration run before or after the freeze?', d4: 'Which environment has the poison message sample?', d5: 'When should I use a vector index instead of a keyword search?' },
+    notes: { n1: 'Kafka consumer groups and rebalancing', n2: 'Retry and backoff settings', n3: 'Orders table: why the index was dropped', n4: 'Staging deploy checklist', n5: 'Payments domain glossary' },
+    review: ['Review PR for auth change', 'Fix flaky consumer test', 'Write retry notes', 'Production alert triage', 'Design review prep', 'Update dashboards', 'Help Meera with local setup', 'Sprint planning', 'Investigate slow query', 'Orders migration draft', 'Incident call', 'Hotfix for webhook timeout', 'Kafka config research', 'PR review']
+  };
+  function cleanSample(d) {
+    if (d.sampleRemoved) return;
+    d.sampleRemoved = true;
+    var gone = {};
+    d.tasks = d.tasks.filter(function (x) { var hit = SAMPLE.tasks[x.id] === x.title; if (hit) gone[x.id] = 1; return !hit; });
+    d.plan = d.plan.filter(function (p) { return !(SAMPLE.plan[p.id] === p.title || (!p.task && SAMPLE.review.indexOf(p.title) >= 0)) && !(p.task && gone[p.task] && p.title && SAMPLE.tasks[p.task] === p.title); });
+    d.doubts = d.doubts.filter(function (x) { return SAMPLE.doubts[x.id] !== x.text; });
+    d.notes = d.notes.filter(function (n) { return SAMPLE.notes[n.id] !== n.title; });
+    d.boards = d.boards.filter(function (b) { return !(b.id === 'b1' && b.name === 'Kafka retry flow'); });
+    /* anything of yours that pointed at a removed sample task is unlinked */
+    d.doubts.forEach(function (x) { if (x.task && gone[x.task]) x.task = ''; });
+    d.notes.forEach(function (n) { if (n.task && gone[n.task]) n.task = ''; });
+    d.boards.forEach(function (b) { if (b.task && gone[b.task]) b.task = ''; });
+    d.plan.forEach(function (p) { if (p.task && gone[p.task]) p.task = ''; });
+    d.reviewSample = true;
+  }
+
+  /* ---------- repairing data (imports, hand edits, older versions) ---------- */
+  var LISTS = ['tasks', 'plan', 'doubts', 'notes', 'boards', 'templates', 'collections'];
+  var STATUSES = ['todo', 'in-progress', 'blocked', 'done'];
+  function isObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+  function str(v) { return typeof v === 'string' ? v : typeof v === 'number' && isFinite(v) ? String(v) : ''; }
+  function objs(v) { return Array.isArray(v) ? v.filter(isObj) : []; }
+  function strs(v) { return Array.isArray(v) ? v.map(str).filter(function (x) { return x.trim(); }) : []; }
+  function when(v, fallback) { return typeof v === 'string' && !isNaN(Date.parse(v)) ? v : fallback; }
+  function isDay(v) { return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v); }
+  /* names as typed ("Ravi, Priya") or as a list: trimmed, each person once */
+  function people(v) {
+    var seen = {};
+    return (Array.isArray(v) ? v.map(str) : str(v).split(',')).map(function (x) { return x.trim(); }).filter(function (x) {
+      var k = '~' + x.toLowerCase(); if (!x || seen[k]) return false; seen[k] = 1; return true;
+    });
+  }
+  /* every item gets a text id that no other item in its list has */
+  function uniqueIds(list, make) {
+    var seen = {};
+    list.forEach(function (x) { x.id = str(x.id); if (!x.id || seen['~' + x.id]) x.id = make(); seen['~' + x.id] = 1; });
+  }
+  function taskNumber(id) { var m = /^TASK-(\d{1,9})$/.exec(id); return m ? +m[1] : 0; }
+  function maxTaskNumber(d) { return d.tasks.reduce(function (m, x) { return Math.max(m, taskNumber(x.id)); }, Math.max(100, +d.taskSeq || 0)); }
+
+  /* true for something that is recognisably Dayplait data */
+  function isBackup(o) {
+    return isObj(o) && Array.isArray(o.tasks) && Array.isArray(o.notes) && LISTS.every(function (k) { return o[k] === undefined || Array.isArray(o[k]); });
+  }
+
+  function repair(d) {
+    var now = new Date().toISOString(), tk = todayKey();
+    if (!isObj(d.dayLogs)) d.dayLogs = {};
+    Object.keys(d.dayLogs).forEach(function (k) { d.dayLogs[k] = str(d.dayLogs[k]); });
+    /* numbers mentioned anywhere (a deleted task's number must not be handed out again) */
+    if (!d.taskSeq) { var re = /TASK-(\d{1,6})\b/g, all = JSON.stringify(d), m, seq = 100; while ((m = re.exec(all)) !== null) seq = Math.max(seq, +m[1]); d.taskSeq = seq; }
+    var seenTask = {};
+    d.tasks.forEach(function (x) {
+      x.id = str(x.id);
+      if (!taskNumber(x.id) || seenTask[x.id]) { d.taskSeq = maxTaskNumber(d) + 1; x.id = 'TASK-' + d.taskSeq; }
+      seenTask[x.id] = 1;
+      x.title = str(x.title); x.desc = str(x.desc); x.link = str(x.link);
+      if (STATUSES.indexOf(x.status) < 0) x.status = 'todo';
+      x.createdAt = when(x.createdAt, now);
+      if (x.dateMode !== 'single' && x.dateMode !== 'range') x.dateMode = 'none';
+      ['date', 'start', 'end'].forEach(function (k) { if (x[k] !== undefined && !isDay(x[k])) x[k] = ''; });
+      x.logs = objs(x.logs);
+      x.logs.forEach(function (g) { g.text = str(g.text); g.at = when(g.at, now); if (g.tag !== undefined) g.tag = str(g.tag); });
+      uniqueIds(x.logs, function () { return uid('l'); });
+    });
+    d.taskSeq = maxTaskNumber(d);
+    d.plan = d.plan.filter(function (p) { return str(p.title) || str(p.task); });
+    d.plan.forEach(function (p) { p.title = str(p.title) || str(p.task); p.task = str(p.task); p.done = !!p.done; if (!isDay(p.date)) p.date = tk; if (p.reason !== undefined) p.reason = str(p.reason); });
+    d.doubts.forEach(function (x) { x.text = str(x.text); x.task = str(x.task); x.answer = str(x.answer); x.askedTo = people(x.askedTo); x.askedAt = when(x.askedAt, now); if (x.status !== 'answered') x.status = 'open'; });
+    d.notes.forEach(function (n) { n.title = str(n.title); n.body = str(n.body); n.task = str(n.task); n.tags = strs(n.tags); n.createdAt = when(n.createdAt, now); n.updatedAt = when(n.updatedAt, n.createdAt); });
+    d.boards.concat(d.templates).forEach(function (b) {
+      b.name = str(b.name); b.els = objs(b.els);
+      b.links = Array.isArray(b.links) ? b.links.filter(function (l) { return Array.isArray(l) && l.length >= 2; }) : [];
+    });
+    d.collections.forEach(function (c) { c.name = str(c.name); });
+    uniqueIds(d.plan, function () { return uid('p'); });
+    uniqueIds(d.doubts, function () { return uid('d'); });
+    uniqueIds(d.notes, function () { return uid('n'); });
+    uniqueIds(d.boards, function () { return uid('b'); });
+    uniqueIds(d.templates, function () { return uid('t'); });
+  }
+
+  /* Unfinished work from earlier days is copied to today. The original stays on its own day (marked
+     carriedOn), so past days keep showing what was and was not done. Safe to run repeatedly. */
+  function carryOver(d, tk) {
+    var planned = {}, ids = {}, add = [];
+    d.plan.forEach(function (p) { ids[p.id] = 1; if (p.date === tk && p.task) planned[p.task] = 1; });
+    d.plan.forEach(function (p) {
+      if (p.done || p.carriedOn || p.date >= tk) return;
+      p.carriedOn = tk;
+      var id = String(p.id).split('~')[0] + '~' + tk;
+      if (ids[id] || (p.task && planned[p.task])) return;
+      ids[id] = 1; if (p.task) planned[p.task] = 1;
+      add.push({ id: id, title: p.title, task: p.task, done: false, date: tk, carried: true });
+    });
+    if (add.length) d.plan = d.plan.concat(add);
+  }
+
+  var rolledOn = '';
+  function migrate(d) {
+    var tk = todayKey();
+    LISTS.forEach(function (k) { d[k] = objs(d[k]); });
+    if (!d.v) {
+      d.v = 2;
+      var year = new Date().getFullYear();
+      d.doubts.forEach(function (x) {
+        if (!x.askedAt) {
+          var parsed = new Date((x.askedOn || '') + ' ' + year);
+          x.askedAt = isNaN(parsed.getTime()) ? new Date().toISOString() : parsed.toISOString();
+        }
+        x.learning = x.kind === 'learning';
+        delete x.kind;
+        delete x.askedOn;
+      });
+      d.tasks.forEach(function (x) {
+        objs(x.logs).forEach(function (g) { if (!g.at) g.at = new Date().toISOString(); delete g.when; });
+      });
+      d.plan.forEach(function (p) {
+        p.date = p.day === 'tomorrow' ? addDays(tk, 1) : tk;
+        delete p.day;
+      });
+      d.dayLogs = d.dayLogs || {};
+      if (d.log) { d.dayLogs[tk] = d.log; }
+      delete d.log;
+      if (!d.boards.length && d.canvas) {
+        var old = d.canvas;
+        d.boards = [{ id: 'b1', name: 'Kafka retry flow', task: 'TASK-123', els: objs(old.els).map(function (e) { return Object.assign({}, e, { type: e.type === 'box' ? 'rect' : e.type }); }), links: old.links }];
+      }
+      delete d.canvas;
+    }
+    delete d.focus;
+    repair(d);
+    d.boards.forEach(function (b) { if (typeof b.collection !== 'string') b.collection = ''; if (typeof b.task !== 'string') b.task = ''; });
+    var cids = {}; d.collections = d.collections.filter(function (c) { if (c.id) cids[c.id] = 1; return c.id; });
+    d.boards.forEach(function (b) { if (b.collection && !cids[b.collection]) b.collection = ''; });
+    cleanSample(d);
+    carryOver(d, tk);
+    rolledOn = tk;
+    return d;
+  }
+
+  /* ---------- saving ----------
+     localStorage holds a working copy, so pages open instantly. On the desktop the data file is the
+     master copy: nothing is written until it has been read successfully, it is only replaced if it
+     still holds a version this app has seen, and anything that would be lost goes to Backups first.
+     Every save gets a new "rev"; sync remembers which revs the file may legitimately hold. */
+  var SKEY = 'dayplait-sync-v1';
+  var hadCache = false; try { hadCache = window.localStorage.getItem(KEY) !== null; } catch (e) {}
+  var sync = null; try { sync = JSON.parse(window.localStorage.getItem(SKEY)); } catch (e) {}
+  if (!sync || !Array.isArray(sync.sent)) sync = { base: null, sent: [], pending: false };
+  var ready = false, loading = null, writing = null, problem = null, saveError = '', cacheWarned = false;
+
+  function bridge() { return typeof window !== 'undefined' ? window.TauriBridge : null; }
+  function desktopB() { var b = bridge(); return b && b.isTauri && b.isTauri() ? b : null; }
+  function notify() { subs.forEach(function (f) { f(); }); }
+  function ident(d) { return d ? String(d.rev || d.savedAt || '') : ''; }
+  function stamp() { var d = new Date(); return dayKey(d) + '-' + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds()); }
+  function saveSync() { try { window.localStorage.setItem(SKEY, JSON.stringify(sync)); } catch (e) {} }
+  function cacheWrite() {
+    try { window.localStorage.setItem(KEY, JSON.stringify(mem)); cacheWarned = false; }
+    catch (e) {
+      /* a stale copy is worse than none */
+      try { window.localStorage.removeItem(KEY); } catch (e2) {}
+      if (!desktopB() && !cacheWarned) { cacheWarned = true; banner('cache', 'Browser storage is full or blocked, so changes are not being saved. Export a backup from Review.'); }
+    }
+  }
+  function sameData(a, b) {
+    function body(d) { var c = clone(d); delete c.rev; delete c.savedAt; return JSON.stringify(c, function (k, v) { return isObj(v) ? Object.keys(v).sort().reduce(function (o, n) { o[n] = v[n]; return o; }, {}) : v; }); }
+    return body(migrate(clone(a))) === body(migrate(clone(b)));
+  }
+
+  /* write the latest data to the file; repeats until the file has the newest version */
+  function push() {
+    var B = desktopB();
+    if (!B || !ready) return Promise.resolve();
+    if (writing) return writing;
+    function step() {
+      var rev = ident(mem), json = JSON.stringify(mem);
+      var accept = [sync.base].concat(sync.sent).filter(function (x) { return x !== null; });
+      sync.sent = sync.sent.concat(rev).slice(-30); saveSync();
+      return B.writeData(json, accept, todayKey()).then(function (r) {
+        if (!r.written) return conflict(r.current);
+        saveError = ''; closeBanner('save');
+        sync.base = rev; sync.sent = [];
+        if (ident(mem) === rev) sync.pending = false;
+        saveSync();
+        if (sync.pending) return step();
+      });
+    }
+    writing = step().catch(function (err) {
+      saveError = String(err && err.message || err);
+      banner('save', 'Your latest changes could not be saved to the data file: ' + saveError, 'Try again', function () { hydrate(true); });
+    }).then(function () { writing = null; });
+    return writing;
+  }
+
+  function keepCopy(data, why) { return desktopB().saveBackup(why + '-' + stamp(), JSON.stringify(data)); }
+  /* the file holds the same data as here: note its version without replacing anything on screen */
+  function settle(file) {
+    mem.rev = file.rev; mem.savedAt = file.savedAt;
+    sync.base = ident(file); sync.sent = []; sync.pending = false;
+    cacheWrite(); saveSync();
+  }
+  function adopt(data) {
+    mem = migrate(data);
+    sync.base = ident(data); sync.sent = []; sync.pending = false;
+    cacheWrite(); saveSync(); notify();
+  }
+  /* back up what is here (again, if it changes meanwhile), then take the file's version */
+  function preserveThenAdopt(file, why) {
+    var rev = ident(mem);
+    return keepCopy(mem, why).then(function (path) {
+      if (ident(mem) !== rev) return preserveThenAdopt(file, why);
+      adopt(file);
+      banner('conflict', 'The data file was changed somewhere else (another computer or a sync service), so Dayplait loaded that version. A copy of your version was saved to ' + path + '.');
+    });
+  }
+  function damaged() { var e = new Error('The data file does not contain Dayplait data.'); e.damaged = true; return e; }
+  function parseData(text) { var o; try { o = JSON.parse(text); } catch (e) { throw damaged(); } if (!isBackup(o)) throw damaged(); return o; }
+  function conflict(text) {
+    var other = parseData(text);
+    if (sameData(mem, other)) { settle(other); return; }
+    return preserveThenAdopt(other, 'conflict');
+  }
+
+  /* decide what to do with the file that was just read */
+  function apply(res) {
+    if (!res.exists) {
+      if (!mem.rev) { mem.rev = newRev(); mem.savedAt = Date.now(); }
+      cacheWrite(); sync.base = null; sync.sent = []; sync.pending = true; ready = true;
+      return push();
+    }
+    var file = res.data;
+    if (!isBackup(file)) throw damaged();
+    if (sameData(mem, file)) return settle(file);
+    if (!hadCache) {
+      /* nothing usable was stored here before this page, so the file wins */
+      if (sync.pending) return preserveThenAdopt(file, 'conflict');
+      return adopt(file);
+    }
+    if (sync.base === null) {
+      /* first start after upgrading: keep the newer one, back up the other */
+      if ((mem.savedAt || 0) > (file.savedAt || 0)) {
+        return keepCopy(file, 'before-upgrade').then(function () {
+          if (!mem.rev) mem.rev = newRev();
+          sync.base = ident(file); sync.pending = true; ready = true;
+          return push();
+        });
+      }
+      return keepCopy(mem, 'before-upgrade').then(function () { adopt(file); });
+    }
+    if (!sync.pending) return adopt(file);
+    /* the file is one this app wrote or read, so the unsaved changes here come after it */
+    if (ident(file) === sync.base || sync.sent.indexOf(ident(file)) >= 0) { sync.base = ident(file); ready = true; return push(); }
+    return preserveThenAdopt(file, 'conflict');
+  }
+
+  /* read the data file (once per page, or again when forced) */
+  function hydrate(force) {
+    var B = desktopB();
+    if (!B) return Promise.resolve();
+    if (loading) return loading;
+    if (!force && (ready || problem)) return Promise.resolve();
+    ready = false;
+    loading = Promise.resolve(writing)
+      .then(function () { return force ? null : ensureSetup(B); })
+      .then(function () { if (!mem) load(); return B.loadData(); })
+      .then(apply)
+      .then(function () {
+        var changed = !!problem;
+        ready = true; problem = null; hadCache = true; closeRecovery();
+        if (changed) notify();
+      })
+      .catch(function (e) {
+        ready = false;
+        var message = String(e && e.message || e);
+        problem = { message: message, damaged: !!(e && e.damaged) || /UTF-8/i.test(message) };
+        console.warn('[store] Could not use the data file:', e);
+        showRecovery();
+      })
+      .then(function () { loading = null; });
+    return loading;
+  }
+  /* resolves when nothing is being read or written */
+  function flush() { return Promise.resolve(loading).then(function () { return writing; }); }
+
+  function load() {
+    if (!mem) {
+      try { var o = JSON.parse(window.localStorage.getItem(KEY)); if (isBackup(o)) mem = migrate(o); } catch (e) {}
+      if (!mem) { mem = migrate(makeSeed()); hadCache = false; }
+    }
+    if (rolledOn !== todayKey()) { rolledOn = todayKey(); carryOver(mem, rolledOn); }
+    hydrate();
+    return mem;
+  }
+  function save() {
+    if (!mem) return;
+    mem.savedAt = Date.now();
+    mem.rev = newRev();
+    sync.pending = true;
+    cacheWrite();
+    if (desktopB()) { saveSync(); push(); }
+  }
+  function onChange(fn) { subs.push(fn); }
+
+  /* keep a copy of everything before it is replaced; rejects if the copy cannot be made */
+  function snapshot(why) {
+    var B = desktopB(), data = load();
+    if (B) return flush().then(function () {
+      if (!ready) throw new Error('The data file is not available.');
+      return B.saveBackup(why + '-' + stamp(), JSON.stringify(data));
+    });
+    try { window.localStorage.setItem('dayplait-backup-v1', JSON.stringify(data)); } catch (e) {}
+    return Promise.resolve('');
+  }
+  function replaceAll(obj) {
+    if (!isBackup(obj)) return Promise.reject(new Error('That is not a Dayplait backup.'));
+    return snapshot('before-restore').then(function (path) { mem = migrate(clone(obj)); mem.reviewSample = true; save(); notify(); return path; });
+  }
+  /* delete everything and start with an empty workspace */
+  function resetAll() {
+    return snapshot('before-delete').then(function (path) { var dk = mem.dark, seq = mem.taskSeq; mem = migrate(makeSeed()); mem.dark = dk; mem.taskSeq = seq; save(); notify(); return path; });
+  }
+  /* re-read the data file (after the storage folder changed) */
+  function reloadFromStorage() { sync.base = ''; sync.sent = []; saveSync(); hadCache = true; return hydrate(true); }
+  function status() { return { state: problem ? 'error' : ready || !desktopB() ? 'ready' : 'loading', message: problem ? problem.message : '', saveError: saveError }; }
+
+  /* ways out when the file is damaged. how: 'local' (this app's copy), 'empty', or a backup's data */
+  function recover(how) {
+    var B = desktopB();
+    var next = how === 'local' ? clone(load()) : how === 'empty' ? makeSeed() : parseData(JSON.stringify(how));
+    var move = problem && problem.damaged ? B.setAsideData('damaged-' + stamp()) : Promise.resolve();
+    return move.then(function () {
+      mem = migrate(next); mem.rev = newRev(); mem.savedAt = Date.now();
+      sync.base = ''; sync.sent = []; sync.pending = true; hadCache = true; cacheWrite(); saveSync();
+      return hydrate(true);
+    }).then(notify);
+  }
+
+  /* ---------- screens for storage problems ---------- */
+  function canShow() { return typeof document !== 'undefined' && !!document.body; }
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; }
+  function button(label, cls, onClick) { var b = el('button', cls, label); b.type = 'button'; b.addEventListener('click', onClick); return b; }
+  function closeBanner(key) { if (!canShow()) return; var n = document.getElementById('wd-banner-' + key); if (n) n.remove(); }
+  function banner(key, text, actionLabel, action) {
+    if (!canShow()) return;
+    closeBanner(key);
+    var host = document.getElementById('wd-banners') || document.body.appendChild(el('div', 'wd-banners'));
+    host.id = 'wd-banners';
+    var n = el('div', 'wd-banner'); n.id = 'wd-banner-' + key; n.setAttribute('role', 'alert');
+    n.appendChild(el('span', '', text));
+    if (action) n.appendChild(button(actionLabel, '', function () { n.remove(); action(); }));
+    n.appendChild(button('Dismiss', '', function () { n.remove(); }));
+    host.appendChild(n);
+  }
+  function blockPage(yes) { var root = document.getElementById('wd-root'); if (root) root.inert = yes; }
+  function closeRecovery() { if (!canShow()) return; var n = document.getElementById('wd-recover'); if (n) { n.remove(); blockPage(false); } }
+  function showRecovery() {
+    if (!canShow()) return;
+    closeRecovery();
+    var B = desktopB(), o = el('div', 'wd-setup wd-recover'), card = el('div', 'wd-setup-card'), msg = el('p', 'wd-setup-msg');
+    o.id = 'wd-recover'; o.setAttribute('role', 'alertdialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-labelledby', 'wd-recover-title');
+    msg.setAttribute('role', 'status');
+    var h = el('h1', '', 'Dayplait cannot open your data'); h.id = 'wd-recover-title';
+    card.appendChild(h);
+    card.appendChild(el('p', '', problem.message));
+    card.appendChild(el('p', '', 'Nothing has been changed. Dayplait will not save anything until this is sorted out.'));
+    var where = el('div', 'wd-setup-path'); where.appendChild(el('span', '', 'Data file')); var code = el('code'); where.appendChild(code); card.appendChild(where);
+    var actions = el('div', 'wd-setup-actions'), list = el('div', 'wd-recover-list');
+    function fail(err) { msg.textContent = 'That did not work: ' + (err && err.message || err); }
+    var first = button('Try again', 'wd-setup-primary', function () { hydrate(true); });
+    actions.appendChild(first);
+    actions.appendChild(button('Choose another folder…', 'wd-setup-secondary', function () {
+      B.pickFolder().then(function (dir) { if (dir) return B.setStorageDir(dir).then(reloadFromStorage); }).catch(fail);
+    }));
+    if (problem.damaged) {
+      if (hadCache) actions.appendChild(button('Use the copy kept by the app (' + mem.tasks.length + (mem.tasks.length === 1 ? ' task, ' : ' tasks, ') + mem.notes.length + (mem.notes.length === 1 ? ' note)' : ' notes)'), 'wd-setup-secondary', function () { recover('local').catch(fail); }));
+      actions.appendChild(button('Restore a backup…', 'wd-setup-secondary', function () {
+        B.listBackups().then(function (all) {
+          var usable = all.filter(function (b) { return b.name.indexOf('damaged-') !== 0; });
+          list.textContent = usable.length ? '' : 'There are no backups in this folder yet.';
+          usable.slice(0, 20).forEach(function (b) { list.appendChild(button(b.name, 'wd-setup-secondary', function () { B.readBackup(b.name).then(function (t) { return recover(parseData(t)); }).catch(fail); })); });
+        }).catch(fail);
+      }));
+      var armed = false, empty = button('Start with an empty workspace', 'wd-setup-secondary', function () {
+        if (!armed) { armed = true; empty.textContent = 'Click again to start empty'; return; }
+        recover('empty').catch(fail);
+      });
+      actions.appendChild(empty);
+      card.appendChild(el('p', '', 'If you replace the damaged file, it is moved to the Backups folder, not deleted.'));
+    }
+    card.appendChild(actions); card.appendChild(list); card.appendChild(msg); o.appendChild(card);
+    document.body.appendChild(o); blockPage(true);
+    B.storageInfo().then(function (i) { code.textContent = i.file; }, function () {});
+    setTimeout(function () { first.focus(); }, 0);
+  }
+
+  /* First launch on the desktop: ask where to keep the data before anything is written. */
+  function ensureSetup(B) {
+    return B.storageInfo().then(function (info) { return info && info.configured ? info : showSetup(B, info); }, function () { return null; });
+  }
+  function showSetup(B, info) {
+    return new Promise(function (resolve) {
+      var o = document.createElement('div');
+      o.className = 'wd-setup'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-labelledby', 'wd-setup-title');
+      o.innerHTML = '<div class="wd-setup-card"><h1 id="wd-setup-title">Welcome to Dayplait</h1>' +
+        '<p>Choose a folder where Dayplait will keep your data. It is stored as one file, <strong>dayplait-data.json</strong>, so a synced or backed-up folder (iCloud Drive, Dropbox) works well. You can change this later in Settings.</p>' +
+        '<div class="wd-setup-path"><span>Default location</span><code></code></div>' +
+        '<div class="wd-setup-actions"><button type="button" class="wd-setup-primary">Choose folder…</button><button type="button" class="wd-setup-secondary">Use the default location</button></div>' +
+        '<p class="wd-setup-msg" role="status" aria-live="polite"></p></div>';
+      o.querySelector('code').textContent = (info && info.defaultDir) || '';
+      var msg = o.querySelector('.wd-setup-msg'), btns = o.querySelectorAll('button'), busy = false;
+      function done(i) { o.remove(); blockPage(false); resolve(i); }
+      function run(p) {
+        if (busy) return; busy = true; msg.textContent = '';
+        Array.prototype.forEach.call(btns, function (b) { b.disabled = true; });
+        p.then(done, function (err) { busy = false; msg.textContent = 'Could not use that folder: ' + (err && err.message || err); Array.prototype.forEach.call(btns, function (b) { b.disabled = false; }); });
+      }
+      btns[0].addEventListener('click', function () {
+        if (busy) return;
+        B.pickFolder().then(function (dir) { if (dir) run(B.setStorageDir(dir)); }, function (err) { msg.textContent = 'Could not open the folder picker: ' + err; });
+      });
+      btns[1].addEventListener('click', function () { run(B.setStorageDir(null)); });
+      document.body.appendChild(o); blockPage(true);
+      setTimeout(function () { btns[0].focus(); }, 0);
+    });
+  }
+
+  try {
+    /* two browser tabs: pick up what the other one saved */
+    window.addEventListener('storage', function (e) { if (e.key === KEY && !desktopB()) { mem = null; notify(); } });
+    /* coming back to the app: the file may have changed, and it may be a new day */
+    window.addEventListener('focus', function () { if (ready && !sync.pending) hydrate(true); if (mem && rolledOn !== todayKey()) notify(); });
+  } catch (e) {}
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    setInterval(function () { if (mem && rolledOn !== todayKey()) notify(); }, 60000);
+    /* let a save finish before moving to another page */
+    document.addEventListener('click', function (e) {
+      var a = e.target && e.target.closest && e.target.closest('a[href$=".dc.html"]');
+      if (!a || !writing || e.metaKey || e.ctrlKey) return;
+      e.preventDefault();
+      var go = function () { window.location.href = a.href; };
+      Promise.race([flush(), new Promise(function (r) { setTimeout(r, 1500); })]).then(go, go);
+    }, true);
+    /* the capture and search shortcuts also work before anything on the page has focus */
+    document.addEventListener('keydown', function (e) {
+      var k = String(e.key).toLowerCase(), shell = document.querySelector('.app-shell');
+      if (e.target !== document.body || !shell || !(e.ctrlKey || e.metaKey) || !(k === 'k' || (k === 'f' && e.shiftKey))) return;
+      if (document.querySelector('.wd-ask, .wd-setup')) return;
+      e.preventDefault();
+      shell.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, bubbles: true }));
+    });
+  }
+
+  function isDark(d, props) {
+    if (d.dark === null || d.dark === undefined) return !!(props && props.dark);
+    return !!d.dark;
+  }
+
+  function theme(dark) {
+    var c = dark
+      ? { bg: '#0c0a09', card: '#1c1917', soft: '#171413', ink: '#fafaf9', body: '#d6d3d1', muted: '#a8a29e', hair: '#292524', hairSoft: '#292524', line: '#44403c', chip: '#292524', btn: '#fafaf9', btnInk: '#0c0a09', navOn: '#1c1917' }
+      : { bg: '#f5f5f5', card: '#ffffff', soft: '#fafafa', ink: '#0c0a09', body: '#4e4e4e', muted: '#6b655e', hair: '#e7e5e4', hairSoft: '#f0efed', line: '#d6d3d1', chip: '#f0efed', btn: '#292524', btnInk: '#ffffff', navOn: '#ffffff' };
+    var serif = "font-family:'Newsreader','Times New Roman',serif;font-weight:300;";
+    c.dark = dark;
+    c.root = 'background:' + c.bg + ';color:' + c.ink + ';outline:none;min-height:100vh;width:100%;box-sizing:border-box;';
+    c.cardBg = c.card;
+    c.card = 'background:' + c.cardBg + ';border:1px solid ' + c.hair + ';border-radius:14px;padding:clamp(18px, 2.2vw, 28px);box-sizing:border-box;';
+    c.h1 = serif + 'margin:0;font-size:clamp(30px, 3.6vw, 44px);line-height:1.12;letter-spacing:-0.6px;color:' + c.ink + ';';
+    c.h2 = serif + 'margin:0;font-size:clamp(20px, 2.3vw, 26px);line-height:1.2;color:' + c.ink + ';';
+    c.h3 = serif + 'margin:0;font-size:clamp(17px, 1.8vw, 22px);line-height:1.25;color:' + c.ink + ';';
+    c.eyebrow = 'font-size:12px;font-weight:600;letter-spacing:0.96px;text-transform:uppercase;color:' + c.muted + ';';
+    c.pill = 'font-size:12px;font-weight:600;letter-spacing:0.8px;text-transform:uppercase;padding:4px 10px;border-radius:6px;color:#0c0a09;';
+    c.btnP = 'height:38px;padding:0 16px;border-radius:8px;border:0;background:' + c.btn + ';color:' + c.btnInk + ';font-family:Inter,sans-serif;font-size:14px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:background 0.15s ease,opacity 0.15s ease;';
+    c.btnO = 'height:38px;padding:0 15px;border-radius:8px;border:1px solid ' + c.line + ';background:transparent;color:' + c.ink + ';font-family:Inter,sans-serif;font-size:14px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:background 0.15s ease,border-color 0.15s ease;';
+    c.btnS = 'height:32px;padding:0 12px;font-size:13px;border-radius:6px;';
+    c.input = 'box-sizing:border-box;height:42px;padding:10px 14px;border-radius:8px;border:1px solid ' + c.line + ';background:' + c.cardBg + ';color:' + c.ink + ';font-family:Inter,sans-serif;font-size:15px;letter-spacing:0.15px;';
+    c.row = 'border-top:1px solid ' + c.hairSoft + ';';
+    c.dotBtn = 'width:32px;height:32px;border-radius:6px;border:1px solid ' + c.line + ';background:transparent;color:' + c.ink + ';font-family:Inter,sans-serif;font-size:18px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;line-height:1;letter-spacing:2px;';
+    c.ctxMenu = 'position:absolute;right:0;top:100%;margin-top:4px;min-width:140px;padding:4px 0;background:' + c.cardBg + ';border:1px solid ' + c.hair + ';border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,' + (dark ? '0.5' : '0.12') + ');z-index:99;display:flex;flex-direction:column;';
+    c.ctxItem = 'width:100%;text-align:left;padding:8px 14px;border:0;background:transparent;color:' + c.ink + ';font-family:Inter,sans-serif;font-size:14px;font-weight:400;cursor:pointer;display:block;';
+    c.ctxDanger = 'width:100%;text-align:left;padding:8px 14px;border:0;background:transparent;color:#dc2626;font-family:Inter,sans-serif;font-size:14px;font-weight:500;cursor:pointer;display:block;';
+    c.ctxBackdrop = 'position:fixed;inset:0;z-index:98;background:transparent;';
+    return c;
+  }
+
+  var PILL = { done: '#a7e5d3', 'in-progress': '#a8c8e8', blocked: '#f4c5a8', todo: '#c8b8e0', open: '#f4c5a8', answered: '#a7e5d3' };
+  var STATUS_LABEL = { done: 'Done', 'in-progress': 'In progress', blocked: 'Blocked', todo: 'To do' };
+
+  var ICONS = {
+    today: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4',
+    tasks: 'M7 4h10a3 3 0 013 3v10a3 3 0 01-3 3H7a3 3 0 01-3-3V7a3 3 0 013-3zM8.5 12.5l2.5 2.5 4.5-5',
+    doubts: 'M5 5h14v10H10l-5 4z',
+    notes: 'M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5',
+    canvas: 'M5.5 4h4A1.5 1.5 0 0111 5.5v4A1.5 1.5 0 019.5 11h-4A1.5 1.5 0 014 9.5v-4A1.5 1.5 0 015.5 4zM16.5 13a3.5 3.5 0 100 7 3.5 3.5 0 000-7zM5 19l5-5',
+    review: 'M5 19V9M12 19V5M19 19v-7',
+    assistant: 'M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM6 11a6 6 0 0012 0M12 17v4M9 21h6',
+    settings: 'M12 9a3 3 0 100 6 3 3 0 000-6zM19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 01-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 010-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 014 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 010 4h-.1a1.7 1.7 0 00-1.5 1z'
+  };
+
+  function nav(active, t) {
+    var items = [
+      ['Main.dc.html', 'Today', ICONS.today],
+      ['Task.dc.html', 'Tasks', ICONS.tasks],
+      ['Doubts.dc.html', 'Doubts', ICONS.doubts],
+      ['Notes.dc.html', 'Notes', ICONS.notes],
+      ['Canvas.dc.html', 'Canvas', ICONS.canvas],
+      ['Assistant.dc.html', 'Assistant', ICONS.assistant],
+      ['Day.dc.html', 'Review', ICONS.review],
+      ['Settings.dc.html', 'Settings', ICONS.settings]
+    ];
+    return items.map(function (i) {
+      var on = i[0] === active;
+      return {
+        href: i[0], label: i[1], d: i[2],
+        style: 'display:flex;align-items:center;gap:12px;border-radius:8px;font-size:15px;font-weight:500;text-decoration:none;' +
+          (on ? 'padding:9px 11px;color:' + t.ink + ';background:' + t.navOn + ';border:1px solid ' + t.hair + ';' : 'padding:10px 12px;color:' + t.body + ';')
+      };
+    });
+  }
+
+  function groupOpenByPerson(d) {
+    var map = {};
+    var order = [];
+    d.doubts.forEach(function (x) {
+      if (x.status !== 'open') return;
+      x.askedTo.forEach(function (p) {
+        var k = '~' + p.toLowerCase();
+        if (!map[k]) { map[k] = { name: p, initial: p.charAt(0).toUpperCase(), items: [] }; order.push(k); }
+        map[k].items.push(x);
+      });
+    });
+    return order.map(function (k) { return map[k]; });
+  }
+
+  function nextTaskId(d) {
+    d.taskSeq = maxTaskNumber(d) + 1;
+    return 'TASK-' + d.taskSeq;
+  }
+
+  /* which item the next page should show; kept for this window only */
+  var FKEY = 'dayplait-focus';
+  function setFocus(page, id) { try { window.sessionStorage.setItem(FKEY, JSON.stringify({ page: page, id: id })); } catch (e) {} }
+  function takeFocus(page) {
+    try {
+      var f = JSON.parse(window.sessionStorage.getItem(FKEY));
+      if (f && f.page === page) { window.sessionStorage.removeItem(FKEY); return f; }
+    } catch (e) {}
+    return null;
+  }
+
+  /* ---------- plan rules ---------- */
+  /* a task's status applies to today and later; earlier days keep their own record */
+  function setTaskStatus(d, task, status) {
+    var tk = todayKey();
+    task.status = status;
+    d.plan.forEach(function (p) { if (p.task === task.id && p.date >= tk) p.done = status === 'done'; });
+  }
+  function removeTask(d, id) {
+    var tk = todayKey();
+    d.taskSeq = maxTaskNumber(d);
+    d.tasks = d.tasks.filter(function (x) { return x.id !== id; });
+    d.plan = d.plan.filter(function (p) { return !(p.task === id && p.date >= tk && !p.done); });
+    [d.plan, d.doubts, d.notes, d.boards].forEach(function (list) { list.forEach(function (x) { if (x.task === id) x.task = ''; }); });
+  }
+  /* totals for the seven days from weekStartKey. Work carried to a later day of the same week counts once. */
+  function weekStats(d, ws) {
+    var keys = [0, 1, 2, 3, 4, 5, 6].map(function (i) { return addDays(ws, i); });
+    var total = 0, done = 0, unplanned = 0, reasons = {};
+    var days = keys.map(function (k) {
+      var items = d.plan.filter(function (p) { return p.date === k; });
+      items.forEach(function (p) {
+        if (!(p.carriedOn && p.carriedOn <= keys[6])) { total++; if (p.done) done++; }
+        if (p.unplanned) { unplanned++; var r = p.reason || 'No reason'; reasons[r] = (reasons[r] || 0) + 1; }
+      });
+      return { key: k, items: items, done: items.filter(function (p) { return p.done; }).length, moved: items.filter(function (p) { return !p.done && p.carriedOn; }).length };
+    });
+    return { keys: keys, days: days, total: total, done: done, unplanned: unplanned, reasons: reasons };
+  }
+
+  /* inline segments: **bold**, `code`, [[note]], #TASK-123 */
+  function segs(text) {
+    var out = [];
+    var re = /(\*\*[^*]+\*\*|`[^`]+`|\[\[[^\]]+\]\]|#TASK-\d+)/g;
+    var last = 0;
+    var m;
+    var s = text || '';
+    while ((m = re.exec(s)) !== null) {
+      if (m.index > last) out.push({ kind: 'text', text: s.slice(last, m.index) });
+      var tok = m[0];
+      if (tok.indexOf('**') === 0) out.push({ kind: 'bold', text: tok.slice(2, -2) });
+      else if (tok.charAt(0) === '`') out.push({ kind: 'code', text: tok.slice(1, -1) });
+      else if (tok.indexOf('[[') === 0) out.push({ kind: 'note', text: tok.slice(2, -2), ref: tok.slice(2, -2) });
+      else out.push({ kind: 'task', text: tok.slice(1), ref: tok.slice(1) });
+      last = m.index + tok.length;
+    }
+    if (last < s.length) out.push({ kind: 'text', text: s.slice(last) });
+    if (!out.length) out.push({ kind: 'text', text: '' });
+    return out;
+  }
+
+  function mdBlocks(text) {
+    var lines = (text || '').split('\n');
+    var out = [];
+    var i = 0;
+    while (i < lines.length) {
+      var ln = lines[i];
+      if (/^```/.test(ln)) {
+        var buf = [];
+        i++;
+        while (i < lines.length && !/^```/.test(lines[i])) { buf.push(lines[i]); i++; }
+        i++;
+        out.push({ kind: 'code', text: buf.join('\n') });
+        continue;
+      }
+      var h = /^(#{1,3}) (.+)$/.exec(ln);
+      var c = /^\s*[-*] \[( |x|X)\] (.*)$/.exec(ln);
+      var b = /^\s*[-*] (.*)$/.exec(ln);
+      var o = /^\s*(\d+)\. (.*)$/.exec(ln);
+      var q = /^> ?(.*)$/.exec(ln);
+      if (h) out.push({ kind: 'h' + h[1].length, segs: segs(h[2]) });
+      else if (c) out.push({ kind: 'check', checked: c[1] !== ' ', segs: segs(c[2]), line: i });
+      else if (b) out.push({ kind: 'li', segs: segs(b[1]) });
+      else if (o) out.push({ kind: 'oli', num: o[1], segs: segs(o[2]) });
+      else if (q) out.push({ kind: 'quote', segs: segs(q[1]) });
+      else if (ln.trim() !== '') out.push({ kind: 'p', segs: segs(ln) });
+      i++;
+    }
+    return out;
+  }
+
+  function standup(d) {
+    var tk = todayKey();
+    var prevKeys = {};
+    d.plan.forEach(function (p) { if (p.done && p.date < tk) prevKeys[p.date] = true; });
+    d.tasks.forEach(function (x) { (x.logs || []).forEach(function (g) { var k = dayKey(new Date(g.at)); if (k < tk) prevKeys[k] = true; }); });
+    var keys = Object.keys(prevKeys).sort();
+    var prev = keys.length ? keys[keys.length - 1] : '';
+    var lines = [];
+    lines.push('Yesterday' + (prev ? ' (' + fmtDay(prev) + ')' : '') + ':');
+    var did = d.plan.filter(function (p) { return p.date === prev && p.done; });
+    var any = false;
+    did.forEach(function (p) { lines.push('- ' + p.title + (p.task ? ' (' + p.task + ')' : '')); any = true; });
+    d.tasks.forEach(function (x) { (x.logs || []).forEach(function (g) { if (prev && dayKey(new Date(g.at)) === prev) { lines.push('- ' + x.id + ': ' + g.text); any = true; } }); });
+    if (!any) lines.push('- Nothing logged');
+    lines.push('');
+    lines.push('Today:');
+    var todo = d.plan.filter(function (p) { return p.date === tk && !p.done; });
+    if (!todo.length) lines.push('- Nothing planned');
+    todo.forEach(function (p) { lines.push('- ' + p.title + (p.task ? ' (' + p.task + ')' : '')); });
+    lines.push('');
+    lines.push('Blockers:');
+    var bl = [];
+    d.tasks.forEach(function (x) {
+      if (x.status !== 'blocked') return;
+      var why = (x.logs || []).filter(function (g) { return g.tag === 'Blocked'; }).sort(function (a, b) { return a.at < b.at ? 1 : -1; })[0];
+      bl.push('- ' + x.id + ' is blocked: ' + x.title + (why ? ' (' + why.text + ')' : ''));
+    });
+    d.doubts.forEach(function (x) { if (x.status === 'open' && x.askedTo.length) bl.push('- Waiting on ' + x.askedTo.join(', ') + ': ' + x.text); });
+    if (!bl.length) bl.push('- None');
+    return lines.concat(bl).join('\n');
+  }
+
+  function exportMarkdown(d) {
+    var o = ['# Dayplait backup', '', 'Exported ' + new Date().toLocaleString('en-GB'), ''];
+    o.push('## Tasks', '');
+    d.tasks.forEach(function (x) {
+      var dt = taskDates(x).text; o.push('### ' + x.id + ' ' + x.title, '', 'Status: ' + x.status + (dt ? '  \nDates: ' + dt : '') + (x.link ? '  \nLink: ' + x.link : ''), '');
+      if (x.desc) o.push(x.desc, '');
+      if ((x.logs || []).length) { o.push('Progress log:'); x.logs.forEach(function (g) { o.push('- ' + fmtDateTime(g.at) + ': ' + (g.tag ? '[' + g.tag + '] ' : '') + g.text); }); o.push(''); }
+    });
+    o.push('## Doubts', '');
+    d.doubts.forEach(function (x) {
+      o.push('- [' + (x.status === 'answered' ? 'x' : ' ') + '] ' + x.text + (x.task ? ' (' + x.task + ')' : '') + (x.askedTo.length ? ', asked to ' + x.askedTo.join(', ') : '') + ', ' + fmtDateTime(x.askedAt) + (x.answer ? '\n  Answer: ' + x.answer : ''));
+    });
+    o.push('', '## Notes', '');
+    d.notes.forEach(function (n) { o.push('### ' + n.title, '', 'Tags: ' + n.tags.join(', ') + (n.task ? '  \nTask: ' + n.task : ''), '', n.body, ''); });
+    return o.join('\n');
+  }
+
+  /* Resolves to { ok, path?, error? }. On desktop the file goes into <storage folder>/Exports. */
+  function download(name, text, mime) {
+    if (typeof window !== 'undefined' && window.TauriBridge && window.TauriBridge.isTauri() && typeof window.TauriBridge.saveTextToDocuments === 'function') {
+      return window.TauriBridge.saveTextToDocuments(name, text).then(function (r) { return { ok: !!r.success, path: r.path, error: r.error }; });
+    }
+    try {
+      var blob = new Blob([text], { type: mime || 'text/plain' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      return Promise.resolve({ ok: true });
+    } catch (e) { return Promise.resolve({ ok: false }); }
+  }
+
+  function copyText(text) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) { return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return false; }); }
+    } catch (e) {}
+    return Promise.resolve(false);
+  }
+
+  /* quick capture + search dialog, shared by every page */
+  function captureVals(self, d, t) {
+    var cap = self.state.cap || { open: false, tab: 'capture', kind: 'doubt', text: '', to: '', task: '', learning: false, msg: '', q: '' };
+    function set(p) { self.setState({ cap: Object.assign({}, cap, p) }); }
+    var on = 'height:32px;padding:0 14px;border-radius:6px;border:0;background:' + t.btn + ';color:' + t.btnInk + ';font-family:Inter,sans-serif;font-size:13px;font-weight:500;cursor:pointer;';
+    var off = 'height:32px;padding:0 13px;border-radius:6px;border:1px solid ' + t.line + ';background:transparent;color:' + t.ink + ';font-family:Inter,sans-serif;font-size:13px;font-weight:500;cursor:pointer;';
+    var kinds = [['doubt', 'Doubt'], ['note', 'Note'], ['log', 'Progress log'], ['unplanned', 'Unplanned'], ['task', 'Task']];
+    var q = cap.q.trim().toLowerCase();
+    var results = [];
+    if (q) {
+      var push = function (kind, title, sub, page, href, id) {
+        if (results.length < 12) results.push({ kind: kind, title: title, sub: sub, href: href, go: function () { setFocus(page, id); } });
+      };
+      d.tasks.forEach(function (x) {
+        var hay = (x.id + ' ' + x.title + ' ' + (x.desc || '')).toLowerCase();
+        if (hay.indexOf(q) >= 0) push('Task', x.id + ' ' + x.title, STATUS_LABEL[x.status], 'task', 'Task.dc.html', x.id);
+        (x.logs || []).forEach(function (g) { if (g.text.toLowerCase().indexOf(q) >= 0) push('Log', g.text, x.id + ', ' + fmtDateTime(g.at), 'task', 'Task.dc.html', x.id); });
+      });
+      d.doubts.forEach(function (x) {
+        if ((x.text + ' ' + (x.answer || '') + ' ' + x.askedTo.join(' ')).toLowerCase().indexOf(q) >= 0) push('Doubt', x.text, (x.askedTo.join(', ') || 'Not asked yet') + ', ' + ageLabel(x.askedAt), x.task ? 'task' : 'doubts', x.task ? 'Task.dc.html' : 'Doubts.dc.html', x.task || x.id);
+      });
+      d.notes.forEach(function (n) {
+        if ((n.title + ' ' + n.body + ' ' + n.tags.join(' ')).toLowerCase().indexOf(q) >= 0) push('Note', n.title, n.tags.join(', '), 'notes', 'Notes.dc.html', n.id);
+      });
+      d.boards.forEach(function (b) {
+        if ((b.name + ' ' + b.els.map(function (e) { return e.text; }).join(' ')).toLowerCase().indexOf(q) >= 0) push('Board', b.name, 'Canvas', 'canvas', 'Canvas.dc.html', b.id);
+      });
+    }
+    return {
+      capOpen: cap.open,
+      isCapture: cap.tab === 'capture',
+      isSearch: cap.tab === 'search',
+      openCap: () => set({ open: true, tab: 'capture', msg: '' }),
+      openSearch: () => set({ open: true, tab: 'search', msg: '' }),
+      closeCap: () => set({ open: false }),
+      stopClick: (ev) => { if (ev && ev.stopPropagation) ev.stopPropagation(); },
+      capTabs: [['capture', 'Capture'], ['search', 'Search']].map(function (x) { return { label: x[1], on: cap.tab === x[0], style: cap.tab === x[0] ? on : off, pick: function () { set({ tab: x[0], msg: '' }); } }; }),
+      capKinds: kinds.map(function (k) { return { label: k[1], on: cap.kind === k[0], style: cap.kind === k[0] ? on : off, pick: function () { set({ kind: k[0], msg: '' }); } }; }),
+      capText: cap.text,
+      onCapText: (ev) => set({ text: ev.target.value }),
+      capTo: cap.to,
+      onCapTo: (ev) => set({ to: ev.target.value }),
+      capTask: cap.task,
+      onCapTask: (ev) => set({ task: ev.target.value }),
+      capLearning: cap.learning,
+      onCapLearning: (ev) => set({ learning: ev.target.checked }),
+      capMsg: cap.msg,
+      showTo: cap.kind === 'doubt' || cap.kind === 'unplanned',
+      capToPlaceholder: cap.kind === 'unplanned' ? 'Reason (Urgent, Meeting, Helping someone)' : 'Ask whom (Ravi, Priya), or leave empty',
+      capToLabel: cap.kind === 'unplanned' ? 'Reason' : 'Ask whom',
+      showLearning: cap.kind === 'doubt',
+      showTask: cap.kind === 'doubt' || cap.kind === 'log' || cap.kind === 'note',
+      capTaskOpts: d.tasks.map(function (x) { return { id: x.id, label: x.id + ' ' + x.title }; }),
+      capPlaceholder: cap.kind === 'doubt' ? 'What are you unsure about?' : cap.kind === 'note' ? 'Note title' : cap.kind === 'log' ? 'What progress did you make?' : cap.kind === 'unplanned' ? 'What came up?' : 'Task title',
+      submitCap: (ev) => {
+        if (ev && ev.preventDefault) ev.preventDefault();
+        var v = cap.text.trim();
+        if (!v) { set({ msg: 'Type something first.' }); return; }
+        var nowIso = new Date().toISOString();
+        if (cap.kind === 'doubt') d.doubts.unshift({ id: uid('d'), text: v, task: cap.task, learning: cap.learning, askedTo: people(cap.to), status: 'open', answer: '', askedAt: nowIso });
+        else if (cap.kind === 'note') d.notes.unshift({ id: uid('n'), title: v, tags: [], task: cap.task, pinned: false, body: '', createdAt: nowIso, updatedAt: nowIso });
+        else if (cap.kind === 'log') {
+          var tk = d.tasks.find(function (x) { return x.id === cap.task; });
+          if (!tk) { set({ msg: 'Pick a task for the log.' }); return; }
+          if (!tk.logs) tk.logs = [];
+          tk.logs.unshift({ id: uid('l'), at: nowIso, text: v });
+        } else if (cap.kind === 'unplanned') d.plan.push({ id: uid('p'), title: v, task: '', done: false, date: todayKey(), unplanned: true, reason: cap.to.trim() || 'Unplanned' });
+        else d.tasks.push({ id: nextTaskId(d), title: v, status: 'todo', link: '', desc: '', dateMode: 'none', createdAt: nowIso, logs: [] });
+        save();
+        set({ text: '', to: '', msg: cap.kind === 'unplanned' ? 'Added to today.' : 'Added.' });
+        self.forceUpdate();
+      },
+      searchQ: cap.q,
+      onSearchQ: (ev) => set({ q: ev.target.value }),
+      results: results,
+      noResults: !!q && results.length === 0,
+      dialogKey: (ev) => { if (ev.key === 'Escape') set({ open: false }); },
+      rootKey: (ev) => {
+        if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'k' || ev.key === 'K')) { ev.preventDefault(); set({ open: true, tab: 'capture', msg: '' }); }
+        else if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'f' || ev.key === 'F') && ev.shiftKey) { ev.preventDefault(); set({ open: true, tab: 'search', msg: '' }); }
+      },
+      capYes: true
+    };
+  }
+
+
+
+  /* ---------- task dates ---------- */
+  /* { text: 'Tue 25 Nov' | 'Tue 25 Nov to Fri 28 Nov' | '', state: 'overdue' | 'today' | 'soon' | '', label: 'Overdue' | 'Due today' | ... } */
+  function taskDates(t) {
+    var none = { text: '', state: '', label: '' }, tk = todayKey();
+    if (!t) return none;
+    var mode = t.dateMode, a = mode === 'range' ? t.start : t.date, b = mode === 'range' ? (t.end || t.start) : t.date;
+    if ((mode !== 'single' && mode !== 'range') || !a) return none;
+    var text = mode === 'range' && b && b !== a ? fmtDay(a) + ' to ' + fmtDay(b) : fmtDay(a);
+    var state = '', label = '';
+    if (t.status !== 'done') {
+      if (b < tk) { state = 'overdue'; label = 'Overdue'; }
+      else if (b === tk) { state = 'today'; label = mode === 'range' && a !== b ? 'Ends today' : 'Due today'; }
+      else if (mode === 'range' && a <= tk) { state = 'soon'; label = 'In progress window'; }
+      else if (a === addDays(tk, 1)) { state = 'soon'; label = mode === 'range' ? 'Starts tomorrow' : 'Due tomorrow'; }
+    }
+    return { text: text, state: state, label: label };
+  }
+  var TAG_BG = { 'Blocked': '#f4c5a8', 'Moved out of today': '#c8b8e0' };
+
+  /* ---------- a dialog that insists on a reason ---------- */
+  /* WD.askReason({ title, message, confirmLabel, placeholder }) -> Promise<string | null>   (null = cancelled) */
+  function askReason(o) {
+    return new Promise(function (resolve) {
+      var prev = document.activeElement, ov = document.createElement('div');
+      ov.className = 'wd-ask'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-labelledby', 'wd-ask-title');
+      ov.innerHTML = '<div class="wd-ask-card"><h2 id="wd-ask-title"></h2><p class="wd-ask-sub"></p>' +
+        '<label for="wd-ask-text">Reason <span>(required)</span></label><textarea id="wd-ask-text" rows="4"></textarea>' +
+        '<p class="wd-ask-hint">This is saved in the task\'s progress log.</p>' +
+        '<div class="wd-ask-actions"><button type="button" class="wd-ask-cancel">Cancel</button><button type="button" class="wd-ask-ok" disabled></button></div></div>';
+      ov.querySelector('h2').textContent = o.title || 'Add a reason';
+      ov.querySelector('.wd-ask-sub').textContent = o.message || '';
+      var ta = ov.querySelector('textarea'), ok = ov.querySelector('.wd-ask-ok'), cancel = ov.querySelector('.wd-ask-cancel');
+      ta.placeholder = o.placeholder || 'Write the reason here';
+      ok.textContent = o.confirmLabel || 'Confirm';
+      function close(v) { document.removeEventListener('keydown', onKey, true); ov.remove(); try { if (prev && prev.focus) prev.focus(); } catch (e) {} resolve(v); }
+      function submit() { var v = ta.value.trim(); if (v) close(v); }
+      function onKey(e) {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(null); }
+        else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submit(); }
+        else if (e.key === 'Tab') {
+          var f = [ta, cancel, ok].filter(function (x) { return !x.disabled; }), i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus();
+        }
+      }
+      ta.addEventListener('input', function () { ok.disabled = !ta.value.trim(); });
+      ok.addEventListener('click', submit);
+      cancel.addEventListener('click', function () { close(null); });
+      document.addEventListener('keydown', onKey, true);
+      document.body.appendChild(ov);
+      setTimeout(function () { ta.focus(); }, 0);
+    });
+  }
+
+  /* WD.confirm({ title, message, confirmLabel }) -> Promise<boolean> */
+  function confirmDialog(o) {
+    return new Promise(function (resolve) {
+      if (document.querySelector('.wd-ask')) { resolve(false); return; }
+      var prev = document.activeElement, ov = el('div', 'wd-ask'), card = el('div', 'wd-ask-card');
+      ov.setAttribute('role', 'alertdialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-labelledby', 'wd-ask-title');
+      var h = el('h2', '', o.title || 'Are you sure?'); h.id = 'wd-ask-title';
+      card.appendChild(h);
+      if (o.message) card.appendChild(el('p', 'wd-ask-sub', o.message));
+      function close(v) { document.removeEventListener('keydown', onKey, true); ov.remove(); try { if (prev && prev.focus) prev.focus(); } catch (e) {} resolve(v); }
+      var cancel = button('Cancel', 'wd-ask-cancel', function () { close(false); });
+      var ok = button(o.confirmLabel || 'Delete', 'wd-ask-ok', function () { close(true); });
+      var row = el('div', 'wd-ask-actions'); row.appendChild(cancel); row.appendChild(ok); card.appendChild(row);
+      function onKey(e) {
+        e.stopPropagation();
+        if (e.key === 'Escape') { e.preventDefault(); close(false); }
+        else if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === ok ? cancel : ok).focus(); }
+      }
+      document.addEventListener('keydown', onKey, true);
+      ov.appendChild(card); document.body.appendChild(ov);
+      setTimeout(function () { cancel.focus(); }, 0);
+    });
+  }
+
+  /* ---------- Excalidraw libraries (.excalidrawlib) ---------- */
+  var LKEY = 'dayplait-libs-v1';
+  function parseLib(name, text) {
+    var o;
+    try { o = JSON.parse(text); } catch (e) { return null; }
+    var raw = o && Array.isArray(o.libraryItems) ? o.libraryItems : o && Array.isArray(o.library) ? o.library : null;
+    if (!raw) return null;
+    var items = [];
+    raw.forEach(function (it, i) {
+      var els = Array.isArray(it) ? it : (it && it.elements);
+      if (Array.isArray(els) && els.length) items.push({ id: (it && it.id) || ('i' + i), name: (it && !Array.isArray(it) && it.name) || '', elements: els });
+    });
+    return { name: name, items: items };
+  }
+  function localLibs() { try { return JSON.parse(window.localStorage.getItem(LKEY) || '{}') || {}; } catch (e) { return {}; } }
+  /* libraries that ship inside the app (see libraries/index.json); read once, then kept in memory */
+  var builtinP = null;
+  function builtinLibs() {
+    if (builtinP) return builtinP;
+    builtinP = fetch('./libraries/index.json').then(function (r) { if (!r.ok) throw new Error('no index'); return r.json(); }).then(function (idx) {
+      return Promise.all(idx.map(function (x) {
+        return fetch('./libraries/' + encodeURIComponent(x.file)).then(function (r) { return r.ok ? r.text() : ''; }).then(function (text) {
+          var name = x.file.replace(/\.(excalidrawlib|json)$/i, ''), lib = text ? parseLib(name, text) : null;
+          if (lib) { lib.title = x.title || name; lib.builtin = true; }
+          return lib;
+        }, function () { return null; });
+      }));
+    }).then(function (arr) { return arr.filter(function (l) { return l && l.items.length; }); }, function () { return []; });
+    return builtinP;
+  }
+  var libs = {
+    parse: parseLib,
+    /* built-in libraries first, then the ones you added. A library you imported replaces a built-in one with the same name. */
+    list: function () {
+      var b = desktopB();
+      var mine = b ? b.listLibraries().then(function (arr) { return arr.map(function (f) { return parseLib(f.name, f.text); }).filter(function (l) { return l && l.items.length; }); })
+        : Promise.resolve(Object.keys(localLibs()).sort().map(function (k) { return parseLib(k, localLibs()[k]); }).filter(function (l) { return l && l.items.length; }));
+      return Promise.all([builtinLibs(), mine]).then(function (r) {
+        var names = {}; r[1].forEach(function (l) { names[l.name.toLowerCase()] = 1; l.title = l.name; });
+        return r[0].filter(function (l) { return !names[l.name.toLowerCase()]; }).concat(r[1]);
+      });
+    },
+    importText: function (fileName, text) {
+      var name = String(fileName || 'Library').replace(/\.(excalidrawlib|json)$/i, '').trim() || 'Library';
+      var lib = parseLib(name, text);
+      if (!lib || !lib.items.length) return Promise.reject(new Error('That file does not contain any library items.'));
+      var b = desktopB();
+      if (b) return b.saveLibrary(name, text).then(function () { return { name: name, count: lib.items.length }; });
+      var m = localLibs(); m[name] = text;
+      try { window.localStorage.setItem(LKEY, JSON.stringify(m)); } catch (e) { return Promise.reject(new Error('Browser storage is full or blocked.')); }
+      return Promise.resolve({ name: name, count: lib.items.length });
+    },
+    importFiles: function (files) {
+      var jobs = Array.prototype.slice.call(files || []).map(function (file) {
+        return new Promise(function (resolve) {
+          var r = new FileReader();
+          r.onload = function () { libs.importText(file.name, String(r.result)).then(function (x) { resolve({ ok: true, name: x.name, count: x.count }); }, function (err) { resolve({ ok: false, file: file.name, error: String(err && err.message || err) }); }); };
+          r.onerror = function () { resolve({ ok: false, file: file.name, error: 'Could not read the file.' }); };
+          r.readAsText(file);
+        });
+      });
+      return Promise.all(jobs);
+    },
+    remove: function (name) {
+      var b = desktopB();
+      if (b) return b.deleteLibrary(name);
+      var m = localLibs(); delete m[name];
+      try { window.localStorage.setItem(LKEY, JSON.stringify(m)); } catch (e) {}
+      return Promise.resolve();
+    },
+    dir: function () {
+      var b = desktopB();
+      if (!b) return Promise.resolve('');
+      return b.storageInfo().then(function (i) { return i.dir.replace(/[\\/]+$/, '') + '/Libraries'; }).catch(function () { return ''; });
+    }
+  };
+
+  function toast(msg) {
+    try {
+      var old = document.getElementById('wd-toast'); if (old) old.remove();
+      var t = document.createElement('div'); t.id = 'wd-toast'; t.setAttribute('role', 'status'); t.textContent = msg;
+      t.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2000;background:#292524;color:#fff;padding:10px 16px;border-radius:10px;font:14px Inter,sans-serif;max-width:90vw;box-shadow:0 8px 24px rgba(0,0,0,.3)';
+      document.body.appendChild(t); setTimeout(function () { if (t.parentNode) t.remove(); }, 4000);
+    } catch (e) {}
+  }
+  function hasFiles(e) { return !!(e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0); }
+  /* Never let a dropped file navigate the app away. On pages other than the canvas, a dropped library is just stored. */
+  try {
+    window.addEventListener('dragover', function (e) { if (hasFiles(e)) e.preventDefault(); });
+    window.addEventListener('drop', function (e) {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      if (e._wdHandled) return;
+      libs.importFiles(e.dataTransfer.files).then(function (res) {
+        var ok = res.filter(function (r) { return r.ok; });
+        if (ok.length) toast('Imported ' + ok.map(function (r) { return r.name + ' (' + r.count + ')'; }).join(', ') + '. Open Canvas, then Library, to use ' + (ok.length > 1 ? 'them' : 'it') + '.');
+        else toast('Could not import: ' + (res[0] ? res[0].error : 'no file'));
+      });
+    });
+  } catch (e) {}
+
+  window.WD = {
+    load: load, save: save, uid: uid, onChange: onChange, isDark: isDark, theme: theme, nav: nav,
+    PILL: PILL, STATUS_LABEL: STATUS_LABEL, groupOpenByPerson: groupOpenByPerson, nextTaskId: nextTaskId,
+    dayKey: dayKey, todayKey: todayKey, addDays: addDays, keyToDate: keyToDate, fmtDay: fmtDay, fmtLong: fmtLong, fmtDateTime: fmtDateTime,
+    ageDays: ageDays, ageLabel: ageLabel, weekStart: weekStart, clone: clone,
+    setFocus: setFocus, takeFocus: takeFocus, people: people, setTaskStatus: setTaskStatus, removeTask: removeTask, weekStats: weekStats,
+    isBackup: isBackup, confirm: confirmDialog, flush: flush, status: status, recover: recover, snapshot: snapshot, segs: segs, mdBlocks: mdBlocks, standup: standup,
+    exportMarkdown: exportMarkdown, download: download, taskDates: taskDates, TAG_BG: TAG_BG, askReason: askReason, libs: libs, toast: toast, reloadFromStorage: reloadFromStorage, resetAll: resetAll, copyText: copyText, captureVals: captureVals, replaceAll: replaceAll,
+    exportNotesToFolder: function () {
+      if (typeof window !== 'undefined' && window.TauriBridge && typeof window.TauriBridge.exportNotesToMarkdownFolder === 'function') {
+        return window.TauriBridge.exportNotesToMarkdownFolder(mem ? mem.notes : []);
+      }
+      return Promise.resolve({ success: false, message: 'Available in Desktop app mode' });
+    },
+    isDesktop: function () {
+      return typeof window !== 'undefined' && !!(window.TauriBridge && window.TauriBridge.isTauri());
+    }
+  };
+})();

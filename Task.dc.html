@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>html{background:#f5f5f5}html.wd-dark{background:#0c0a09}body{background:transparent}@view-transition{navigation:auto}</style>
+<script>try{var __s=JSON.parse(localStorage.getItem('dayplait-store-v1')||'null');if(__s&&__s.dark)document.documentElement.className='wd-dark'}catch(e){}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/svg+xml" href="./app-icon.svg">
+<link rel="stylesheet" href="./responsive.css">
+<title>Dayplait: Tasks</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/dc.js"></script>
+<script type="module" src="./tauri-bridge.js"></script>
+<script src="./store.js"></script>
+<link rel="stylesheet" href="./fonts/ui/ui.css">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+</style>
+</head>
+<body>
+<div id="wd-root"></div>
+<script type="text/x-wd-template" id="wd-template">
+<div class="app-shell" tabIndex="-1" onKeyDown="{{rootKey}}" style="font-family: Inter, sans-serif; letter-spacing: 0.15px; {{t.root}}">
+
+<nav class="app-nav" aria-label="Workspace" style="border-right: 1px solid {{t.hair}};">
+<div class="brand-title"><img src="./app-icon.svg" alt="" width="30" height="30">Dayplait</div>
+<div class="nav-links">
+<sc-for list="{{nav}}" as="n" hint-placeholder-count="6"><a href="{{n.href}}" style="{{n.style}}box-sizing: border-box;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.d}}"></path></svg>{{n.label}}</a></sc-for>
+</div>
+<div class="nav-spacer"></div>
+<div class="nav-footer">
+<button type="button" onClick="{{openCap}}" style="{{t.btnP}}">Quick capture</button>
+<button type="button" onClick="{{openSearch}}" style="{{t.btnO}}">Search</button>
+<div class="nav-hint" style="color: {{t.muted}}">Ctrl or Cmd + K to capture</div>
+<button type="button" onClick="{{toggleDark}}" aria-pressed="{{dark}}" style="{{t.btnO}}">{{themeLabel}}</button>
+</div>
+</nav>
+
+<main class="app-main" style="gap: 28px;">
+
+<header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="{{t.eyebrow}}">Tasks</span>
+<h1 style="{{t.h1}}">What's on your plate</h1>
+</div>
+<div role="group" aria-label="View" style="display: flex; gap: 8px">
+<sc-for list="{{viewTabs}}" as="v" hint-placeholder-count="2"><button type="button" aria-pressed="{{v.on}}" onClick="{{v.pick}}" style="{{v.style}}">{{v.label}}</button></sc-for>
+</div>
+</header>
+
+<sc-if value="{{isBoard}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<form onSubmit="{{addTask}}" style="display: flex; gap: 8px; max-width: 460px">
+<label for="boardnew" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">New task title</label>
+<input id="boardnew" type="text" value="{{newTitle}}" onChange="{{onNewTitle}}" placeholder="New task, lands in To do" style="{{t.input}}flex: 1 1 auto; min-width: 0;">
+<button type="submit" style="{{t.btnP}}">Add</button>
+</form>
+<div style="display: flex; gap: 16px; overflow-x: auto; align-items: flex-start; padding-bottom: 8px">
+<sc-for list="{{columns}}" as="c" hint-placeholder-count="4">
+<section aria-label="{{c.label}}" onDragOver="{{c.over}}" onDrop="{{c.drop}}" style="flex: 1 1 260px; min-width: 260px; box-sizing: border-box; background: {{c.bg}}; border: 1px solid {{t.hair}}; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-height: 280px">
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 0 2px 4px">
+<span style="{{t.pill}}background: {{c.pillBg}};">{{c.label}}</span>
+<span style="font-size: 14px; color: {{t.muted}}">{{c.count}}</span>
+</div>
+<sc-for list="{{c.cards}}" as="k" hint-placeholder-count="2">
+<div draggable="true" onDragStart="{{k.dragStart}}" onDragEnd="{{k.dragEnd}}" style="background: {{t.cardBg}}; border: 1px solid {{t.hair}}; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; cursor: grab">
+<span style="font-size: 15px; font-weight: 500; line-height: 1.4">{{k.title}}</span>
+<span style="font-size: 13px; color: {{t.muted}}">{{k.meta}}</span>
+<div style="display: flex; gap: 8px; align-items: center">
+<select aria-label="{{k.moveLabel}}" value="{{k.status}}" onChange="{{k.move}}" style="{{t.input}}height: 36px; padding: 0 8px; font-size: 14px; flex: 1 1 auto; min-width: 0;">
+<option value="todo">To do</option>
+<option value="in-progress">In progress</option>
+<option value="blocked">Blocked</option>
+<option value="done">Done</option>
+</select>
+<button type="button" onClick="{{k.open}}" style="{{t.btnO}}height: 36px; padding: 0 14px; font-size: 14px;">Open</button>
+</div>
+</div>
+</sc-for>
+<sc-if value="{{c.empty}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 12px 4px; font-size: 14px; color: {{t.muted}}">Drop a task here</p></sc-if>
+</section>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isList}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+
+<aside style="flex: 1 1 280px; min-width: 0; max-width: 380px; display: flex; flex-direction: column; gap: 14px">
+<form onSubmit="{{addTask}}" style="display: flex; gap: 8px">
+<label for="newtask" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">New task title</label>
+<input id="newtask" type="text" value="{{newTitle}}" onChange="{{onNewTitle}}" placeholder="New task title" style="{{t.input}}flex: 1 1 auto; min-width: 0;">
+<button type="submit" style="{{t.btnP}}">Add</button>
+</form>
+<div style="{{t.card}}padding: 8px 12px; display: flex; flex-direction: column">
+<sc-for list="{{taskRows}}" as="r" hint-placeholder-count="4">
+<button type="button" onClick="{{r.pick}}" aria-current="{{r.current}}" style="text-align: left; width: 100%; box-sizing: border-box; padding: 12px; margin: 2px 0; border: 0; border-radius: 10px; cursor: pointer; font-family: 'Inter', sans-serif; color: {{t.ink}}; background: {{r.bg}}; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 16px; font-weight: 500; line-height: 1.35">{{r.title}}</span>
+<span style="display: flex; gap: 8px; align-items: center"><span style="font-size: 13px; color: {{t.muted}}">{{r.id}}</span><span style="{{t.pill}}background: {{r.pillBg}};">{{r.status}}</span></span>
+</button>
+</sc-for>
+</div>
+</aside>
+
+<sc-if value="{{hasTask}}" hint-placeholder-val="{{ true }}">
+<div style="flex: 2 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+
+<section style="{{t.card}}display: flex; flex-direction: column; gap: 16px">
+<span style="{{t.eyebrow}}">{{cur.id}}</span>
+<label for="ttitle" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Task title</label>
+<input id="ttitle" type="text" value="{{cur.title}}" onChange="{{setTitle}}" style="{{t.h2}}font-size: 32px; background: transparent; border: 0; border-bottom: 1px solid {{t.hair}}; padding: 4px 0 10px; width: 100%; box-sizing: border-box;">
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center">
+<label for="tstatus" style="font-size: 14px; color: {{t.muted}}">Status</label>
+<select id="tstatus" value="{{cur.status}}" onChange="{{setStatus}}" style="{{t.input}}height: 40px; padding: 0 12px;">
+<option value="todo">To do</option>
+<option value="in-progress">In progress</option>
+<option value="blocked">Blocked</option>
+<option value="done">Done</option>
+</select>
+<label for="tlink" style="font-size: 14px; color: {{t.muted}}">Link</label>
+<input id="tlink" type="text" value="{{cur.link}}" onChange="{{setLink}}" placeholder="Ticket or URL" style="{{t.input}}height: 40px; flex: 1 1 160px; min-width: 0;">
+</div>
+<div role="group" aria-label="Task dates" style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+<span style="font-size: 14px; color: {{t.muted}}; margin-right: 4px">Dates</span>
+<sc-for list="{{dateModes}}" as="m" hint-placeholder-count="3"><button type="button" aria-pressed="{{m.on}}" onClick="{{m.pick}}" style="{{m.style}}">{{m.label}}</button></sc-for>
+<sc-if value="{{isSingle}}" hint-placeholder-val="{{ false }}">
+<label for="tdate" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Date</label>
+<input id="tdate" type="date" value="{{dateVal}}" onChange="{{setDate}}" style="{{t.input}}height: 38px; padding: 0 10px;">
+</sc-if>
+<sc-if value="{{isRange}}" hint-placeholder-val="{{ false }}">
+<label for="tstart" style="font-size: 14px; color: {{t.muted}}">From</label>
+<input id="tstart" type="date" value="{{startVal}}" onChange="{{setStart}}" style="{{t.input}}height: 38px; padding: 0 10px;">
+<label for="tend" style="font-size: 14px; color: {{t.muted}}">to</label>
+<input id="tend" type="date" value="{{endVal}}" min="{{startVal}}" onChange="{{setEnd}}" style="{{t.input}}height: 38px; padding: 0 10px;">
+</sc-if>
+<sc-if value="{{hasDateState}}" hint-placeholder-val="{{ false }}"><span style="{{t.pill}}background: {{dateStateBg}};">{{dateStateLabel}}</span></sc-if>
+</div>
+<label for="tdesc" style="font-size: 14px; color: {{t.muted}}">Working notes</label>
+<textarea id="tdesc" rows="5" value="{{cur.desc}}" onChange="{{setDesc}}" placeholder="What this task is, what you tried" style="{{t.input}}height: auto; line-height: 1.5; resize: vertical; width: 100%;"></textarea>
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<button type="button" onClick="{{addToToday}}" style="{{planStyle}}">{{planLabel}}</button>
+<button type="button" onClick="{{removeTask}}" style="{{t.btnO}}">Delete task</button>
+</div>
+</section>
+
+<section style="{{t.card}}display: flex; flex-direction: column; gap: 4px">
+<h2 style="{{t.h2}}margin-bottom: 12px;">Progress log</h2>
+<form onSubmit="{{addLog}}" style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px">
+<label for="logtext" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Progress update</label>
+<input id="logtext" type="text" value="{{logText}}" onChange="{{onLogText}}" placeholder="What did you do or find? Mention #TASK-123 to link" style="{{t.input}}flex: 1 1 260px; min-width: 0;">
+<button type="submit" style="{{t.btnP}}">Log progress</button>
+</form>
+<sc-for list="{{logRows}}" as="g" hint-placeholder-count="2">
+<div style="display: flex; align-items: flex-start; gap: 14px; padding: 14px 0; {{t.row}}">
+<span style="flex: 0 0 120px; font-size: 13px; color: {{t.muted}}; padding-top: 2px">{{g.when}}</span>
+<span style="flex: 1 1 auto; min-width: 0; font-size: 16px; line-height: 1.45"><sc-if value="{{g.hasTag}}" hint-placeholder-val="{{ false }}"><span style="{{t.pill}}background: {{g.tagBg}}; margin-right: 8px; display: inline-block; vertical-align: 1px;">{{g.tag}}</span></sc-if><sc-for list="{{g.segs}}" as="s" hint-placeholder-count="1"><sc-if value="{{s.isTask}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{s.go}}" style="background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer">{{s.text}}</button></sc-if><sc-if value="{{s.isPlain}}" hint-placeholder-val="{{ true }}"><span>{{s.text}}</span></sc-if></sc-for></span>
+<button type="button" aria-label="Delete this log entry" onClick="{{g.remove}}" style="width: 36px; height: 36px; border: 0; border-radius: 9999px; background: transparent; color: {{t.muted}}; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</div>
+</sc-for>
+<sc-if value="{{noLogs}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 15px; color: {{t.muted}}">No progress logged yet. Add the first entry above.</p></sc-if>
+</section>
+
+<section style="{{t.card}}display: flex; flex-direction: column; gap: 4px">
+<h2 style="{{t.h2}}margin-bottom: 12px;">Doubts on this task</h2>
+<sc-for list="{{doubtRows}}" as="x" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 12px; padding: 14px 0; {{t.row}}">
+<span style="flex-grow: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 500">{{x.text}}</span><span style="font-size: 14px; color: {{t.muted}}">{{x.meta}}</span></span>
+<span style="{{t.pill}}background: {{x.pillBg}};">{{x.status}}</span>
+<button type="button" onClick="{{x.flip}}" style="{{t.btnO}}height: 36px; padding: 0 14px; font-size: 14px;">{{x.flipLabel}}</button>
+</div>
+</sc-for>
+<sc-if value="{{noDoubts}}" hint-placeholder-val="{{ false }}"><p style="margin: 0 0 8px; font-size: 15px; color: {{t.muted}}">No doubts yet.</p></sc-if>
+<form onSubmit="{{addDoubt}}" style="display: flex; flex-wrap: wrap; gap: 8px; padding-top: 14px; {{t.row}}">
+<label for="dtext" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">New doubt</label>
+<input id="dtext" type="text" value="{{dText}}" onChange="{{onDText}}" placeholder="What are you unsure about?" style="{{t.input}}flex: 2 1 220px; min-width: 0;">
+<label for="dto" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Ask whom</label>
+<input id="dto" type="text" value="{{dTo}}" onChange="{{onDTo}}" placeholder="Ask whom (Ravi, Priya)" style="{{t.input}}flex: 1 1 160px; min-width: 0;">
+<label style="display: flex; gap: 8px; align-items: center; font-size: 15px"><input type="checkbox" checked="{{dLearning}}" onChange="{{onDLearning}}" style="width: 18px; height: 18px; margin: 0; accent-color: {{t.btn}}">Learning</label>
+<button type="submit" style="{{t.btnP}}">Add doubt</button>
+</form>
+</section>
+
+<section style="{{t.card}}display: flex; flex-direction: column; gap: 4px">
+<h2 style="{{t.h2}}margin-bottom: 12px;">Canvas boards</h2>
+<sc-for list="{{boardRows}}" as="b" hint-placeholder-count="1">
+<div style="display: flex; align-items: center; gap: 12px; padding: 14px 0; {{t.row}}"><span style="flex-grow: 1; font-size: 16px; font-weight: 500">{{b.name}}</span><a href="Canvas.dc.html" onClick="{{b.go}}" style="{{t.btnO}}height: 36px; padding: 0 14px; font-size: 14px; color: inherit; text-decoration: none;">Open board</a></div>
+</sc-for>
+<sc-if value="{{noBoards}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 15px; color: {{t.muted}}">No board linked. Link one from the Canvas page.</p></sc-if>
+</section>
+
+<section style="{{t.card}}display: flex; flex-direction: column; gap: 12px">
+<h2 style="{{t.h2}}">Notes and details</h2>
+<form onSubmit="{{addNote}}" style="display: flex; flex-direction: column; gap: 8px">
+<label for="nntitle" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Note title</label>
+<input id="nntitle" type="text" value="{{nTitle}}" onChange="{{onNTitle}}" placeholder="Note title" style="{{t.input}}width: 100%;">
+<label for="nnbody" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Note details</label>
+<textarea id="nnbody" rows="3" value="{{nBody}}" onChange="{{onNBody}}" placeholder="Details worth keeping for this task" style="{{t.input}}height: auto; line-height: 1.5; resize: vertical; width: 100%;"></textarea>
+<div><button type="submit" style="{{t.btnP}}">Add note</button></div>
+</form>
+<sc-for list="{{noteRows}}" as="n" hint-placeholder-count="2">
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 12px; background: {{t.soft}}; border: 1px solid {{t.hair}}">
+<label for="{{n.titleId}}" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Title</label>
+<input id="{{n.titleId}}" type="text" value="{{n.title}}" onChange="{{n.setTitle}}" style="{{t.input}}height: 40px; font-weight: 500; width: 100%;">
+<label for="{{n.bodyId}}" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Details</label>
+<textarea id="{{n.bodyId}}" rows="3" value="{{n.body}}" onChange="{{n.setBody}}" style="{{t.input}}height: auto; line-height: 1.5; resize: vertical; width: 100%;"></textarea>
+<div style="display: flex; gap: 8px"><a href="Notes.dc.html" onClick="{{n.go}}" style="{{t.btnO}}height: 36px; padding: 0 14px; font-size: 14px; color: inherit; text-decoration: none;">Open in library</a><button type="button" onClick="{{n.remove}}" style="{{t.btnO}}height: 36px; padding: 0 14px; font-size: 14px;">Delete</button></div>
+</div>
+</sc-for>
+<sc-if value="{{noNotes}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 15px; color: {{t.muted}}">No notes on this task yet.</p></sc-if>
+</section>
+
+</div>
+</sc-if>
+<sc-if value="{{noTask}}" hint-placeholder-val="{{ false }}">
+<p style="flex: 2 1 460px; margin: 0; font-size: 16px; color: {{t.muted}}">No tasks yet. Add one on the left.</p>
+</sc-if>
+</div>
+</sc-if>
+
+</main>
+
+<sc-if value="{{capOpen}}" hint-placeholder-val="{{ false }}">
+<div class="modal-overlay" onMouseDown="{{closeCap}}">
+<div class="modal-dialog" role="dialog" aria-modal="true" aria-label="Quick capture and search" onMouseDown="{{stopClick}}" onKeyDown="{{dialogKey}}" style="{{t.card}}display: flex; flex-direction: column; gap: 14px;">
+<div style="display: flex; gap: 8px">
+<sc-for list="{{capTabs}}" as="x" hint-placeholder-count="2"><button type="button" aria-pressed="{{x.on}}" onClick="{{x.pick}}" style="{{x.style}}">{{x.label}}</button></sc-for>
+<div style="flex-grow: 1"></div>
+<button type="button" onClick="{{closeCap}}" style="{{t.btnO}}height: 36px; padding: 0 14px; font-size: 14px;">Close</button>
+</div>
+<sc-if value="{{isCapture}}" hint-placeholder-val="{{ true }}">
+<form onSubmit="{{submitCap}}" style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{capKinds}}" as="k" hint-placeholder-count="5"><button type="button" aria-pressed="{{k.on}}" onClick="{{k.pick}}" style="{{k.style}}">{{k.label}}</button></sc-for>
+</div>
+<label for="captext" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Text</label>
+<input id="captext" type="text" autoFocus="{{capYes}}" value="{{capText}}" onChange="{{onCapText}}" placeholder="{{capPlaceholder}}" style="{{t.input}}width: 100%;">
+<sc-if value="{{showTo}}" hint-placeholder-val="{{ true }}"><input type="text" aria-label="{{capToLabel}}" value="{{capTo}}" onChange="{{onCapTo}}" placeholder="{{capToPlaceholder}}" style="{{t.input}}width: 100%;"></sc-if>
+<sc-if value="{{showTask}}" hint-placeholder-val="{{ true }}">
+<select aria-label="Task" value="{{capTask}}" onChange="{{onCapTask}}" style="{{t.input}}width: 100%;">
+<option value="">No task</option>
+<sc-for list="{{capTaskOpts}}" as="o" hint-placeholder-count="3"><option value="{{o.id}}">{{o.label}}</option></sc-for>
+</select>
+</sc-if>
+<sc-if value="{{showLearning}}" hint-placeholder-val="{{ true }}"><label style="display: flex; gap: 8px; align-items: center; font-size: 15px"><input type="checkbox" checked="{{capLearning}}" onChange="{{onCapLearning}}" style="width: 18px; height: 18px; margin: 0; accent-color: {{t.btn}}">Learning question</label></sc-if>
+<div style="display: flex; align-items: center; gap: 12px"><button type="submit" style="{{t.btnP}}">Add</button><span aria-live="polite" style="font-size: 14px; color: {{t.muted}}">{{capMsg}}</span></div>
+</form>
+</sc-if>
+<sc-if value="{{isSearch}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<input type="text" aria-label="Search" autoFocus="{{capYes}}" value="{{searchQ}}" onChange="{{onSearchQ}}" placeholder="Search tasks, logs, doubts, notes and boards" style="{{t.input}}width: 100%;">
+<div style="display: flex; flex-direction: column; max-height: 320px; overflow-y: auto">
+<sc-for list="{{results}}" as="r" hint-placeholder-count="3">
+<a href="{{r.href}}" onClick="{{r.go}}" style="display: flex; gap: 12px; align-items: center; padding: 12px 0; color: {{t.ink}}; {{t.row}}"><span style="{{t.pill}}background: {{t.chip}}; color: {{t.ink}};">{{r.kind}}</span><span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 500">{{r.title}}</span><span style="font-size: 13px; color: {{t.muted}}">{{r.sub}}</span></span></a>
+</sc-for>
+<sc-if value="{{noResults}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 8px 0; font-size: 15px; color: {{t.muted}}">No matches.</p></sc-if>
+</div>
+</div>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+</div>
+</script>
+<script>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { sel: '', newTitle: '', dText: '', dTo: '', dLearning: false, logText: '', nTitle: '', nBody: '', view: 'board', over: '' };
+this.dragId = '';
+}
+applyStatus(task, status) {
+const id = task.id;
+/* look the task up again: the data may be reloaded while a dialog is open */
+const apply = (reason) => {
+const d = WD.load();
+const cur = d.tasks.find((x) => x.id === id);
+if (!cur) return;
+if (reason) cur.logs.unshift({ id: WD.uid('l'), at: new Date().toISOString(), text: reason, tag: 'Blocked' });
+WD.setTaskStatus(d, cur, status);
+this.commit();
+};
+if (status === 'blocked' && task.status !== 'blocked') {
+WD.askReason({ title: 'Why is this task blocked?', message: task.id + ' ' + task.title, confirmLabel: 'Mark as blocked', placeholder: 'What is blocking it, or who are you waiting for?' }).then((reason) => {
+if (reason === null) { this.forceUpdate(); return; }
+apply(reason);
+});
+return;
+}
+apply('');
+}
+componentDidMount() {
+const f = WD.takeFocus('task');
+if (f) this.setState({ sel: f.id, view: 'list' });
+WD.onChange(() => this.forceUpdate());
+}
+commit() {
+WD.save();
+this.forceUpdate();
+}
+renderVals() {
+const self = this;
+const d = WD.load();
+const dark = WD.isDark(d, this.props);
+const t = WD.theme(dark);
+/* half-typed entries belong to the task they were typed on */
+const noDrafts = { dText: '', dTo: '', dLearning: false, logText: '', nTitle: '', nBody: '' };
+const selId = (d.tasks.some((x) => x.id === this.state.sel) ? this.state.sel : '') || (d.tasks[0] || {}).id;
+const cur = d.tasks.find((x) => x.id === selId) || null;
+const taskRows = d.tasks.map((x) => ({
+id: x.id + (WD.taskDates(x).text ? ' · ' + WD.taskDates(x).text + (WD.taskDates(x).state === 'overdue' ? ' (overdue)' : '') : ''),
+title: x.title,
+status: WD.STATUS_LABEL[x.status],
+pillBg: WD.PILL[x.status],
+current: x.id === selId ? 'true' : 'false',
+bg: x.id === selId ? t.hairSoft : 'transparent',
+pick: () => self.setState(Object.assign({ sel: x.id }, noDrafts))
+}));
+const view = this.state.view;
+const onS = 'height: 40px; padding: 0 20px; border-radius: 9999px; border: 0; background: ' + t.btn + '; color: ' + t.btnInk + '; font-family: Inter, sans-serif; font-size: 15px; font-weight: 500; cursor: pointer;';
+const viewTabs = [['board', 'Board'], ['list', 'List']].map((v) => ({ label: v[1], on: view === v[0], style: view === v[0] ? onS : t.btnO, pick: () => self.setState({ view: v[0] }) }));
+const colDefs = [['todo', 'To do'], ['in-progress', 'In progress'], ['blocked', 'Blocked'], ['done', 'Done']];
+const columns = colDefs.map((c) => {
+const items = d.tasks.filter((x) => x.status === c[0]);
+return {
+label: c[1],
+pillBg: WD.PILL[c[0]],
+count: items.length,
+bg: self.state.over === c[0] ? t.hairSoft : t.soft,
+empty: items.length === 0,
+over: (ev) => { ev.preventDefault(); if (self.state.over !== c[0]) self.setState({ over: c[0] }); },
+drop: (ev) => {
+ev.preventDefault();
+const task = d.tasks.find((x) => x.id === self.dragId);
+self.dragId = '';
+self.setState({ over: '' });
+if (task && task.status !== c[0]) self.applyStatus(task, c[0]);
+},
+cards: items.map((x) => {
+const nd = d.doubts.filter((y) => y.task === x.id && y.status === 'open').length;
+return {
+title: x.title,
+meta: x.id + (nd ? ', ' + nd + ' open ' + (nd === 1 ? 'doubt' : 'doubts') : '') + (WD.taskDates(x).text ? ' · ' + WD.taskDates(x).text + (WD.taskDates(x).state === 'overdue' ? ' (overdue)' : '') : ''),
+status: x.status,
+moveLabel: 'Move ' + x.title + ' to',
+dragStart: (ev) => { self.dragId = x.id; try { ev.dataTransfer.setData('text/plain', x.id); ev.dataTransfer.effectAllowed = 'move'; } catch (err) {} },
+dragEnd: () => { self.dragId = ''; if (self.state.over) self.setState({ over: '' }); },
+move: (ev) => { self.applyStatus(x, ev.target.value); },
+open: () => self.setState(Object.assign({ sel: x.id, view: 'list' }, noDrafts))
+};
+})
+};
+});
+const base = { viewTabs, columns, isBoard: view === 'board', isList: view === 'list', t, dark, nav: WD.nav('Task.dc.html', t), themeLabel: dark ? 'Light mode' : 'Dark mode', toggleDark: () => { d.dark = !dark; WD.save(); self.forceUpdate(); }, taskRows, hasTask: !!cur, noTask: !cur, newTitle: this.state.newTitle, onNewTitle: (e) => self.setState({ newTitle: e.target.value }) };
+base.addTask = (e) => {
+if (e && e.preventDefault) e.preventDefault();
+const v = self.state.newTitle.trim();
+if (!v) return;
+const id = WD.nextTaskId(d);
+d.tasks.push({ id, title: v, status: 'todo', link: '', desc: '', createdAt: new Date().toISOString(), logs: [] });
+self.setState({ newTitle: '', sel: id });
+self.commit();
+};
+if (!cur) return Object.assign(base, WD.captureVals(self, d, t));
+const doubts = d.doubts.filter((x) => x.task === cur.id);
+const doubtRows = doubts.map((x) => ({
+text: x.text,
+meta: (x.askedTo.length ? 'Asked to ' + x.askedTo.join(', ') : 'Not asked yet') + ', ' + WD.ageLabel(x.askedAt) + (x.learning ? ', learning' : ''),
+status: x.status === 'open' ? 'Open' : 'Answered',
+pillBg: WD.PILL[x.status],
+flipLabel: x.status === 'open' ? 'Mark answered' : 'Reopen',
+flip: () => { x.status = x.status === 'open' ? 'answered' : 'open'; self.commit(); }
+}));
+const notes = d.notes.filter((x) => x.task === cur.id);
+const tk = WD.todayKey();
+const inPlan = d.plan.some((p) => p.task === cur.id && p.date === tk);
+return Object.assign(base, WD.captureVals(self, d, t), {
+cur,
+setTitle: (e) => { cur.title = e.target.value; self.commit(); },
+setStatus: (e) => { self.applyStatus(cur, e.target.value); },
+setLink: (e) => { cur.link = e.target.value; self.commit(); },
+setDesc: (e) => { cur.desc = e.target.value; self.commit(); },
+planLabel: inPlan ? 'Move out of today’s plan' : 'Add to today',
+planStyle: inPlan ? t.btnO : t.btnP,
+addToToday: () => {
+if (!inPlan) { d.plan.push({ id: WD.uid('p'), title: cur.title, task: cur.id, done: false, date: tk }); self.commit(); return; }
+WD.askReason({ title: 'Move out of today’s plan', message: cur.id + ' ' + cur.title, confirmLabel: 'Move out', placeholder: 'Why is this not getting done today?' }).then((reason) => {
+if (reason === null) return;
+const now = WD.load();
+const task = now.tasks.find((x) => x.id === cur.id);
+if (task) task.logs.unshift({ id: WD.uid('l'), at: new Date().toISOString(), text: reason, tag: 'Moved out of today' });
+now.plan = now.plan.filter((p) => !(p.task === cur.id && p.date === tk));
+self.commit();
+});
+},
+dateModes: [['none', 'No date'], ['single', 'Date'], ['range', 'Range']].map((m) => ({ label: m[1], on: (cur.dateMode || 'none') === m[0], style: (cur.dateMode || 'none') === m[0] ? t.btnP + t.btnS : t.btnO + t.btnS, pick: () => {
+if ((cur.dateMode || 'none') === m[0]) return;
+cur.dateMode = m[0];
+if (m[0] === 'none') { cur.date = ''; cur.start = ''; cur.end = ''; }
+if (m[0] === 'single') { cur.date = cur.date || cur.start || tk; cur.start = ''; cur.end = ''; }
+if (m[0] === 'range') { cur.start = cur.start || cur.date || tk; cur.end = cur.end || cur.start; cur.date = ''; }
+self.commit();
+} })),
+isSingle: cur.dateMode === 'single',
+isRange: cur.dateMode === 'range',
+dateVal: cur.date || '',
+startVal: cur.start || '',
+endVal: cur.end || '',
+setDate: (e) => { cur.date = e.target.value; self.commit(); },
+setStart: (e) => { cur.start = e.target.value; if (cur.start && (!cur.end || cur.end < cur.start)) cur.end = cur.start; self.commit(); },
+setEnd: (e) => { cur.end = e.target.value; if (cur.end && cur.start && cur.end < cur.start) cur.end = cur.start; self.commit(); },
+hasDateState: !!WD.taskDates(cur).label,
+dateStateLabel: WD.taskDates(cur).label,
+dateStateBg: WD.taskDates(cur).state === 'overdue' ? '#f4c5a8' : WD.taskDates(cur).state === 'today' ? '#a8c8e8' : '#a7e5d3',
+removeTask: () => {
+WD.confirm({ title: 'Delete this task?', message: cur.id + ' ' + cur.title + '. Its progress log is deleted too. Linked doubts, notes and boards are kept.' }).then((yes) => {
+if (!yes) return;
+WD.removeTask(WD.load(), cur.id);
+self.setState(Object.assign({ sel: '' }, noDrafts));
+self.commit();
+});
+},
+doubtRows,
+noDoubts: doubtRows.length === 0,
+dText: this.state.dText,
+dTo: this.state.dTo,
+onDText: (e) => self.setState({ dText: e.target.value }),
+onDTo: (e) => self.setState({ dTo: e.target.value }),
+dLearning: this.state.dLearning,
+onDLearning: (e) => self.setState({ dLearning: e.target.checked }),
+addDoubt: (e) => {
+if (e && e.preventDefault) e.preventDefault();
+const v = self.state.dText.trim();
+if (!v) return;
+const people = WD.people(self.state.dTo);
+d.doubts.unshift({ id: WD.uid('d'), text: v, task: cur.id, learning: self.state.dLearning, askedTo: people, status: 'open', answer: '', askedAt: new Date().toISOString() });
+self.setState({ dText: '', dTo: '', dLearning: false });
+self.commit();
+},
+noteRows: notes.map((n) => ({
+title: n.title,
+body: n.body,
+titleId: 'nt-' + n.id,
+bodyId: 'nb-' + n.id,
+setTitle: (e) => { n.title = e.target.value; self.commit(); },
+setBody: (e) => { n.body = e.target.value; self.commit(); },
+go: () => WD.setFocus('notes', n.id),
+remove: () => { WD.confirm({ title: 'Delete this note?', message: n.title }).then((yes) => { if (!yes) return; const now = WD.load(); now.notes = now.notes.filter((x) => x.id !== n.id); self.commit(); }); }
+})),
+noNotes: notes.length === 0,
+nTitle: this.state.nTitle,
+nBody: this.state.nBody,
+onNTitle: (e) => self.setState({ nTitle: e.target.value }),
+onNBody: (e) => self.setState({ nBody: e.target.value }),
+addNote: (e) => {
+if (e && e.preventDefault) e.preventDefault();
+const title = self.state.nTitle.trim();
+const body = self.state.nBody.trim();
+if (!title && !body) return;
+d.notes.unshift({ id: WD.uid('n'), title: title || 'Untitled note', tags: [], task: cur.id, pinned: false, body, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
+self.setState({ nTitle: '', nBody: '' });
+self.commit();
+},
+logText: this.state.logText,
+onLogText: (e) => self.setState({ logText: e.target.value }),
+logRows: (cur.logs || []).map((g) => ({
+when: WD.fmtDateTime(g.at),
+hasTag: !!g.tag,
+tag: g.tag || '',
+tagBg: WD.TAG_BG[g.tag] || '#e7e5e4',
+segs: WD.segs(g.text).map((q) => ({ text: q.kind === 'task' ? '#' + q.text : q.text, isTask: q.kind === 'task', isPlain: q.kind !== 'task', go: () => self.setState({ sel: q.ref, view: 'list' }) })),
+remove: () => { WD.confirm({ title: 'Delete this log entry?', message: g.text }).then((yes) => { if (!yes) return; const task = WD.load().tasks.find((x) => x.id === cur.id); if (task) task.logs = task.logs.filter((x) => x.id !== g.id); self.commit(); }); }
+})),
+noLogs: !(cur.logs && cur.logs.length),
+boardRows: d.boards.filter((b) => b.task === cur.id).map((b) => ({ name: b.name, go: () => WD.setFocus('canvas', b.id) })),
+noBoards: !d.boards.some((b) => b.task === cur.id),
+addLog: (e) => {
+if (e && e.preventDefault) e.preventDefault();
+const v = self.state.logText.trim();
+if (!v) return;
+if (!cur.logs) cur.logs = [];
+cur.logs.unshift({ id: WD.uid('l'), at: new Date().toISOString(), text: v });
+self.setState({ logText: '' });
+self.commit();
+}
+});
+}
+}
+</script>
+</body>
+</html>

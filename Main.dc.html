@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>html{background:#f5f5f5}html.wd-dark{background:#0c0a09}body{background:transparent}@view-transition{navigation:auto}</style>
+<script>try{var __s=JSON.parse(localStorage.getItem('dayplait-store-v1')||'null');if(__s&&__s.dark)document.documentElement.className='wd-dark'}catch(e){}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/svg+xml" href="./app-icon.svg">
+<link rel="stylesheet" href="./responsive.css">
+<title>Dayplait: Today</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/dc.js"></script>
+<script type="module" src="./tauri-bridge.js"></script>
+<script src="./store.js"></script>
+<link rel="stylesheet" href="./fonts/ui/ui.css">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+</style>
+</head>
+<body>
+<div id="wd-root"></div>
+<script type="text/x-wd-template" id="wd-template">
+<div class="app-shell" tabIndex="-1" onKeyDown="{{rootKey}}" style="font-family: Inter, sans-serif; letter-spacing: 0.15px; {{t.root}}">
+
+<nav class="app-nav" aria-label="Workspace" style="border-right: 1px solid {{t.hair}};">
+<div class="brand-title"><img src="./app-icon.svg" alt="" width="30" height="30">Dayplait</div>
+<div class="nav-links">
+<sc-for list="{{nav}}" as="n" hint-placeholder-count="6"><a href="{{n.href}}" style="{{n.style}}box-sizing: border-box;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.d}}"></path></svg>{{n.label}}</a></sc-for>
+</div>
+<div class="nav-spacer"></div>
+<div class="nav-footer">
+<button type="button" onClick="{{openCap}}" style="{{t.btnP}}">Quick capture</button>
+<button type="button" onClick="{{openSearch}}" style="{{t.btnO}}">Search</button>
+<div class="nav-hint" style="color: {{t.muted}}">Ctrl or Cmd + K to capture</div>
+<button type="button" onClick="{{toggleDark}}" aria-pressed="{{dark}}" style="{{t.btnO}}">{{themeLabel}}</button>
+</div>
+</nav>
+
+<main class="app-main" style="gap: 28px;">
+
+<header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="{{t.eyebrow}}">Today</span>
+<h1 style="{{t.h1}}">{{dateLabel}}</h1>
+</div>
+<button type="button" onClick="{{autoFill}}" style="{{t.btnO}}">Fill from in-progress tasks</button>
+</header>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+
+<div style="flex: 2 1 440px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+
+<section style="{{t.card}}position: relative; overflow: hidden; padding-bottom: 12px">
+<div aria-hidden="true" style="position: absolute; top: -90px; right: -70px; width: 300px; height: 300px; border-radius: 50%; background: radial-gradient(circle, #c8b8e0 0%, #a8c8e8 40%, rgba(168,200,232,0) 70%); opacity: {{orb}}"></div>
+<div style="position: relative; display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px">
+<h2 style="{{t.h2}}">Today's plan</h2>
+<span style="font-size: 14px; color: {{t.muted}}">{{summary}}</span>
+</div>
+<ul style="position: relative; list-style: none; margin: 0; padding: 0">
+<sc-for list="{{planRows}}" as="p" hint-placeholder-count="4">
+<li style="display: flex; align-items: center; gap: 8px 12px; padding: 10px 0; {{t.row}}">
+<input type="checkbox" aria-label="{{p.title}}" checked="{{p.done}}" onChange="{{p.toggle}}" style="width: 18px; height: 18px; margin: 0; accent-color: {{t.btn}}; flex-shrink: 0">
+<span style="flex: 1 1 auto; min-width: 0; font-size: 16px; {{p.titleStyle}}">{{p.title}}</span>
+<div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0">
+<span style="font-size: 13px; color: {{t.muted}}">{{p.tag}}</span>
+<span style="{{t.pill}}background: {{p.pillBg}};">{{p.pillLabel}}</span>
+<button type="button" aria-label="Move up" onClick="{{p.up}}" style="width: 32px; height: 32px; border: 0; border-radius: 9999px; background: transparent; color: {{t.body}}; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"></path></svg></button>
+<button type="button" aria-label="Move down" onClick="{{p.down}}" style="width: 32px; height: 32px; border: 0; border-radius: 9999px; background: transparent; color: {{t.body}}; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+<button type="button" aria-label="{{p.removeLabel}}" title="{{p.removeLabel}}" onClick="{{p.remove}}" style="width: 32px; height: 32px; border: 0; border-radius: 9999px; background: transparent; color: {{t.muted}}; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</div>
+</li>
+</sc-for>
+</ul>
+<sc-if value="{{noPlan}}" hint-placeholder-val="{{ false }}"><p style="position: relative; margin: 0; padding: 14px 0; font-size: 15px; color: {{t.muted}}">Nothing planned. Add a task below or fill from in-progress tasks.</p></sc-if>
+</section>
+
+<section style="{{t.card}}display: flex; flex-direction: column; gap: 10px">
+<h2 style="{{t.h2}}">Add to today</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{pickable}}" as="k" hint-placeholder-count="2"><button type="button" onClick="{{k.add}}" style="{{t.btnO}}height: auto; min-height: 40px; padding: 6px 16px; gap: 8px;"><span style="font-size: 14px">{{k.title}}</span><span style="font-size: 12px; color: {{t.muted}}">{{k.id}}</span></button></sc-for>
+</div>
+<sc-if value="{{noPick}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 15px; color: {{t.muted}}">All your open tasks are already planned.</p></sc-if>
+<form onSubmit="{{addUnplanned}}" style="display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px; {{t.row}}">
+<label for="utitle" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">What came up</label>
+<input id="utitle" type="text" value="{{uTitle}}" onChange="{{onUTitle}}" placeholder="Something off the plan came up" style="{{t.input}}flex: 2 1 220px; min-width: 0;">
+<label for="ureason" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Reason</label>
+<select id="ureason" value="{{uReason}}" onChange="{{onUReason}}" style="{{t.input}}flex: 1 1 140px;">
+<option value="Urgent">Urgent bug</option>
+<option value="Meeting">Meeting</option>
+<option value="Helping someone">Helping someone</option>
+<option value="Other">Other</option>
+</select>
+<button type="submit" style="{{t.btnP}}">Add unplanned</button>
+</form>
+</section>
+
+<section style="{{t.card}}display: flex; flex-direction: column; gap: 10px">
+<h2 style="{{t.h2}}">Day log</h2>
+<label for="log" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Day log</label>
+<textarea id="log" rows="4" value="{{log}}" onChange="{{onLog}}" placeholder="What happened today, what to remember tomorrow" style="{{t.input}}height: auto; line-height: 1.5; resize: vertical; width: 100%;"></textarea>
+</section>
+</div>
+
+<div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+
+<section style="{{t.card}}display: flex; flex-direction: column; gap: 4px">
+<h2 style="{{t.h2}}">Waiting on</h2>
+<span style="font-size: 14px; color: {{t.muted}}; margin-bottom: 12px">{{openCount}} open{{staleNote}}</span>
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+<a href="Doubts.dc.html" style="display: flex; align-items: center; gap: 12px; padding: 12px 0; color: inherit; text-decoration: none; {{t.row}}">
+<span style="width: 32px; height: 32px; border-radius: 9999px; background: {{t.chip}}; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; color: {{t.ink}}">{{g.initial}}</span>
+<span style="flex-grow: 1; display: flex; flex-direction: column"><span style="font-size: 16px; font-weight: 500; color: {{t.ink}}">{{g.name}}</span><span style="font-size: 14px; color: {{t.muted}}">{{g.sub}}</span></span>
+<sc-if value="{{g.stale}}" hint-placeholder-val="{{ false }}"><span style="{{t.pill}}background: #f4c5a8;">Nudge</span></sc-if>
+<span style="font-size: 16px; font-weight: 500; color: {{t.ink}}">{{g.count}}</span>
+</a>
+</sc-for>
+<sc-if value="{{noGroups}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 15px; color: {{t.muted}}">Nothing pending from anyone.</p></sc-if>
+</section>
+
+<section style="{{t.card}}display: flex; flex-direction: column; gap: 10px">
+<h2 style="{{t.h2}}">Standup summary</h2>
+<p style="margin: 0; font-size: 14px; color: {{t.muted}}">Builds yesterday, today and blockers from your plan, logs and doubts.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+<button type="button" onClick="{{makeStandup}}" style="{{t.btnP}}">Generate</button>
+<div style="position: relative; display: inline-flex">
+<button type="button" onClick="{{toggleStandupMenu}}" style="{{t.dotBtn}}" aria-label="More standup actions">⋯</button>
+<sc-if value="{{standupMenuOpen}}" hint-placeholder-val="{{ false }}">
+<div onClick="{{closeStandupMenu}}" style="{{t.ctxBackdrop}}"></div>
+<div style="{{t.ctxMenu}}">
+<button type="button" onClick="{{copyStandup}}" style="{{t.ctxItem}}">Copy to clipboard</button>
+</div>
+</sc-if>
+</div>
+</div>
+<label for="standup" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Standup text</label>
+<textarea id="standup" rows="10" value="{{standup}}" onChange="{{onStandup}}" placeholder="Press Generate" style="{{t.input}}height: auto; line-height: 1.5; resize: vertical; width: 100%; font-size: 14px;"></textarea>
+<span aria-live="polite" style="font-size: 14px; color: {{t.muted}}; min-height: 18px">{{copied}}</span>
+</section>
+
+<section style="{{t.card}}display: flex; flex-direction: column; gap: 4px">
+<h2 style="{{t.h2}}margin-bottom: 12px;">Recent notes</h2>
+<sc-for list="{{recent}}" as="n" hint-placeholder-count="3">
+<a href="Notes.dc.html" onClick="{{n.go}}" style="display: flex; align-items: center; gap: 12px; padding: 12px 0; color: inherit; text-decoration: none; {{t.row}}"><span style="flex-grow: 1; font-size: 16px; font-weight: 500; color: {{t.ink}}">{{n.title}}</span><span style="font-size: 13px; color: {{t.muted}}">{{n.when}}</span></a>
+</sc-for>
+</section>
+</div>
+</div>
+
+</main>
+
+<sc-if value="{{capOpen}}" hint-placeholder-val="{{ false }}">
+<div class="modal-overlay" onMouseDown="{{closeCap}}">
+<div class="modal-dialog" role="dialog" aria-modal="true" aria-label="Quick capture and search" onMouseDown="{{stopClick}}" onKeyDown="{{dialogKey}}" style="{{t.card}}display: flex; flex-direction: column; gap: 14px;">
+<div style="display: flex; gap: 8px">
+<sc-for list="{{capTabs}}" as="x" hint-placeholder-count="2"><button type="button" aria-pressed="{{x.on}}" onClick="{{x.pick}}" style="{{x.style}}">{{x.label}}</button></sc-for>
+<div style="flex-grow: 1"></div>
+<button type="button" onClick="{{closeCap}}" style="{{t.btnO}}height: 36px; padding: 0 14px; font-size: 14px;">Close</button>
+</div>
+<sc-if value="{{isCapture}}" hint-placeholder-val="{{ true }}">
+<form onSubmit="{{submitCap}}" style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{capKinds}}" as="k" hint-placeholder-count="5"><button type="button" aria-pressed="{{k.on}}" onClick="{{k.pick}}" style="{{k.style}}">{{k.label}}</button></sc-for>
+</div>
+<label for="captext" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Text</label>
+<input id="captext" type="text" autoFocus="{{capYes}}" value="{{capText}}" onChange="{{onCapText}}" placeholder="{{capPlaceholder}}" style="{{t.input}}width: 100%;">
+<sc-if value="{{showTo}}" hint-placeholder-val="{{ true }}"><input type="text" aria-label="{{capToLabel}}" value="{{capTo}}" onChange="{{onCapTo}}" placeholder="{{capToPlaceholder}}" style="{{t.input}}width: 100%;"></sc-if>
+<sc-if value="{{showTask}}" hint-placeholder-val="{{ true }}">
+<select aria-label="Task" value="{{capTask}}" onChange="{{onCapTask}}" style="{{t.input}}width: 100%;">
+<option value="">No task</option>
+<sc-for list="{{capTaskOpts}}" as="o" hint-placeholder-count="3"><option value="{{o.id}}">{{o.label}}</option></sc-for>
+</select>
+</sc-if>
+<sc-if value="{{showLearning}}" hint-placeholder-val="{{ true }}"><label style="display: flex; gap: 8px; align-items: center; font-size: 15px"><input type="checkbox" checked="{{capLearning}}" onChange="{{onCapLearning}}" style="width: 18px; height: 18px; margin: 0; accent-color: {{t.btn}}">Learning question</label></sc-if>
+<div style="display: flex; align-items: center; gap: 12px"><button type="submit" style="{{t.btnP}}">Add</button><span aria-live="polite" style="font-size: 14px; color: {{t.muted}}">{{capMsg}}</span></div>
+</form>
+</sc-if>
+<sc-if value="{{isSearch}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<input type="text" aria-label="Search" autoFocus="{{capYes}}" value="{{searchQ}}" onChange="{{onSearchQ}}" placeholder="Search tasks, logs, doubts, notes and boards" style="{{t.input}}width: 100%;">
+<div style="display: flex; flex-direction: column; max-height: 320px; overflow-y: auto">
+<sc-for list="{{results}}" as="r" hint-placeholder-count="3">
+<a href="{{r.href}}" onClick="{{r.go}}" style="display: flex; gap: 12px; align-items: center; padding: 12px 0; color: {{t.ink}}; {{t.row}}"><span style="{{t.pill}}background: {{t.chip}}; color: {{t.ink}};">{{r.kind}}</span><span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 500">{{r.title}}</span><span style="font-size: 13px; color: {{t.muted}}">{{r.sub}}</span></span></a>
+</sc-for>
+<sc-if value="{{noResults}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 8px 0; font-size: 15px; color: {{t.muted}}">No matches.</p></sc-if>
+</div>
+</div>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+</div>
+</script>
+<script>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { uTitle: '', uReason: 'Urgent', standup: '', copied: '', standupMenu: false };
+}
+componentDidMount() {
+WD.onChange(() => this.forceUpdate());
+}
+commit() {
+WD.save();
+this.forceUpdate();
+}
+renderVals() {
+const self = this;
+const d = WD.load();
+const dark = WD.isDark(d, this.props);
+const t = WD.theme(dark);
+const tk = WD.todayKey();
+const today = d.plan.filter((p) => p.date === tk);
+const swap = (p, dir) => {
+const idx = today.indexOf(p);
+const other = today[idx + dir];
+if (!other) return;
+const a = d.plan.indexOf(p);
+const b = d.plan.indexOf(other);
+d.plan[a] = other;
+d.plan[b] = p;
+self.commit();
+};
+const planRows = today.map((p) => {
+const task = d.tasks.find((x) => x.id === p.task);
+let pillLabel = 'To do';
+let pillBg = '#c8b8e0';
+if (p.done) { pillLabel = 'Done'; pillBg = '#a7e5d3'; }
+else if (p.unplanned) { pillLabel = 'Unplanned'; pillBg = '#f4c5a8'; }
+else if (p.carried) { pillLabel = 'Carried over'; pillBg = dark ? '#d6d3d1' : '#e7e5e4'; }
+else if (task) { pillLabel = WD.STATUS_LABEL[task.status]; pillBg = WD.PILL[task.status]; }
+return {
+title: p.title,
+done: p.done,
+tag: (p.task || p.reason || '') + (task && WD.taskDates(task).text ? ' · ' + WD.taskDates(task).text + (WD.taskDates(task).state === 'overdue' ? ' (overdue)' : '') : ''),
+pillLabel,
+pillBg,
+titleStyle: p.done ? 'color: ' + t.muted + '; text-decoration: line-through;' : 'font-weight: 500;',
+removeLabel: p.task ? 'Move ' + p.title + ' out of today’s plan' : 'Remove ' + p.title,
+toggle: () => {
+p.done = !p.done;
+const lt = d.tasks.find((x) => x.id === p.task);
+if (lt) { if (p.done) lt.status = 'done'; else if (lt.status === 'done') lt.status = 'in-progress'; }
+self.commit();
+},
+up: () => swap(p, -1),
+down: () => swap(p, 1),
+remove: () => {
+if (!p.task || !task) { WD.confirm({ title: 'Remove from today’s plan?', message: p.title, confirmLabel: 'Remove' }).then((yes) => { if (!yes) return; const now = WD.load(); now.plan = now.plan.filter((x) => x.id !== p.id); self.commit(); }); return; }
+WD.askReason({ title: 'Move out of today’s plan', message: task.id + ' ' + task.title, confirmLabel: 'Move out', placeholder: 'Why is this not getting done today?' }).then((reason) => {
+if (reason === null) return;
+/* the data may have been reloaded while the dialog was open */
+const now = WD.load();
+const cur = now.tasks.find((x) => x.id === task.id);
+if (cur) cur.logs.unshift({ id: WD.uid('l'), at: new Date().toISOString(), text: reason, tag: 'Moved out of today' });
+now.plan = now.plan.filter((x) => x.id !== p.id);
+self.commit();
+});
+}
+};
+});
+const planned = today.filter((p) => !p.unplanned).length;
+const unplanned = today.filter((p) => p.unplanned).length;
+const doneCount = today.filter((p) => p.done).length;
+const plannedTaskIds = today.map((p) => p.task).filter(Boolean);
+const pickable = d.tasks.filter((x) => x.status !== 'done' && plannedTaskIds.indexOf(x.id) < 0).map((x) => ({
+id: x.id,
+title: x.title,
+add: () => { d.plan.push({ id: WD.uid('p'), title: x.title, task: x.id, done: false, date: tk }); self.commit(); }
+}));
+const groups = WD.groupOpenByPerson(d).map((g) => {
+const oldest = g.items.reduce((m, x) => (x.askedAt < m ? x.askedAt : m), g.items[0].askedAt);
+return { name: g.name, initial: g.initial, count: g.items.length, sub: 'Oldest asked ' + WD.ageLabel(oldest), stale: g.items.some((x) => WD.ageDays(x.askedAt) >= 2) };
+});
+const staleCount = d.doubts.filter((x) => x.status === 'open' && x.askedTo.length && WD.ageDays(x.askedAt) >= 2).length;
+const recent = d.notes.slice().sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)).slice(0, 3).map((n) => ({
+title: n.title,
+when: WD.ageLabel(n.updatedAt),
+go: () => WD.setFocus('notes', n.id)
+}));
+const base = {
+t,
+dark,
+nav: WD.nav('Main.dc.html', t),
+themeLabel: dark ? 'Light mode' : 'Dark mode',
+toggleDark: () => { d.dark = !dark; WD.save(); self.forceUpdate(); },
+orb: dark ? 0.3 : 0.55,
+dateLabel: WD.fmtLong(tk),
+planRows,
+noPlan: planRows.length === 0,
+summary: planned + ' planned, ' + unplanned + ' unplanned, ' + doneCount + ' done',
+pickable,
+noPick: pickable.length === 0,
+autoFill: () => {
+d.tasks.filter((x) => x.status === 'in-progress' && plannedTaskIds.indexOf(x.id) < 0).forEach((x) => d.plan.push({ id: WD.uid('p'), title: x.title, task: x.id, done: false, date: tk }));
+self.commit();
+},
+uTitle: this.state.uTitle,
+uReason: this.state.uReason,
+onUTitle: (e) => self.setState({ uTitle: e.target.value }),
+onUReason: (e) => self.setState({ uReason: e.target.value }),
+addUnplanned: (e) => {
+if (e && e.preventDefault) e.preventDefault();
+const v = self.state.uTitle.trim();
+if (!v) return;
+d.plan.push({ id: WD.uid('p'), title: v, task: '', done: false, date: tk, unplanned: true, reason: self.state.uReason });
+self.setState({ uTitle: '' });
+self.commit();
+},
+log: d.dayLogs[tk] || '',
+onLog: (e) => { d.dayLogs[tk] = e.target.value; self.commit(); },
+groups,
+noGroups: groups.length === 0,
+openCount: d.doubts.filter((x) => x.status === 'open').length,
+staleNote: staleCount ? ', ' + staleCount + ' waiting 2+ days' : '',
+standup: this.state.standup,
+copied: this.state.copied,
+onStandup: (e) => self.setState({ standup: e.target.value }),
+makeStandup: () => self.setState({ standup: WD.standup(d), copied: '' }),
+standupMenuOpen: !!this.state.standupMenu,
+toggleStandupMenu: () => self.setState({ standupMenu: !self.state.standupMenu }),
+closeStandupMenu: () => self.setState({ standupMenu: false }),
+copyStandup: () => {
+const text = self.state.standup || WD.standup(d);
+if (!self.state.standup) self.setState({ standup: text });
+WD.copyText(text).then((ok) => self.setState({ copied: ok ? 'Copied to clipboard.' : 'Copy was blocked here. Select the text and copy it yourself.' }));
+},
+recent
+};
+return Object.assign(base, WD.captureVals(self, d, t));
+}
+}
+</script>
+</body>
+</html>
