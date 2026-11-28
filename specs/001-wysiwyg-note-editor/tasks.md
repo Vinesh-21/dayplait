@@ -198,13 +198,13 @@ restore it and reopen (quickstart.md scenarios 5, 14, 17)
 
 ### Tests
 
-- [ ] T074 [P] [US5] Write `tests/browser/reorder.spec.js` for acceptance scenarios 1 to 4: drop line, nested items, Escape and outside release, keyboard moves, stored text of moved blocks, unclosed code block (FR-006, FR-017, FR-020)
+- [x] T074 [P] [US5] Write `tests/browser/reorder.spec.js` for acceptance scenarios 1 to 4: drop line, nested items, Escape and outside release, keyboard moves, stored text of moved blocks, unclosed code block (FR-006, FR-017, FR-020)
 
 ### Implementation
 
-- [ ] T075 [US5] Implement the block handle in `note-editor/blocks.mjs` with pointer events as in `contracts/editor-interface.md` "Block drag handle": threshold, drop line, scrolling near edges, Escape and cancel; a click opens the actions menu (FR-017, FR-037)
-- [ ] T076 [US5] Add Alt + Up and Alt + Down to `note-editor/schema.mjs`, keeping the cursor with the block (FR-011, FR-017)
-- [ ] T077 [US5] Apply the indent and number rules for moved list items in `note-editor/schema.mjs`, following data-model.md `Block.depth`, `Block.indent`, `Block.number` (FR-006)
+- [x] T075 [US5] Implement the block handle in `note-editor/blocks.mjs` with pointer events as in `contracts/editor-interface.md` "Block drag handle": threshold, drop line, scrolling near edges, Escape and cancel; a click opens the actions menu (FR-017, FR-037)
+- [x] T076 [US5] Add Alt + Up and Alt + Down to `note-editor/schema.mjs`, keeping the cursor with the block (FR-011, FR-017)
+- [x] T077 [US5] Apply the indent and number rules for moved list items in `note-editor/schema.mjs`, following data-model.md `Block.depth`, `Block.indent`, `Block.number` (FR-006)
 
 **Checkpoint**: all five stories work with mouse and keyboard.
 

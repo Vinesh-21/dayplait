@@ -23,7 +23,7 @@ import { Plugin, PluginKey, TextSelection, NodeSelection, Selection } from '@tip
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { closeHistory } from '@tiptap/pm/history';
 import { tableEditing, goToNextCell, TableMap, CellSelection } from '@tiptap/pm/tables';
-import { read, split, plainLinks, isEmpty } from './markdown.mjs';
+import { read, split, plainLinks, isEmpty, depthAfter } from './markdown.mjs';
 import { shown } from './links.mjs';
 
 const MAX_DEPTH = 4;
@@ -581,6 +581,8 @@ const Keys = Extension.create({
       /* with nothing to act on, the key goes on to Quick capture */
       'Mod-k': () => options.link(),
       'Alt-F10': () => options.toolbar(),
+      'Alt-ArrowUp': () => moveBy(editor, -1),
+      'Alt-ArrowDown': () => moveBy(editor, 1),
       ...deleteKeys(editor),
       /* in a table, Tab moves between cells; past the first or last cell it leaves the editor */
       Tab: () => (tableAt(editor.state) ? goToNextCell(1)(editor.state, editor.view.dispatch) : indent(editor, 1)),
@@ -590,6 +592,147 @@ const Keys = Extension.create({
     };
   },
 });
+
+/* ---------- moving blocks (FR-006, FR-017) ---------- */
+const isBlankLine = (node) => node.type.name === 'paragraph' && !node.textContent.trim() && Array.from({ length: node.childCount }, (_, i) => node.child(i)).every((c) => c.isText);
+
+const positionOfBlock = (doc, index) => {
+  let pos = 0;
+  for (let i = 0; i < index; i++) pos += doc.child(i).nodeSize;
+  return pos;
+};
+
+/** The blocks that move together from `index`: [first, after the last]. An item takes the items
+    nested under it, across empty lines. */
+export function unitAt(doc, index) {
+  const node = doc.child(index);
+  let end = index + 1;
+  if (node.type.name === 'item') {
+    for (let i = index + 1; i < doc.childCount; i++) {
+      const child = doc.child(i);
+      if (child.type.name === 'item' && child.attrs.depth > node.attrs.depth) end = i + 1;
+      else if (!isBlankLine(child)) break;
+    }
+  }
+  return [index, end];
+}
+
+/** Whether the blocks [start, end) may be put before the block now at `target`: somewhere else, and
+    not where they would take over the nested items of another. */
+export function canLand(doc, start, end, target) {
+  if (target >= start && target <= end) return false;
+  const first = doc.child(start);
+  const depth = first.type.name === 'item' ? first.attrs.depth : 1;
+  for (let i = target; i < doc.childCount; i++) {
+    if (i >= start && i < end) continue;
+    const next = doc.child(i);
+    if (isBlankLine(next)) continue;
+    return !(next.type.name === 'item' && next.attrs.depth > depth);
+  }
+  return true;
+}
+
+/* A moved item is never more than one level below the item above it, and at the first level when
+   there is none above. Its stored indent stays unless it would read wrongly among its new
+   neighbours. */
+function fitMoved(tr, first, count) {
+  const { doc } = tr;
+  let allowed = 1;
+  for (let i = first - 1; i >= 0; i--) {
+    const node = doc.child(i);
+    if (isBlankLine(node)) continue;
+    if (node.type.name === 'item') allowed = Math.min(MAX_DEPTH, node.attrs.depth + 1);
+    break;
+  }
+  let shift = null;
+  for (let i = first; i < first + count; i++) {
+    const node = tr.doc.child(i);
+    if (isBlankLine(node)) continue;
+    if (node.type.name !== 'item') { allowed = 1; continue; }
+    if (shift === null) shift = Math.min(0, allowed - node.attrs.depth);
+    const depth = Math.max(1, Math.min(allowed, node.attrs.depth + shift));
+    if (depth !== node.attrs.depth) tr.setNodeMarkup(positionOfBlock(tr.doc, i), null, { ...node.attrs, depth });
+    allowed = Math.min(MAX_DEPTH, depth + 1);
+  }
+  fitIndents(tr, first, count);
+}
+
+function fitIndents(tr, first, count) {
+  const inList = (i) => i >= 0 && i < tr.doc.childCount && (tr.doc.child(i).type.name === 'item' || isBlankLine(tr.doc.child(i)));
+  let from = first, to = first + count;
+  while (inList(from - 1)) from--;
+  while (inList(to)) to++;
+  const items = [];
+  for (let i = from; i < to; i++) {
+    const node = tr.doc.child(i);
+    if (node.type.name === 'item') items.push({ index: i, node, moved: i >= first && i < first + count, indent: node.attrs.indent });
+  }
+  /* whether every stored indent is read at the depth shown; an item without one is given one later */
+  const readsRight = () => {
+    const stack = [];
+    return items.every((item) => {
+      if (typeof item.indent !== 'string') { stack.length = Math.min(stack.length, item.node.attrs.depth - 1); return true; }
+      return Math.min(depthAfter(stack, item.indent), MAX_DEPTH) === item.node.attrs.depth;
+    });
+  };
+  if (readsRight()) return;
+  /* take the indent of the nearest item at the same depth under the same parent */
+  const sibling = (k, step) => {
+    for (let j = k + step; j >= 0 && j < items.length; j += step) {
+      if (items[j].node.attrs.depth < items[k].node.attrs.depth) return null;
+      if (!items[j].moved && items[j].node.attrs.depth === items[k].node.attrs.depth) return items[j].indent;
+    }
+    return null;
+  };
+  items.forEach((item, k) => { if (item.moved) item.indent = item.node.attrs.depth === 1 ? '' : sibling(k, -1) ?? sibling(k, 1); });
+  if (!readsRight()) items.forEach((item) => { if (item.moved) item.indent = item.node.attrs.depth === 1 ? '' : null; });
+  for (const item of items) {
+    if (!item.moved || item.indent === item.node.attrs.indent) continue;
+    const pos = positionOfBlock(tr.doc, item.index);
+    tr.setNodeMarkup(pos, null, { ...tr.doc.nodeAt(pos).attrs, indent: item.indent });
+  }
+}
+
+/** The change that puts the blocks [start, end) before the block now at `target`. A cursor or
+    selection inside them goes with them. */
+export function moveTransaction(state, start, end, target) {
+  const { doc, selection } = state;
+  const from = positionOfBlock(doc, start), to = positionOfBlock(doc, end);
+  const tr = state.tr.delete(from, to);
+  const at = tr.mapping.map(positionOfBlock(doc, target));
+  tr.insert(at, doc.content.cut(from, to));
+  let index = 0;
+  for (let pos = 0; pos < at; pos += tr.doc.child(index++).nodeSize);
+  fitMoved(tr, index, end - start);
+  if (selection.from >= from && selection.to <= to) {
+    const json = selection.toJSON();
+    for (const key of ['anchor', 'head']) if (key in json) json[key] += at - from;
+    tr.setSelection(Selection.fromJSON(tr.doc, json));
+  }
+  return tr;
+}
+
+/* moves the blocks that hold the selection one place up (-1) or down (+1) */
+function moveBy(editor, step) {
+  const view = editor.view;
+  const { state } = view;
+  if (!editor.isEditable || view.composing) return false;
+  const { doc, selection } = state;
+  const last = doc.childCount - 1;
+  const start = Math.min(last, selection.$from.index(0));
+  let end = unitAt(doc, start)[1];
+  /* a selection over several blocks moves them all */
+  const to = selection.empty ? start : Math.min(last, doc.resolve(Math.max(selection.from, selection.to - 1)).index(0));
+  for (let i = start + 1; i <= to; i++) end = Math.max(end, unitAt(doc, i)[1]);
+  for (let target = step < 0 ? start - 1 : end + 1; target >= 0 && target <= doc.childCount; target += step) {
+    if (!canLand(doc, start, end, target)) continue;
+    view.dispatch(closeHistory(moveTransaction(state, start, end, target)).scrollIntoView());
+    view.dispatch(closeHistory(view.state.tr));
+    break;
+  }
+  /* the key is used up even at the top or bottom, so that nothing else moves */
+  return true;
+}
 
 /* ---------- typing shortcuts (FR-013) ---------- */
 const SHORTCUTS = [

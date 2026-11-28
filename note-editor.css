@@ -44,7 +44,7 @@
   position: absolute;
   pointer-events: none;
 }
-.nt-host.nt-boxed .nt-empty::before { top: 10px; left: 36px; }
+.nt-host.nt-boxed .nt-empty::before { top: 10px; left: 50px; }
 
 .nt-block { margin: 0 0 6px; min-height: 1.6em; }
 .nt-block:last-child { margin-bottom: 0; }
@@ -250,17 +250,17 @@
   font: inherit;
 }
 
-/* ---------- the margin that holds the insert button; still notes keep it too, so both look alike ---------- */
-.nt { padding-left: 30px; }
-.nt-host.nt-page > .nt-shell > .nt, .nt-host.nt-page > .nt-static { padding-left: 30px; }
+/* ---------- the margin that holds the insert button and the handle; still notes keep it too, so
+   both look alike ---------- */
+.nt { padding-left: 44px; }
+.nt-host.nt-page > .nt-shell > .nt, .nt-host.nt-page > .nt-static { padding-left: 44px; }
 .nt-host.nt-page { margin-left: -28px; }
-.nt-host.nt-boxed > .nt-shell > .nt, .nt-host.nt-boxed > .nt-static { padding-left: 36px; }
-.nt-empty::before { left: 30px; }
-.nt-insert {
+.nt-host.nt-boxed > .nt-shell > .nt, .nt-host.nt-boxed > .nt-static { padding-left: 50px; }
+.nt-empty::before { left: 44px; }
+.nt-insert, .nt-handle {
   position: absolute;
-  left: 2px;
   top: 0;
-  width: 24px;
+  width: 20px;
   height: 24px;
   padding: 0;
   border: 0;
@@ -270,10 +270,20 @@
   font: 400 18px/22px Inter, sans-serif;
   cursor: pointer;
 }
-.nt-host.nt-boxed .nt-insert { left: 6px; }
-.nt-insert[hidden] { display: none; }
-.nt-insert:hover { background: var(--nt-chip, #f0efed); color: var(--nt-ink, #0c0a09); }
-.nt-insert:focus-visible { outline: 2px solid rgba(140, 130, 122, 0.7); outline-offset: 1px; }
+.nt-insert { left: 0; }
+.nt-handle { left: 21px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.nt-handle::before { content: '\22EE\22EE'; display: block; font-size: 13px; letter-spacing: -2px; }
+.nt-handle:active { cursor: grabbing; }
+.nt-host.nt-boxed .nt-insert { left: 5px; }
+.nt-host.nt-boxed .nt-handle { left: 26px; }
+.nt-insert[hidden], .nt-handle[hidden] { display: none; }
+.nt-insert:hover, .nt-handle:hover { background: var(--nt-chip, #f0efed); color: var(--nt-ink, #0c0a09); }
+.nt-insert:focus-visible, .nt-handle:focus-visible { outline: 2px solid rgba(140, 130, 122, 0.7); outline-offset: 1px; }
+
+/* where a block being dragged will land */
+.nt-drop { position: absolute; left: 44px; right: 0; height: 3px; border-radius: 2px; background: var(--nt-ink, #0c0a09); pointer-events: none; }
+.nt-host.nt-boxed .nt-drop { left: 50px; right: 14px; }
+.nt-drop[hidden] { display: none; }
 
 /* ---------- the insert menu and the lists of notes and tasks ---------- */
 .nt-slash {

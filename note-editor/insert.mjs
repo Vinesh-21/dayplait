@@ -5,7 +5,8 @@
 import { Plugin, PluginKey, Selection, TextSelection, NodeSelection } from '@tiptap/pm/state';
 import { closeHistory } from '@tiptap/pm/history';
 import { Suggestion, exitSuggestion } from '@tiptap/suggestion';
-import { insertBlocks, choosePictures } from './blocks.mjs';
+import { insertBlocks, choosePictures, blockHandle } from './blocks.mjs';
+import { openActions } from './menus.mjs';
 import { place } from './toolbar.mjs';
 
 /* label, kind of block, its properties, further words it is found by */
@@ -317,7 +318,7 @@ export function slashPlugins(s) {
   return [suggestion, watch];
 }
 
-/* ---------- the button beside a line ---------- */
+/* ---------- the button and the handle beside a line ---------- */
 export function insertButton(s) {
   return new Plugin({
     view(view) {
@@ -336,17 +337,30 @@ export function insertButton(s) {
         for (let i = 0; i < index; i++) pos += doc.child(i).nodeSize;
         return pos;
       };
+      /* the block's actions, with the cursor in that block unless something there is selected */
+      const actions = (index, box) => {
+        closeInsert(s);
+        let pos = 0;
+        for (let i = 0; i < index; i++) pos += view.state.doc.child(i).nodeSize;
+        const node = view.state.doc.child(index);
+        const { from, to } = view.state.selection;
+        if (from < pos || to > pos + node.nodeSize) {
+          view.dispatch(view.state.tr.setSelection(node.isAtom ? NodeSelection.create(view.state.doc, pos) : Selection.near(view.state.doc.resolve(pos + 1))));
+        }
+        openActions(s, index, { x: box.left, y: box.bottom + 4 });
+      };
+      const handle = blockHandle(s, view, () => target(), actions);
       const move = () => {
-        if (s.dead) return;
-        button.hidden = !view.editable || !!s.view;
+        if (s.dead || s.dragging) return;
+        button.hidden = handle.element.hidden = !view.editable || !!s.view;
         const dom = !button.hidden && view.nodeDOM(target());
         if (!dom || !dom.getBoundingClientRect) return;
         const block = dom.getBoundingClientRect(), root = s.root.getBoundingClientRect();
         const line = Math.min(block.height, 28);
-        button.style.top = block.top - root.top + (line - 24) / 2 + 'px';
+        button.style.top = handle.element.style.top = block.top - root.top + (line - 24) / 2 + 'px';
       };
       const point = (event) => {
-        if (button.contains(event.target)) return;
+        if (s.dragging || button.contains(event.target) || handle.element.contains(event.target)) return;
         let pos = 0, found = null;
         for (let i = 0; i < view.state.doc.childCount; i++) {
           const box = view.nodeDOM(pos)?.getBoundingClientRect?.();
@@ -355,7 +369,7 @@ export function insertButton(s) {
         }
         if (found !== null && found !== hovered) { hovered = found; move(); }
       };
-      const leave = () => { hovered = null; move(); };
+      const leave = () => { if (s.dragging) return; hovered = null; move(); };
       button.addEventListener('mousedown', (e) => e.preventDefault());
       button.addEventListener('click', () => {
         if (s.dead || s.options.readOnly) return;
@@ -379,7 +393,7 @@ export function insertButton(s) {
           pick: (entry) => { closeInsert(s); choose(s, entry, pos, null); },
         });
       });
-      s.root.append(button);
+      s.root.append(button, handle.element);
       s.root.addEventListener('mousemove', point);
       s.root.addEventListener('mouseleave', leave);
       const watching = window.ResizeObserver ? new ResizeObserver(move) : null;
@@ -392,6 +406,8 @@ export function insertButton(s) {
           s.root.removeEventListener('mousemove', point);
           s.root.removeEventListener('mouseleave', leave);
           button.remove();
+          handle.destroy();
+          handle.element.remove();
           closeInsert(s);
         },
       };

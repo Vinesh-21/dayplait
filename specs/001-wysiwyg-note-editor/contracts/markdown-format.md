@@ -44,7 +44,10 @@ An item indented further than the item above it in the same list is one level de
 spaces that takes; a tab reaches the next multiple of four. A list ends at the next block that is
 not an item; empty lines do not end it. A changed or moved item keeps its indent when it still reads
 at its depth. Otherwise it takes the indent of its neighbours at that depth, or its parent's indent
-plus the width of the parent's marker, and none at the first level.
+plus the width of the parent's marker, and none at the first level. One case reaches an item that
+was not moved: when moving away the block between two lists joins them, an item stored with an
+indent and no item above it would now read one level deeper, so its indent is corrected to keep it
+at the depth shown.
 
 ## Inline
 `**bold**`, `*italic*` or `_italic_`, `~~strike~~`, `` `code` ``, `[text](address)`, bare web

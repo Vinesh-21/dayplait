@@ -134,7 +134,7 @@ hover.
 
 | Control | With a mouse | With touch |
 |---|---|---|
-| Block drag handle | on the block that holds the cursor, and on the hovered block | on the block that holds the cursor |
+| Block drag handle | one handle: beside the hovered block, otherwise beside the block that holds the cursor | beside the block that holds the cursor |
 | Insert button | one button: beside the hovered block, otherwise beside the block that holds the cursor | beside the block that holds the cursor |
 | Picture resize corner | on the hovered or selected picture | on the picture after a tap selects it |
 | Table add and remove row or column | for the cell that holds the cursor, at the hovered edge, and in the actions menu | for the cell that holds the cursor, and in the actions menu |
@@ -153,6 +153,12 @@ hover.
   the page by accident.
 - A block's handle and menu cover the whole table or code block; in a list, the one item. Moving
   an item takes its nested items.
+- Nothing lands where it would take over the nested items of another: between an item and the items
+  under it, only something nested at least as deeply can go. Depth is not chosen by dragging
+  sideways; a moved item keeps its depth unless FR-006 requires less.
+- The handle is also a button: Enter or Space opens the actions menu.
+- Alt + Up and Alt + Down move to the next place allowed by the same rule. They move every block a
+  selection reaches, and in a table the whole table.
 
 ### Size
 When touch is available, every control responds over at least **44 by 44 px**: handle, insert

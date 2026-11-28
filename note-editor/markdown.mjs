@@ -120,7 +120,7 @@ export function looksLikeMarkdown(text) {
 const width = (indent) => { let w = 0; for (const c of indent) w = c === '\t' ? w + 4 - (w % 4) : w + 1; return w; };
 
 /* takes the indents of the items above in this list and returns how deep an item with this one is */
-function depthAfter(stack, indent) {
+export function depthAfter(stack, indent) {
   const w = width(indent);
   while (stack.length && w < stack[stack.length - 1]) stack.pop();
   if (!stack.length || w > stack[stack.length - 1]) stack.push(w);
@@ -598,7 +598,9 @@ function assemble(blocks, memory, plainly, spaced) {
     if (isEmpty(block)) { empties++; return; }
     const segment = block.sid !== undefined && !used.has(block.sid) ? memory.pieces.get(block.sid) : undefined;
     if (segment) used.add(block.sid);
-    items.push({ block, at, before: empties, segment, sid: segment ? block.sid : null, kept: !!segment && !plainly.has(at) && untouched(block, segment.node) });
+    /* an item that only came to another depth keeps its words as stored; its indent is seen to below */
+    const asStored = segment && block.type === 'item' && segment.node.type === 'item' ? Object.assign({}, block, { depth: segment.node.depth, indent: segment.node.indent }) : block;
+    items.push({ block, at, before: empties, segment, sid: segment ? block.sid : null, kept: !!segment && !plainly.has(at) && untouched(asStored, segment.node) });
     empties = 0;
   });
 
@@ -649,7 +651,7 @@ function assemble(blocks, memory, plainly, spaced) {
     if (item.kept) {
       text = segment.raw.replace(/\r?\n$/, '');
       if (ticked) text = text.replace(/^(\s*[-*] )\[[ xX]\]/, (all, start) => `${start}[${block.checked ? 'x' : ' '}]`);
-      if (block.type === 'item' && block.indent !== item.block.indent) text = block.indent + text.replace(/^\s*/, '');
+      if (block.type === 'item' && block.indent !== segment.node.indent) text = block.indent + text.replace(/^\s*/, '');
     } else {
       /* a changed code block keeps its own line endings */
       const inner = segment && /\r\n/.test(segment.raw) ? '\r\n' : segment && own ? '\n' : eol;

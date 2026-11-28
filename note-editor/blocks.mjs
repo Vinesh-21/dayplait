@@ -5,7 +5,7 @@
 import { Plugin, PluginKey, TextSelection, Selection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { closeHistory } from '@tiptap/pm/history';
-import { docToBlocks, storedDoc, blockToDoc } from './schema.mjs';
+import { docToBlocks, storedDoc, blockToDoc, unitAt, canLand, moveTransaction } from './schema.mjs';
 import { openBlock, applyBlock, replace, read, remember } from './markdown.mjs';
 
 const key = new PluginKey('noteSource');
@@ -398,4 +398,120 @@ export function choosePictures(s, pos, replace) {
   s.root.querySelectorAll('.nt-file').forEach((old) => old.remove());
   s.root.append(input);
   input.click();
+}
+
+/* ---------- moving a block by its handle ---------- */
+const THRESHOLD = 6; /* less movement than this is a press */
+const EDGE = 60; /* how near the window's edge the note starts to scroll */
+
+function scrollerOf(element) {
+  for (let e = element.parentElement; e; e = e.parentElement) {
+    if (/(auto|scroll)/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight) return e;
+  }
+  return window;
+}
+
+/**
+ * The handle beside a block: pressing it opens the block's actions, and dragging it moves the block,
+ * with a line to show where it will land. `target` gives the position of the block the handle is
+ * beside, and `open` opens its actions. Pointer events only, so mouse, touch and pen act alike.
+ */
+export function blockHandle(s, view, target, open) {
+  const handle = document.createElement('button');
+  handle.type = 'button';
+  handle.className = 'nt-handle';
+  handle.title = 'Drag to move, press for actions';
+  handle.setAttribute('aria-label', 'Move block, or open its actions');
+  const indexNow = () => view.state.doc.resolve(target()).index(0);
+  let end = null;
+
+  handle.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || end || s.dead) return;
+    e.preventDefault();
+    const index = indexNow();
+    const node = view.state.doc.child(index);
+    const from = { x: e.clientX, y: e.clientY };
+    let at = from, line = null, drop = null, frame = 0;
+
+    /* where the block would land: the boundary between blocks nearest the pointer */
+    const aim = () => {
+      drop = null;
+      const { doc } = view.state;
+      const root = s.root.getBoundingClientRect();
+      const inside = at.x >= root.left - 8 && at.x <= root.right + 8 && at.y >= root.top - 8 && at.y <= root.bottom + 8;
+      line.hidden = !inside || doc.maybeChild(index) !== node;
+      if (line.hidden) return;
+      const [start, after] = unitAt(doc, index);
+      const boxes = [];
+      for (let i = 0, pos = 0; i < doc.childCount; pos += doc.child(i++).nodeSize) boxes.push(view.nodeDOM(pos).getBoundingClientRect());
+      let best = null;
+      for (let t = 0; t <= doc.childCount; t++) {
+        const stays = t === start || t === after;
+        if (!stays && !canLand(doc, start, after, t)) continue;
+        const y = t < boxes.length ? boxes[t].top - 3 : boxes[t - 1].bottom + 3;
+        if (!best || Math.abs(y - at.y) < Math.abs(best.y - at.y)) best = { t, y, stays };
+      }
+      line.style.top = best.y - root.top - 1 + 'px';
+      if (!best.stays) drop = best.t;
+    };
+    const scroller = scrollerOf(s.root);
+    const scroll = () => {
+      const by = at.y < EDGE ? -Math.min(EDGE - at.y, EDGE) / 4 : at.y > window.innerHeight - EDGE ? Math.min(at.y - (window.innerHeight - EDGE), EDGE) / 4 : 0;
+      if (by) {
+        scroller.scrollBy(0, by);
+        aim();
+      }
+      frame = requestAnimationFrame(scroll);
+    };
+    const move = (m) => {
+      at = { x: m.clientX, y: m.clientY };
+      if (!line) {
+        if (Math.hypot(at.x - from.x, at.y - from.y) < THRESHOLD || !view.editable) return;
+        line = document.createElement('div');
+        line.className = 'nt-drop';
+        s.root.append(line);
+        s.dragging = true;
+        frame = requestAnimationFrame(scroll);
+      }
+      aim();
+    };
+    const up = (u) => {
+      move(u);
+      const dragged = !!line, to = drop;
+      end();
+      if (!dragged) { open(index, handle.getBoundingClientRect()); return; }
+      if (to === null || !view.editable || view.state.doc.maybeChild(index) !== node) return;
+      const [start, after] = unitAt(view.state.doc, index);
+      view.dispatch(closeHistory(moveTransaction(view.state, start, after, to)));
+      view.dispatch(closeHistory(view.state.tr));
+      view.focus();
+    };
+    const cancel = () => end();
+    const key = (k) => { if (k.key === 'Escape') { k.preventDefault(); k.stopPropagation(); end(); } };
+    end = () => {
+      end = null;
+      cancelAnimationFrame(frame);
+      line?.remove();
+      line = null;
+      s.dragging = false;
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', up);
+      handle.removeEventListener('pointercancel', cancel);
+      handle.removeEventListener('lostpointercapture', cancel);
+      window.removeEventListener('keydown', key, true);
+    };
+    handle.setPointerCapture?.(e.pointerId);
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', up);
+    handle.addEventListener('pointercancel', cancel);
+    /* the system may take the pointer away without saying more, as when another window comes forward */
+    handle.addEventListener('lostpointercapture', cancel);
+    window.addEventListener('keydown', key, true);
+  });
+  handle.addEventListener('mousedown', (e) => e.preventDefault());
+  handle.addEventListener('contextmenu', (e) => e.preventDefault());
+  /* Enter or Space on the handle; a press with a pointer is answered when it is let go */
+  handle.addEventListener('click', (e) => { if (e.detail === 0 && !s.dead) open(indexNow(), handle.getBoundingClientRect()); });
+
+  return { element: handle, destroy: () => end?.() };
 }
