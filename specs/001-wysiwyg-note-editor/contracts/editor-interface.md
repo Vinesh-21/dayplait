@@ -12,7 +12,7 @@ WDNotes.plain(body) -> text
 
 | Option | Purpose |
 |---|---|
-| `id` | the note's id, under which its undo history is kept; the new-note box on Tasks uses `draft` |
+| `id` | the note's id, under which its undo history is kept; the new-note box on Tasks uses `draft-<task id>` |
 | `body` | the stored Markdown |
 | `onChange(body)` | called at once after every change by the person, including each keystroke in a Markdown view; never delayed, never on load |
 | `notes()`, `tasks()` | lists for choosing links |
@@ -25,31 +25,43 @@ WDNotes.plain(body) -> text
 | Controller | Behaviour |
 |---|---|
 | `setBody(body)` | if it differs from the last body saved by this editor, reload at once and close any Markdown view; nothing from before the reload is delivered afterwards |
-| `focus()`, `destroy()` | `destroy` closes an open Markdown view, keeping its text |
+| `addFiles(files)` | add dropped pictures |
+| `focus()`, `destroy(forget)` | `destroy` closes an open Markdown view, keeping its text; with `forget` it also discards the history |
 
-`view` uses `id`, `body`, `onChange` (for ticking a to-do), `openNote`, `openTask`, `images` and
-`readOnly`.
+`view` uses `id`, `body`, `onChange` (for ticking a to-do), `openNote`, `openTask`, `images`,
+`readOnly`, `notice` and `activate(files)`, which asks the page to make this note the editor and pass
+it the files.
 
 History: the module keeps each note's undo history under `id` while the page stays open. `create`
 restores it when `body` is what that history last produced and otherwise starts afresh, so an
 outside change discards it. A tick in a static note goes through that history, so it can be undone
 once the note is being edited.
 
-The new-note box: its `onChange` keeps the text in the page, not in the data, until **Add note**,
-which then empties the editor with `setBody`.
+The new-note box: its `onChange` keeps the text in the page, not in the data, until **Add note**.
+Whenever the page clears this draft, after **Add note** or on switching task, it calls
+`destroy(true)` and mounts a new editor.
 
 Rules for hosts: a host element carries `data-note="<id>"`. Page templates reuse elements by
 position, so the page must remount when the id on a host changes. The page must not re-render
 anything inside a host.
 
+## Dropped files
+The app imports canvas libraries from any file dropped on a page unless the drop is marked as
+handled. When a drop on the editor or a still note contains a picture or a folder, the note calls
+`preventDefault` and sets `_wdHandled` on the event, as the canvas does. Pictures are added there;
+folders and other files in the same drop are left out with a notice. In read-only mode nothing is
+added and the person is told. A drop with no picture or folder is left to the app, as today.
+
 ## Keyboard
+A key press the editor acts on is stopped there (`preventDefault` and `stopPropagation`), because
+the page opens Quick capture on any Ctrl/Cmd + K that reaches it.
 
 | Keys | Action |
 |---|---|
 | Ctrl/Cmd + B, I | bold, italic |
 | Ctrl/Cmd + Shift + X | strikethrough |
 | Ctrl/Cmd + E | inline code |
-| Ctrl/Cmd + K | link card if text is selected or the cursor is in a link; otherwise left for Quick capture |
+| Ctrl/Cmd + K | link card if text is selected or the cursor is in a link, and the event is stopped; otherwise left for Quick capture |
 | Ctrl/Cmd + Z, Ctrl/Cmd + Shift + Z | undo, redo |
 | Ctrl/Cmd + Shift + V | paste as plain text |
 | Alt + Up, Alt + Down | move the block |

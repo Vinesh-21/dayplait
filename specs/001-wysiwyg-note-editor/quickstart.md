@@ -51,12 +51,13 @@ Expected: every note identical.
 | 21 | Change `#### four` to `### four`, then move to another line | a heading, with no backslashes stored | FR-021 |
 | 22 | Open a Markdown view, type, then press Escape | stored text as before | FR-038 |
 | 23 | With the keyboard only, write in a code block and a table and leave each; add a line above a table that starts a note | never stuck; no unwanted lines | FR-005 |
-| 24 | Open a note with a note link in a `####` heading and use it; add a note on Tasks whose details start with an indented list item | the link opens; the new note is stored as written | FR-021, FR-036 |
+| 24 | Open a note with a note link in a `####` heading and use it; add a note on Tasks whose details start with an indented list item; type in the box again and switch task | the link opens; the new note is stored as written; the box is empty on the other task | FR-021, FR-036 |
+| 25 | Drop a picture on the note being edited and on a still note on Tasks; open the note link list with a note titled `a]b` | each picture joins that note, with no library import or canvas message; that title is shown as unavailable | FR-015, FR-028 |
 
 ## Manual checks before release
 - Try every change in the running app, including narrow windows and with side panels open.
-- macOS app: scenarios 1-24, and every shortcut in the keyboard table with Cmd.
-- Windows 10 or 11: scenarios 1-24, and every shortcut in the keyboard table with Ctrl. If this is
+- macOS app: scenarios 1-25, and every shortcut in the keyboard table with Cmd.
+- Windows 10 or 11: scenarios 1-25, and every shortcut in the keyboard table with Ctrl. If this is
   not done, the release notes must say so.
 - Japanese or Chinese input: typing shortcuts and `/` wait for the text to be committed.
 - VoiceOver and Narrator: controls are announced.

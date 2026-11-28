@@ -351,7 +351,7 @@ narrowest supported window.
   Alt+Down), and, with Ctrl/Cmd+Enter, opening a selected note link or task reference, ticking a
   to-do, or leaving a code block or table.
 - **FR-012**: Ctrl/Cmd+K MUST act on links when text is selected or the cursor is in a link, and
-  otherwise open Quick capture as it does today.
+  otherwise open Quick capture as it does today. One press MUST never do both.
 - **FR-042**: Clicking or tapping a web link MUST place the cursor and show a card with the address
   and Open, Edit and Remove, usable by keyboard, and hovering over a link MUST show its address.
   Open on the card and Cmd/Ctrl + click MUST be the only ways to open a link: middle-click, Shift +
@@ -377,7 +377,8 @@ narrowest supported window.
   a to-do item, Ctrl/Cmd+Enter ticks or unticks the item. In content the editor cannot format,
   Ctrl/Cmd+Enter opens the one holding the cursor.
 - **FR-015**: People MUST be able to insert a note link or task reference by choosing from a list,
-  without typing special characters. Typing the current forms MUST keep working.
+  without typing special characters. Typing the current forms MUST keep working. A note whose title
+  is empty or contains `]` cannot be linked this way: the list shows it as unavailable and says why.
 - **FR-016**: The "Linked from" list MUST continue to work.
 
 **Reordering**
@@ -440,6 +441,8 @@ narrowest supported window.
   description that can be changed later. Other picture types the computer can read are converted,
   and scripts and event handlers are removed from SVG pictures. Several files may be added at once,
   at most 20 in one paste or drop; further ones are left out with a notice. Folders are refused.
+  Pictures dropped on a note, including one not yet being edited, are added to that note and nothing
+  else happens. Dropped files with no pictures among them are handled as today.
 - **FR-039**: People MUST be able to resize a picture by dragging a handle, by pointer or touch, or
   with the keyboard through the block actions menu (FR-037). Its proportions MUST be kept, and the
   chosen size MUST be remembered.
@@ -492,7 +495,7 @@ narrowest supported window.
 - **FR-036**: Notes on the Tasks page, both existing ones and the details of a new one, MUST use the
   same editor as the Notes page, with every function in this specification. A change made in one
   place MUST show in the other. The details of a new note are saved when the person chooses Add
-  note, as today, and are stored as written.
+  note, as today, and are stored as written. Switching to another task clears them, as today.
 
 ### Key Entities
 
