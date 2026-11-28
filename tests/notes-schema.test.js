@@ -16,7 +16,7 @@ test.before(async () => {
 const dir = path.join(__dirname, 'fixtures', 'notes');
 const fixtures = fs.readdirSync(dir).sort().flatMap((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')));
 const through = (body) => {
-  const doc = schema.nodeFromJSON(S.blocksToDoc(md.read(body), S.rawTexts(body)));
+  const doc = schema.nodeFromJSON(S.blocksToDoc(md.read(body)));
   doc.check();
   return S.docToBlocks(doc);
 };
@@ -69,6 +69,19 @@ test('each block comes back from the editor with the same meaning and is recogni
   }
 });
 
+test('tables of every shape pass through unchanged, and a changed cell is stored in its place', () => {
+  const bodies = ['| a | b |\n|---|---|\n| 1 |', '|a|\n|:-:|\n|x \\| y|z|', '| h |\r\n| --: |\r\n|  |\r\nafter', '| [[N]] | #TASK-3 |\n|---|---|\n| **b** | `c|` |'];
+  for (const body of bodies) {
+    const blocks = through(body);
+    assert.equal(blocks[0].type, 'table', body);
+    assert.equal(md.write(blocks, body).body, body);
+  }
+  const body = 'before\n\n| a | b |\n| :--- | ---: |\n| 1 | 2 |\n\nafter';
+  const blocks = through(body);
+  blocks[1].rows[1][1] = [{ text: 'two | three' }];
+  assert.equal(md.write(blocks, body).body, 'before\n\n| a | b |\n| :--- | ---: |\n| 1 | two \\| three |\n\nafter');
+});
+
 /* Deleting across a block boundary removes only what was asked: no link or task may vanish. */
 test('joining blocks with the delete keys keeps every character, link and task', async () => {
   const { EditorState, TextSelection } = await import('@tiptap/pm/state');
@@ -77,7 +90,7 @@ test('joining blocks with the delete keys keeps every character, link and task',
   let joins = 0;
   for (let i = 0; i < 6000; i++) {
     const body = Array.from({ length: 2 + rnd(3) }, () => lines[rnd(lines.length)]).join('\n\n');
-    const doc = schema.nodeFromJSON(S.blocksToDoc(md.read(body), S.rawTexts(body)));
+    const doc = schema.nodeFromJSON(S.blocksToDoc(md.read(body)));
     const forward = !!rnd(2), ends = [];
     doc.descendants((n, pos) => { if (n.isTextblock) ends.push(forward ? pos + n.nodeSize - 1 : pos + 1); return !n.isTextblock; });
     if (!ends.length) continue;

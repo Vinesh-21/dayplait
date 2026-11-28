@@ -633,55 +633,15 @@
   /* PNG pixels per drawing unit: at least 2, more if a picture has finer detail, within what a canvas can hold */
   function exportScale(w, h, detail) { return Math.min(clamp(detail || 0, 2, 6), 16384 / w, 16384 / h, Math.sqrt(64e6 / (w * h))); }
 
-  /* ---------- picture files ---------- */
-  var MAX_PICTURE = 20 * 1024 * 1024;
-  function isPictureFile(file) { return /^image\//.test(file.type || '') || /\.(png|jpe?g|gif|webp|svg|bmp|avif|heic|heif|tiff?|ico)$/i.test(file.name || ''); }
+  /* ---------- picture files ----------
+     They are checked and converted by WD.images.prepare (store.js), as for notes. */
   var SVG_TEXT = /^\s*(<\?xml[^>]*>\s*)?(<!DOCTYPE[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>][\s\S]*<\/svg>\s*$/i;
-  function sniff(bytes) {
-    function at(i, text) { for (var k = 0; k < text.length; k++) if (bytes[i + k] !== text.charCodeAt(k)) return false; return true; }
-    if (at(0, '\x89PNG')) return 'png'; if (at(0, '\xff\xd8\xff')) return 'jpg'; if (at(0, 'GIF8')) return 'gif';
-    if (at(0, 'RIFF') && at(8, 'WEBP')) return 'webp'; if (at(0, 'BM')) return 'bmp';
-    return '';
-  }
   function decode(blob) {
     return new Promise(function (resolve, reject) {
       var img = new Image(), url = URL.createObjectURL(blob);
       img.onload = function () { URL.revokeObjectURL(url); if (img.naturalWidth && img.naturalHeight) resolve(img); else reject(new Error('empty')); };
       img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('unreadable')); };
       img.src = url;
-    });
-  }
-  /* an SVG is given a width, height and viewBox, so it keeps its shape and scales when resized */
-  var ACTIVE = /<script[\s\S]*?(<\/script\s*>|\/>)|\son[a-z]+\s*=\s*("[^"]*"|'[^']*')/gi;
-  function prepareSvg(source) {
-    /* removed from the text first, so nothing active is ever parsed; anything left is removed below */
-    var text = String(source).replace(ACTIVE, '');
-    var doc = new DOMParser().parseFromString(text, 'image/svg+xml'), svg = doc.documentElement;
-    if (!svg || svg.localName !== 'svg' || doc.getElementsByTagName('parsererror').length) return Promise.reject(new Error('unreadable'));
-    Array.prototype.slice.call(doc.getElementsByTagName('*')).forEach(function (n) {
-      if (n.localName === 'script') { n.remove(); return; }
-      Array.prototype.slice.call(n.attributes).forEach(function (a) { if (/^on/i.test(a.localName)) n.removeAttributeNode(a); });
-    });
-    function length(v) { var m = /^\s*(\d*\.?\d+)(px)?\s*$/.exec(v || ''); return m ? +m[1] : 0; }
-    var vb = String(svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number), ok = vb.length === 4 && vb.every(isFinite) && vb[2] > 0 && vb[3] > 0;
-    var w = length(svg.getAttribute('width')), h = length(svg.getAttribute('height'));
-    if (ok) { if (!w && !h) { w = vb[2]; h = vb[3]; } else if (!w) w = h * vb[2] / vb[3]; else if (!h) h = w * vb[3] / vb[2]; }
-    else { w = w || 300; h = h || 150; svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h); }
-    svg.setAttribute('width', w); svg.setAttribute('height', h);
-    var blob = new Blob([new XMLSerializer().serializeToString(doc)], { type: 'image/svg+xml' });
-    return decode(blob).then(function () { return { blob: blob, ext: 'svg', w: w, h: h }; });
-  }
-  /* -> { blob, ext, w, h }. Kinds every system can show are kept as they are; others become PNG. */
-  function preparePicture(file) {
-    return file.slice(0, 16).arrayBuffer().then(function (head) {
-      var ext = sniff(new Uint8Array(head));
-      if (!ext && (/svg/.test(file.type || '') || /\.svg$/i.test(file.name || ''))) return file.text().then(prepareSvg);
-      return decode(file).then(function (img) {
-        var w = img.naturalWidth, h = img.naturalHeight;
-        if (ext) return { blob: file, ext: ext, w: w, h: h };
-        var c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(img, 0, 0);
-        return new Promise(function (resolve, reject) { c.toBlob(function (b) { if (b) resolve({ blob: b, ext: 'png', w: w, h: h }); else reject(new Error('unreadable')); }, 'image/png'); });
-      });
     });
   }
 
@@ -1999,8 +1959,8 @@
   P.addPicture = function (file, at) {
     var self = this, W = window.WD, board = this.board;
     if (!W || !W.images) return;
-    if (file.size > MAX_PICTURE) { this.toast('That image is larger than 20 MB.'); return; }
-    preparePicture(file).then(function (p) {
+    if (file.size > W.images.MAX) { this.toast('That image is larger than 20 MB.'); return; }
+    W.images.prepare(file).then(function (p) {
       return W.images.put(p.blob, p.ext).then(function (name) {
         if (self.board !== board) { self.toast('The image was not added because the board changed.'); return; }
         var old = self.assets[name];
@@ -2019,7 +1979,7 @@
   P.addFiles = function (files, at, pasted) {
     var list = Array.prototype.slice.call(files || []);
     if (!list.length) return;
-    if (list.some(isPictureFile)) { if (list.length > 1) this.toast('Add one image at a time.'); else this.addPicture(list[0], at); }
+    if (list.some(function (f) { return window.WD && window.WD.images && window.WD.images.isPicture(f); })) { if (list.length > 1) this.toast('Add one image at a time.'); else this.addPicture(list[0], at); }
     else if (pasted) this.toast('Only an image or text can be pasted.');
     else this.handleFiles(list, at);
   };

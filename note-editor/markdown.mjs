@@ -87,7 +87,10 @@ function readBlockAt(lines, i) {
     while (end < lines.length && lines[end].text.startsWith('|')) end++;
     const align = cells(lines[i + 1].text).map((c) => c.startsWith(':') ? (c.endsWith(':') ? 'center' : 'left') : c.endsWith(':') ? 'right' : null);
     const rows = [i, ...Array.from({ length: end - i - 2 }, (_, k) => i + 2 + k)].map((k) => cells(lines[k].text).map((c) => inline(c)));
-    return { node: { type: 'table', align, rows }, end };
+    /* every row as wide as the widest, which is how the table is shown */
+    const n = Math.max(1, align.length, ...rows.map((r) => r.length));
+    const full = (list, empty) => Array.from({ length: n }, (_, c) => (list[c] === undefined ? empty() : list[c]));
+    return { node: { type: 'table', align: full(align, () => null), rows: rows.map((r) => full(r, () => [])) }, end };
   }
   return { node: describeLine(first), end: i + 1 };
 }
@@ -852,4 +855,4 @@ export function exportBody(body, to) {
     ? raw.replace(`](Images/${node.name}`, () => '](' + (typeof to === 'function' ? to(node.name) : to + 'Images/' + node.name)) : raw)).join('') + tail;
 }
 
-if (typeof window !== 'undefined') window.WDNotes = Object.assign(window.WDNotes || {}, { plain });
+if (typeof window !== 'undefined') window.WDNotes = Object.assign(window.WDNotes || {}, { plain, exportBody });

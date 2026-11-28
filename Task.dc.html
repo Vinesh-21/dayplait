@@ -358,8 +358,11 @@ this.editorId = id;
 this.editorHost = host;
 this.editor = WDNotes.create(host, this.noteOptions(id, body));
 const at = this.focusAt;
+const files = this.focusFiles;
 this.focusAt = null;
-if (at !== undefined) this.editor.focus(at);
+this.focusFiles = null;
+if (files) this.editor.addFiles(files);
+else if (at !== undefined) this.editor.focus(at);
 });
 }
 noteOptions(id, body) {
@@ -372,6 +375,8 @@ placeholder: isDraft ? 'Details worth keeping for this task' : 'Write here',
 notes: () => WD.load().notes,
 tasks: () => WD.load().tasks,
 openNote: (title) => this.openNote(title),
+/* pictures dropped on a note make it the one being edited, then join it */
+activate: (files) => { this.focusFiles = files; this.focusAt = undefined; this.setState({ live: id }); },
 openTask: (task) => this.setState(Object.assign({ sel: task, view: 'list', live: '' }, this.noDrafts)),
 images: WD.images,
 openLink: WD.openLink,

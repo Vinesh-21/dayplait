@@ -155,7 +155,7 @@ test('the view works for a code block and a table', async ({ app, page }) => {
   await openSource(page, 'let a');
   await expect(source(page)).toHaveValue('```js\nlet a;\n```');
   await page.keyboard.press('Escape');
-  await openSource(page, '| 1 |');
+  await openSource(page, '1');
   await expect(source(page)).toHaveValue('| a |\n|---|\n| 1 |');
   await source(page).fill('| a |\n|---|\n| 2 |');
   await page.keyboard.press('ControlOrMeta+Enter');

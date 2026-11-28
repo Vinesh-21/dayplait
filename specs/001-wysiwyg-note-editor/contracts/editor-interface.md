@@ -28,11 +28,11 @@ WDNotes.plain(body) -> text
 | `setBody(body)` | if it differs from the last body saved by this editor, reload at once, close any Markdown view and leave the editor without focus, so that keys still being typed write nothing; nothing from before the reload is delivered afterwards |
 | `setReadOnly(flag)` | stops or allows changes; an open Markdown view is applied before changes stop |
 | `body` | the stored text the editor last held |
-| `addFiles(files)` | add dropped pictures |
+| `addFiles(dropped)` | add the pictures of a drop (`{ files, folders }`) at the end of the note |
 | `focus(at)`, `destroy(forget)` | `destroy` closes an open Markdown view, keeping its text; with `forget` it also discards the history |
 
 `view` uses `id`, `body`, `onChange` (for ticking a to-do), `openNote`, `openTask`, `openLink`,
-`images`, `readOnly`, `notice` and `activate(files)`, which asks the page to make this note the
+`images`, `readOnly`, `notice` and `activate(dropped)`, which asks the page to make this note the
 editor and pass it the files.
 
 History: the module keeps each note's undo history under `id` while the page stays open. `create`
@@ -74,7 +74,8 @@ the page opens Quick capture on any Ctrl/Cmd + K that reaches it.
 | Enter, Shift + Enter | new block, line or cell, according to the block (FR-005) |
 | Up, Down past a code block, table, picture or divider that starts or ends the note | add a paragraph there |
 | Tab, Shift + Tab | indent, outdent list items; move between table cells |
-| `/` | insert menu |
+| `/` | insert menu, at the start of a block or after a space; in a table cell it offers note links and task references only; not in code or in a plain text block |
+| Up, Down, Enter, Escape in a menu or list | move through it, choose, close |
 | Menu key or Shift + F10 | block actions menu |
 | Ctrl/Cmd + Enter | in a Markdown view, apply it; with a note link or task reference selected, or the cursor in one inside a plain text block, open it; otherwise on a to-do item, tick or untick it, and in a code block or table, leave it for a new paragraph after it |
 | Escape | close the open menu or link card, or leave the Markdown view and put back the earlier text |
@@ -115,7 +116,7 @@ hover.
 | Control | With a mouse | With touch |
 |---|---|---|
 | Block drag handle | on the block that holds the cursor, and on the hovered block | on the block that holds the cursor |
-| Insert button | beside the block that holds the cursor, and the hovered block | beside the block that holds the cursor |
+| Insert button | one button: beside the hovered block, otherwise beside the block that holds the cursor | beside the block that holds the cursor |
 | Picture resize corner | on the hovered or selected picture | on the picture after a tap selects it |
 | Table add and remove row or column | for the cell that holds the cursor, at the hovered edge, and in the actions menu | for the cell that holds the cursor, and in the actions menu |
 | Link card | on click | on tap |

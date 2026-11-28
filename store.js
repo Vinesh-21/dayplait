@@ -721,7 +721,8 @@
     return lines.concat(bl).join('\n');
   }
 
-  function exportMarkdown(d) {
+  /* `address` gives the body of a note as it should stand in the exported file */
+  function exportMarkdown(d, address) {
     var o = ['# Dayplait backup', '', 'Exported ' + new Date().toLocaleString('en-GB'), ''];
     var logs = d.dayLogs || {}, written = Object.keys(logs).filter(function (k) { return String(logs[k]).trim(); }).sort();
     if (written.length) {
@@ -739,8 +740,24 @@
       o.push('- [' + (x.status === 'answered' ? 'x' : ' ') + '] ' + x.text + (x.task ? ' (' + x.task + ')' : '') + (x.askedTo.length ? ', asked to ' + x.askedTo.join(', ') : '') + ', ' + fmtDateTime(x.askedAt) + (x.answer ? '\n  Answer: ' + x.answer : ''));
     });
     o.push('', '## Notes', '');
-    d.notes.forEach(function (n) { o.push('### ' + n.title, '', 'Tags: ' + n.tags.join(', ') + (n.task ? '  \nTask: ' + n.task : ''), '', n.body, ''); });
+    d.notes.forEach(function (n) { o.push('### ' + n.title, '', 'Tags: ' + n.tags.join(', ') + (n.task ? '  \nTask: ' + n.task : ''), '', address ? address(n.body) : n.body, ''); });
     return o.join('\n');
+  }
+
+  /* The single export with pictures that display: on the desktop it is saved in Exports, beside Images;
+     a downloaded file carries its pictures inside it. */
+  function exportMarkdownFile(d) {
+    var md = typeof window !== 'undefined' && window.WDNotes;
+    if (!md || !md.exportBody) return Promise.resolve(exportMarkdown(d));
+    if (desktopB()) return Promise.resolve(exportMarkdown(d, function (body) { return md.exportBody(body, '../'); }));
+    var inside = {};
+    return Promise.all(images.names({ notes: d.notes }).map(function (name) {
+      return images.get(name).then(function (blob) {
+        return blob && blob.arrayBuffer().then(function (buf) { inside[name] = 'data:' + IMG_TYPES[name.split('.')[1]] + ';base64,' + toBase64(buf); });
+      });
+    })).then(function () {
+      return exportMarkdown(d, function (body) { return md.exportBody(body, function (name) { return inside[name] || 'Images/' + name; }); });
+    });
   }
 
   /* Resolves to { ok, path?, error? }. On desktop the file goes into <storage folder>/Exports. */
@@ -985,7 +1002,7 @@
     });
   }
 
-  /* ---------- pictures on canvas boards ----------
+  /* ---------- pictures on canvas boards and in notes ----------
      Each is stored once, named by its content, outside the data file: in <storage folder>/Images on the
      desktop and in IndexedDB in a browser. They are never deleted, so old backups keep working. */
   var IMG_TYPES = { png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', bmp: 'image/bmp' };
@@ -1010,8 +1027,68 @@
     if (B) return B.saveImage(name, toBase64(buf));
     return browserImages('readwrite', function (s) { return s.put(new Blob([buf], { type: IMG_TYPES[name.split('.')[1]] }), name); });
   }
+  /* ---------- checking a picture file ----------
+     Used for canvas boards and notes. */
+  var MAX_PICTURE = 20 * 1024 * 1024;
+  function isPictureFile(file) { return /^image\//.test(file.type || '') || /\.(png|jpe?g|gif|webp|svg|bmp|avif|heic|heif|tiff?|ico)$/i.test(file.name || ''); }
+  function sniff(bytes) {
+    function at(i, text) { for (var k = 0; k < text.length; k++) if (bytes[i + k] !== text.charCodeAt(k)) return false; return true; }
+    if (at(0, '\x89PNG')) return 'png'; if (at(0, '\xff\xd8\xff')) return 'jpg'; if (at(0, 'GIF8')) return 'gif';
+    if (at(0, 'RIFF') && at(8, 'WEBP')) return 'webp'; if (at(0, 'BM')) return 'bmp';
+    return '';
+  }
+  function decode(blob) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image(), url = URL.createObjectURL(blob);
+      img.onload = function () { URL.revokeObjectURL(url); if (img.naturalWidth && img.naturalHeight) resolve(img); else reject(new Error('empty')); };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('unreadable')); };
+      img.src = url;
+    });
+  }
+  /* an SVG is given a width, height and viewBox, so it keeps its shape and scales when resized */
+  var ACTIVE = /<script[\s\S]*?(<\/script\s*>|\/>)|\son[a-z]+\s*=\s*("[^"]*"|'[^']*')/gi;
+  function stripActive(source) { return String(source).replace(ACTIVE, ''); }
+  function prepareSvg(source) {
+    /* removed from the text first, so nothing active is ever parsed; anything left is removed below */
+    var text = stripActive(source);
+    var doc = new DOMParser().parseFromString(text, 'image/svg+xml'), svg = doc.documentElement;
+    if (!svg || svg.localName !== 'svg' || doc.getElementsByTagName('parsererror').length) return Promise.reject(new Error('unreadable'));
+    Array.prototype.slice.call(doc.getElementsByTagName('*')).forEach(function (n) {
+      if (n.localName === 'script') { n.remove(); return; }
+      Array.prototype.slice.call(n.attributes).forEach(function (a) { if (/^on/i.test(a.localName)) n.removeAttributeNode(a); });
+    });
+    function length(v) { var m = /^\s*(\d*\.?\d+)(px)?\s*$/.exec(v || ''); return m ? +m[1] : 0; }
+    var vb = String(svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number), ok = vb.length === 4 && vb.every(isFinite) && vb[2] > 0 && vb[3] > 0;
+    var w = length(svg.getAttribute('width')), h = length(svg.getAttribute('height'));
+    if (ok) { if (!w && !h) { w = vb[2]; h = vb[3]; } else if (!w) w = h * vb[2] / vb[3]; else if (!h) h = w * vb[3] / vb[2]; }
+    else { w = w || 300; h = h || 150; svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h); }
+    svg.setAttribute('width', w); svg.setAttribute('height', h);
+    var blob = new Blob([new XMLSerializer().serializeToString(doc)], { type: 'image/svg+xml' });
+    return decode(blob).then(function () { return { blob: blob, ext: 'svg', w: w, h: h }; });
+  }
+  /* -> { blob, ext, w, h }. Kinds every system can show are kept as they are; others become PNG. */
+  function preparePicture(file) {
+    return file.slice(0, 16).arrayBuffer().then(function (head) {
+      var ext = sniff(new Uint8Array(head));
+      if (!ext && (/svg/.test(file.type || '') || /\.svg$/i.test(file.name || ''))) return file.text().then(prepareSvg);
+      return decode(file).then(function (img) {
+        var w = img.naturalWidth, h = img.naturalHeight;
+        if (ext) return { blob: file, ext: ext, w: w, h: h };
+        var c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(img, 0, 0);
+        return new Promise(function (resolve, reject) { c.toBlob(function (b) { if (b) resolve({ blob: b, ext: 'png', w: w, h: h }); else reject(new Error('unreadable')); }, 'image/png'); });
+      });
+    });
+  }
   var images = {
+    MAX: MAX_PICTURE,
     valid: function (name) { return IMG_NAME.test(name); },
+    isPicture: isPictureFile,
+    /* resolves to { blob, ext, w, h }; rejects for a file that is too large or cannot be read */
+    prepare: function (file) {
+      if (file.size > MAX_PICTURE) return Promise.reject(Object.assign(new Error('too large'), { tooLarge: true }));
+      return preparePicture(file);
+    },
+    strip: stripActive,
     /* save a picture of one of the types above; resolves to its name */
     put: function (blob, ext) {
       return blob.arrayBuffer().then(function (buf) {
@@ -1033,6 +1110,9 @@
     names: function (d) {
       var seen = {};
       objs(d && d.boards).concat(objs(d && d.templates)).forEach(function (b) { objs(b.els).forEach(function (e) { if (e.type === 'image' && IMG_NAME.test(e.asset)) seen[e.asset] = 1; }); });
+      objs(d && d.notes).forEach(function (n) {
+        String(n.body || '').replace(/\]\(Images\/([a-f0-9]{32,64}\.(?:png|jpg|gif|webp|svg|bmp))/g, function (all, name) { seen[name] = 1; return all; });
+      });
       return Object.keys(seen);
     },
     /* { name: base64 } for every picture the data uses, to put in a backup or board file */
@@ -1151,7 +1231,7 @@
       libs.importFiles(e.dataTransfer.files).then(function (res) {
         var ok = res.filter(function (r) { return r.ok; });
         if (ok.length) toast('Imported ' + ok.map(function (r) { return r.name + ' (' + r.count + ')'; }).join(', ') + '. Open Canvas, then Library, to use ' + (ok.length > 1 ? 'them' : 'it') + '.');
-        else if (/^image\//.test((e.dataTransfer.files[0] || {}).type || '')) toast('To add a picture, open Canvas and drop it there.');
+        else if (/^image\//.test((e.dataTransfer.files[0] || {}).type || '')) toast('To add a picture, drop it on a note, or open Canvas and drop it there.');
         else toast('Could not import: ' + (res[0] ? res[0].error : 'no file'));
       });
     });
@@ -1164,7 +1244,7 @@
     ageDays: ageDays, ageLabel: ageLabel, weekStart: weekStart, clone: clone,
     setFocus: setFocus, takeFocus: takeFocus, navCollapsed: navCollapsed, setNavCollapsed: setNavCollapsed, people: people, setTaskStatus: setTaskStatus, removeTask: removeTask, weekStats: weekStats,
     isBackup: isBackup, images: images, confirm: confirmDialog, flush: flush, status: status, recover: recover, snapshot: snapshot, noteEditorReady: noteEditorReady, noteText: noteText, noteVars: noteVars, openLink: openLink, segs: segs, standup: standup,
-    exportMarkdown: exportMarkdown, download: download, taskDates: taskDates, TAG_BG: TAG_BG, askReason: askReason, libs: libs, toast: toast, reloadFromStorage: reloadFromStorage, resetAll: resetAll, copyText: copyText, captureVals: captureVals, replaceAll: replaceAll,
+    exportMarkdown: exportMarkdown, exportMarkdownFile: exportMarkdownFile, download: download, taskDates: taskDates, TAG_BG: TAG_BG, askReason: askReason, libs: libs, toast: toast, reloadFromStorage: reloadFromStorage, resetAll: resetAll, copyText: copyText, captureVals: captureVals, replaceAll: replaceAll,
     exportNotesToFolder: function () {
       if (typeof window !== 'undefined' && window.TauriBridge && typeof window.TauriBridge.exportNotesToMarkdownFolder === 'function') {
         return window.TauriBridge.exportNotesToMarkdownFolder(mem ? mem.notes : []);

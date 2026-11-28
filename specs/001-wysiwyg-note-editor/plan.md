@@ -245,9 +245,10 @@ note-editor/                 NEW  ES modules, bundled by Vite
 ├── markdown.mjs                  conversion and plain text; no DOM
 ├── index.mjs                     window.WDNotes: create, view
 ├── schema.mjs                    blocks, marks, keymaps, typing shortcuts
-├── menus.mjs                     insert menu, actions menu
+├── menus.mjs                     actions menu, with table and picture actions
+├── insert.mjs                    insert menu and button, note and task lists
 ├── toolbar.mjs                   selection toolbar, link card
-├── blocks.mjs                    handle, dragging, picture resizing, Markdown view
+├── blocks.mjs                    handle, dragging, pictures, Markdown view
 ├── clipboard.mjs                 paste and copy
 ├── links.mjs                     which web and email addresses may open
 └── shims.mjs                     functions older WebKit lacks

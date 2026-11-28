@@ -44,6 +44,7 @@ test('the card is reached and left by keyboard', async ({ app, page }) => {
   await openNotes(app, page, one());
   await link(page).click();
   await expect(card(page)).toBeVisible();
+  await pause(page); /* the editor settles the selection just after a click */
   await page.keyboard.press('ControlOrMeta+k');
   await expect(card(page).getByRole('button', { name: 'Open', exact: true })).toBeFocused();
   await page.keyboard.press('Tab');

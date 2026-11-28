@@ -34,7 +34,7 @@ One line is one block, as the current preview treats it. First match wins.
 | optional indent, digits, `.`, space | numbered item (the stored number is kept) |
 | `>` + optional space | quote |
 | `---` or `***` alone, three or more | divider |
-| a `\|` line followed by a `\|---\|` line, with the `\|` lines after them | table |
+| a `\|` line followed by a `\|---\|` line, with the `\|` lines after them | table, read with every row as wide as the widest; an unchanged table keeps its text |
 | `![alt](Images/<name>)` or with `"width=N"`, alone on the line | picture |
 | blank lines | between two blocks the first separates and each further one is an empty paragraph; at the start or end of a note each is an empty paragraph. The line ending of the last line is not a blank line |
 | anything else | paragraph |
@@ -74,6 +74,10 @@ under rule 7.
 Pictures: `![alt](Images/<name> "width=480")`. The size sits in the standard title position, so
 other Markdown readers show the picture and ignore it (FR-041). An unsized picture has no title.
 Only `Images/<valid name>` is drawn; any other image address is shown as text and never loaded.
+
+Typed by hand in the editor, `[[Note title]]` becomes a note link as its last bracket is typed, and
+`#TASK-123` becomes a task reference once the cursor leaves it; it is stored as one from the first
+digit. Stored text written to be literal, such as `\[\[x\]\]`, stays literal.
 
 ## Preservation rules
 

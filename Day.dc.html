@@ -225,7 +225,7 @@ exportMenuOpen: !!self.state.exportMenu,
 toggleExportMenu: () => self.setState({ exportMenu: !self.state.exportMenu }),
 closeExportMenu: () => self.setState({ exportMenu: false }),
 exportJson: () => { self.setState({ exportMenu: false }); WD.images.pack(d).then((pictures) => WD.download('dayplait-backup-' + tk + '.json', JSON.stringify(Object.keys(pictures).length ? Object.assign({}, d, { images: pictures }) : d, null, 2), 'application/json')).then((r) => self.setState({ msg: r.ok ? (r.path ? 'Saved to ' + r.path : 'JSON downloaded.') : 'Could not save: ' + (r.error || 'download was blocked here.') })); },
-exportMd: () => { self.setState({ exportMenu: false }); WD.download('dayplait-' + tk + '.md', WD.exportMarkdown(d), 'text/markdown').then((r) => self.setState({ msg: r.ok ? (r.path ? 'Saved to ' + r.path : 'Markdown downloaded.') : 'Could not save: ' + (r.error || 'download was blocked here.') })); },
+exportMd: () => { self.setState({ exportMenu: false }); WD.exportMarkdownFile(d).then((text) => WD.download('dayplait-' + tk + '.md', text, 'text/markdown')).then((r) => self.setState({ msg: r.ok ? (r.path ? 'Saved to ' + r.path : 'Markdown downloaded.') : 'Could not save: ' + (r.error || 'download was blocked here.') })); },
 onFile: (e) => {
 const f = e.target.files && e.target.files[0];
 if (!f) return;

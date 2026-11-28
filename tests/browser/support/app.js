@@ -11,7 +11,8 @@ const { backend, data, task, day } = require('../../helpers');
 
 const root = path.join(__dirname, '..', '..', '..');
 const dist = path.join(root, 'dist');
-const ORIGIN = 'http://app.test';
+/* https, so that the page is as trusted as in the app: pictures are named with the browser's hashing */
+const ORIGIN = 'https://app.test';
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
 
 const policy = JSON.parse(fs.readFileSync(path.join(root, 'src-tauri', 'tauri.conf.json'), 'utf8')).app.security.csp;

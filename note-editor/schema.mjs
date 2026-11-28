@@ -12,14 +12,17 @@ import Paragraph from '@tiptap/extension-paragraph';
 import Heading from '@tiptap/extension-heading';
 import CodeBlock from '@tiptap/extension-code-block';
 import HorizontalRule from '@tiptap/extension-horizontal-rule';
+import Image from '@tiptap/extension-image';
+import { Table, TableRow, TableCell, TableHeader } from '@tiptap/extension-table';
 import Bold from '@tiptap/extension-bold';
 import Italic from '@tiptap/extension-italic';
 import Strike from '@tiptap/extension-strike';
 import Code from '@tiptap/extension-code';
 import { UndoRedo } from '@tiptap/extensions';
-import { Plugin, TextSelection, NodeSelection, Selection } from '@tiptap/pm/state';
+import { Plugin, PluginKey, TextSelection, NodeSelection, Selection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { closeHistory } from '@tiptap/pm/history';
+import { tableEditing, goToNextCell, TableMap, CellSelection } from '@tiptap/pm/tables';
 import { read, split, plainLinks, isEmpty } from './markdown.mjs';
 import { shown } from './links.mjs';
 
@@ -108,17 +111,72 @@ const Divider = quiet(HorizontalRule, {
   renderHTML: () => ['hr', blockAttributes('divider', 'nt-divider')],
 });
 
-/* tables and pictures are shown as their stored text until the editor can draw them. A whole block
-   is drawn as one plain element: with wrappers, Chromium moves the selection off it again. */
-const Source = Node.create({
-  name: 'source',
+/* ---------- tables: rows of cells holding one line each; the first row is the header ---------- */
+const NoteTable = quiet(Table, {
+  addNodeView: null,
+  addAttributes: () => ({ sid: hidden(null) }),
+  parseHTML: () => [{ tag: 'div[data-block-type="table"]', contentElement: 'tbody' }, { tag: 'table' }],
+  renderHTML: () => ['div', blockAttributes('table', 'nt-table'), ['table', ['tbody', 0]]],
+  addProseMirrorPlugins: () => [tableEditing({ allowTableNodeSelection: true }), tableShape()],
+});
+const NoteRow = quiet(TableRow, { content: '(tableCell | tableHeader)*' });
+const cell = (extension, tag) => quiet(extension, {
+  content: 'inline*',
+  addAttributes: () => ({ colspan: kept(1), rowspan: kept(1), colwidth: kept(null), align: kept(null) }),
+  parseHTML: () => [{ tag, getAttrs: (el) => ({ align: el.getAttribute('data-align') }) }],
+  renderHTML: ({ node }) => [tag, node.attrs.align ? { 'data-align': node.attrs.align } : {}, 0],
+});
+const NoteCell = cell(TableCell, 'td');
+const NoteHeaderCell = cell(TableHeader, 'th');
+
+/* after a change, the first row holds the header cells and a column has one alignment */
+function tableShape() {
+  return new Plugin({
+    appendTransaction(transactions, before, after) {
+      if (!transactions.some((tr) => tr.docChanged)) return null;
+      const { tableCell, tableHeader } = after.schema.nodes;
+      const tr = after.tr;
+      after.doc.forEach((table, pos) => {
+        if (table.type.name !== 'table') return;
+        const align = [];
+        table.forEach((row) => row.forEach((c, offset, i) => { align[i] = align[i] || c.attrs.align; }));
+        table.forEach((row, rowOffset, r) => row.forEach((c, offset, i) => {
+          const type = r === 0 ? tableHeader : tableCell;
+          if (c.type !== type || c.attrs.align !== (align[i] || null)) {
+            tr.setNodeMarkup(pos + 1 + rowOffset + 1 + offset, type, { ...c.attrs, align: align[i] || null });
+          }
+        }));
+      });
+      return tr.docChanged ? tr : null;
+    },
+  });
+}
+
+/* ---------- pictures ---------- */
+const PICTURE_NAME = /^[a-f0-9]{32,64}\.(png|jpg|gif|webp|svg|bmp)$/;
+const NotePicture = Image.extend({
+  name: 'picture',
   group: 'block',
+  inline: () => false,
   atom: true,
   selectable: true,
-  addAttributes: () => ({ text: kept(''), sid: hidden(null) }),
-  /* ahead of the code block's rule, which takes any other preformatted text */
-  parseHTML: () => [{ tag: 'pre[data-block-type="source"]', priority: 60, getAttrs: (el) => ({ text: el.textContent }) }],
-  renderHTML: ({ node }) => ['pre', blockAttributes('source', 'nt-source-block'), node.attrs.text],
+  draggable: false,
+  addNodeView: null,
+  addCommands: () => ({}),
+  addInputRules: () => [],
+  addAttributes: () => ({ name: kept(''), alt: kept(''), width: kept(null), sid: hidden(null) }),
+  /* only a picture kept with the notes can be one: nothing else is ever loaded */
+  parseHTML: () => [{
+    tag: 'div[data-block-type="picture"]',
+    getAttrs: (el) => (PICTURE_NAME.test(el.dataset.name || '') ? { name: el.dataset.name, alt: el.dataset.alt || '', width: Number(el.dataset.width) || null } : false),
+  }],
+  renderHTML: ({ node }) => {
+    const { name, alt, width } = node.attrs;
+    const attributes = Object.assign(blockAttributes('picture', 'nt-picture'), { 'data-name': name, 'data-alt': alt });
+    if (width) attributes['data-width'] = String(width);
+    return ['div', attributes];
+  },
+  renderText: ({ node }) => node.attrs.alt,
 });
 
 /* ---------- links inside Dayplait ---------- */
@@ -170,8 +228,32 @@ function inlineToDoc(content) {
 
 const textContent = (text) => (text ? [{ type: 'text', text }] : []);
 
-/** One block description as a node of the document. `raw` is its stored text, for tables and pictures. */
-export function blockToDoc(b, raw) {
+function tableToDoc(b, sid) {
+  const align = b.align || [];
+  const width = Math.max(1, align.length, ...b.rows.map((r) => r.length));
+  return {
+    type: 'table',
+    attrs: { sid },
+    content: (b.rows.length ? b.rows : [[]]).map((row, r) => ({
+      type: 'tableRow',
+      content: Array.from({ length: width }, (_, i) => ({ type: r ? 'tableCell' : 'tableHeader', attrs: { align: align[i] || null }, content: inlineToDoc(row[i]) })),
+    })),
+  };
+}
+
+function tableFromDoc(node) {
+  const rows = [];
+  const align = [];
+  node.forEach((row, offset, r) => {
+    const cells = [];
+    row.forEach((c, o, i) => { cells.push(inlineFromDoc(c)); if (!r) align[i] = c.attrs.align || null; });
+    rows.push(cells);
+  });
+  return { type: 'table', align, rows };
+}
+
+/** One block description as a node of the document. */
+export function blockToDoc(b) {
   const sid = b.sid ?? null;
   switch (b.type) {
     case 'heading': return { type: 'heading', attrs: { level: b.level, sid }, content: inlineToDoc(b.content) };
@@ -180,14 +262,15 @@ export function blockToDoc(b, raw) {
     case 'plain': return { type: 'plain', attrs: { sid }, content: textContent(b.text) };
     case 'codeBlock': return { type: 'codeBlock', attrs: { info: b.info || '', fence: b.fence || '```', closed: b.closed !== false, sid }, content: textContent(b.text) };
     case 'divider': return { type: 'divider', attrs: { sid } };
-    case 'table': case 'picture': return { type: 'source', attrs: { text: String(raw || '').replace(/\r?\n$/, '').replace(/\r\n/g, '\n'), sid } };
+    case 'table': return tableToDoc(b, sid);
+    case 'picture': return { type: 'picture', attrs: { name: b.name, alt: b.alt || '', width: b.width || null, sid } };
     default: return { type: 'paragraph', attrs: { sid }, content: inlineToDoc(b.content) };
   }
 }
 
-/** The whole document for a list of blocks. `rawOf(sid)` gives a block's stored text. */
-export function blocksToDoc(blocks, rawOf) {
-  const content = blocks.map((b) => blockToDoc(b, rawOf(b.sid)));
+/** The whole document for a list of blocks. */
+export function blocksToDoc(blocks) {
+  const content = blocks.map(blockToDoc);
   return { type: 'doc', content: content.length ? content : [{ type: 'paragraph' }] };
 }
 
@@ -217,11 +300,8 @@ export function blockFromDoc(node) {
     case 'plain': return { type: 'plain', text: node.textContent, ...sid };
     case 'codeBlock': return { type: 'codeBlock', info: a.info, fence: a.fence, closed: a.closed, text: node.textContent, ...sid };
     case 'divider': return { type: 'divider', ...sid };
-    case 'source': {
-      /* read again from the text, so that nothing but what the text says can be in it */
-      const found = read(a.text).filter((b) => !isEmpty(b));
-      return found.length === 1 && (found[0].type === 'table' || found[0].type === 'picture') ? { ...found[0], ...(a.sid === null ? { sid: undefined } : sid) } : { type: 'plain', text: a.text, ...sid };
-    }
+    case 'table': return { ...tableFromDoc(node), ...sid };
+    case 'picture': return { type: 'picture', name: a.name, alt: a.alt, width: a.width, ...sid };
     default: return { type: 'paragraph', content: inlineFromDoc(node), ...sid };
   }
 }
@@ -230,12 +310,6 @@ export function docToBlocks(doc) {
   const out = [];
   doc.forEach((node) => out.push(blockFromDoc(node)));
   return out;
-}
-
-/** The stored text of each block of a body, for tables and pictures. */
-export function rawTexts(body) {
-  const texts = new Map(split(body).segments.map((s) => [s.sid, s.raw]));
-  return (sid) => texts.get(sid);
 }
 
 /* ---------- keys ---------- */
@@ -274,6 +348,8 @@ function enter(editor) {
   let block = currentBlock(state);
   if (!block) return false;
   if (block.selected) return paragraphAt(view, block.pos + block.node.nodeSize);
+  const inTable = tableAt(state);
+  if (inTable) return cellBelow(view, inTable);
   if (block.node.type.name === 'codeBlock') {
     view.dispatch(state.tr.insertText('\n').scrollIntoView());
     return true;
@@ -321,6 +397,31 @@ function storedText(fragment) {
 
 const holdsTextOnly = (node) => node.type.name === 'codeBlock' || node.type.name === 'plain';
 
+/* where the cursor is in a table: the table, its place, and the row and column; null elsewhere */
+export function tableAt(state) {
+  const { selection } = state;
+  const $from = selection instanceof CellSelection ? selection.$anchorCell : selection.$from;
+  if ($from.depth < 1 || $from.node(1).type.name !== 'table') return null;
+  const table = $from.node(1), pos = $from.before(1);
+  let cellDepth = $from.depth;
+  while (cellDepth > 1 && !/cell/.test($from.node(cellDepth).type.spec.tableRole || '')) cellDepth--;
+  const cellPos = selection instanceof CellSelection ? selection.$anchorCell.pos : cellDepth > 1 ? $from.before(cellDepth) : null;
+  if (cellPos === null) return null;
+  const map = TableMap.get(table);
+  const rect = map.findCell(cellPos - pos - 1);
+  return { table, pos, map, row: rect.top, column: rect.left };
+}
+
+/* Enter in a cell moves to the cell below, and from the last row to a new paragraph after the table */
+function cellBelow(view, at) {
+  const { table, pos, map, row, column } = at;
+  if (row === map.height - 1) return paragraphAt(view, pos + table.nodeSize);
+  const start = pos + 1 + map.map[(row + 1) * map.width + column];
+  const end = start + view.state.doc.nodeAt(start).nodeSize - 1;
+  view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, end)).scrollIntoView());
+  return true;
+}
+
 /* joins the block at `index` + 1 onto the end of the block at `index`. The editing engine's own join
    would drop note links and task references when the upper block holds characters only. */
 function join(state, index, pos) {
@@ -342,6 +443,8 @@ function join(state, index, pos) {
 /* Backspace, and every other key that deletes backwards, at the start of a block (FR-005) */
 export function deleteBackward(state, dispatch) {
   if (!state.selection.empty) return false;
+  /* at the start of a cell nothing is removed or joined */
+  if (tableAt(state)) return state.selection.$from.parentOffset === 0;
   const block = currentBlock(state);
   if (!block || block.offset !== 0) return false;
   const { node, pos, index } = block;
@@ -364,6 +467,7 @@ export function deleteBackward(state, dispatch) {
 /* Delete, and every other key that deletes forwards, at the end of a block */
 export function deleteForward(state, dispatch) {
   if (!state.selection.empty) return false;
+  if (tableAt(state)) return state.selection.$from.parentOffset === state.selection.$from.parent.content.size;
   const block = currentBlock(state);
   if (!block || block.offset !== block.node.content.size) return false;
   const { node, pos, index } = block;
@@ -408,7 +512,10 @@ function pastEdge(editor, direction) {
   const block = currentBlock(view.state);
   if (!block) return false;
   const edge = direction < 0 ? block.index === 0 : block.index === view.state.doc.childCount - 1;
-  if (!edge || !['codeBlock', 'source', 'divider'].includes(block.node.type.name)) return false;
+  if (!edge || !['codeBlock', 'table', 'picture', 'divider'].includes(block.node.type.name)) return false;
+  /* in a table, only the first row leads upwards out of it and only the last row downwards */
+  const inTable = !block.selected && tableAt(view.state);
+  if (inTable && inTable.row !== (direction < 0 ? 0 : inTable.map.height - 1)) return false;
   if (!block.selected && !view.endOfTextblock(direction < 0 ? 'up' : 'down')) return false;
   return paragraphAt(view, direction < 0 ? 0 : view.state.doc.content.size);
 }
@@ -462,7 +569,7 @@ const Keys = Extension.create({
         const link = linkAtCursor(editor.state);
         if (link) { options.open(link); return true; }
         const block = currentBlock(editor.state);
-        if (block && block.node.type.name === 'codeBlock') return paragraphAt(editor.view, block.pos + block.node.nodeSize);
+        if (block && (block.node.type.name === 'codeBlock' || block.node.type.name === 'table')) return paragraphAt(editor.view, block.pos + block.node.nodeSize);
         if (block) return toggleTodo(editor.view, block.pos);
         return false;
       },
@@ -475,8 +582,9 @@ const Keys = Extension.create({
       'Mod-k': () => options.link(),
       'Alt-F10': () => options.toolbar(),
       ...deleteKeys(editor),
-      Tab: () => indent(editor, 1),
-      'Shift-Tab': () => indent(editor, -1),
+      /* in a table, Tab moves between cells; past the first or last cell it leaves the editor */
+      Tab: () => (tableAt(editor.state) ? goToNextCell(1)(editor.state, editor.view.dispatch) : indent(editor, 1)),
+      'Shift-Tab': () => (tableAt(editor.state) ? goToNextCell(-1)(editor.state, editor.view.dispatch) : indent(editor, -1)),
       ArrowUp: () => pastEdge(editor, -1),
       ArrowDown: () => pastEdge(editor, 1),
     };
@@ -569,6 +677,79 @@ function typingShortcuts() {
   });
 }
 
+/* ---------- note links and task references typed by hand (FR-015) ----------
+   "[[title]]" becomes a link as its last bracket is typed. A task number may still be growing, so
+   "#TASK-12" becomes a reference once the cursor leaves it; until then it is stored as one. */
+const taskKey = new PluginKey('noteTypedTask');
+
+const takesReferences = ($pos) => $pos.parent.inlineContent && !['codeBlock', 'plain'].includes($pos.parent.type.name)
+  && !$pos.marks().some((m) => m.type.name === 'code');
+
+/* the transaction that turns the typed task number into a reference, or null when it no longer reads
+   as one */
+function settle(state, range) {
+  const { from, to } = range;
+  if (to > state.doc.content.size || !/^#TASK-\d+$/.test(state.doc.textBetween(from, to, '', ' '))) return null;
+  const marks = state.doc.resolve(from).marksAcross(state.doc.resolve(to)) || [];
+  return state.tr.replaceWith(from, to, state.schema.nodes.taskRef.create({ id: state.doc.textBetween(from + 1, to) }, null, marks));
+}
+
+/** The document as it is to be stored, with a task number still being typed counted as a reference. */
+export function storedDoc(state) {
+  const range = taskKey.getState(state);
+  return (range && settle(state, range)?.doc) || state.doc;
+}
+
+function typedReferences() {
+  return new Plugin({
+    key: taskKey,
+    state: {
+      init: () => null,
+      apply(tr, range) {
+        const set = tr.getMeta(taskKey);
+        if (set !== undefined) return set;
+        if (!range || !tr.docChanged) return range;
+        const from = tr.mapping.map(range.from, 1), to = tr.mapping.map(range.to, -1);
+        return to > from ? { from, to } : null;
+      },
+    },
+    appendTransaction(transactions, before, after) {
+      const range = taskKey.getState(after);
+      if (!range || (after.selection.empty && after.selection.head === range.to)) return null;
+      return (settle(after, range) || after.tr).setMeta(taskKey, null);
+    },
+    props: {
+      handleTextInput(view, from, to, text) {
+        if (view.composing || !view.editable || from !== to) return false;
+        const $from = view.state.doc.resolve(from);
+        if (!takesReferences($from)) return false;
+        const before = $from.parent.textBetween(0, $from.parentOffset, '', '\u0000') + text;
+        const task = /#TASK-\d+$/.exec(before);
+        if (task && /\d$/.test(text)) {
+          const end = from + text.length;
+          view.dispatch(view.state.tr.insertText(text, from, to).setMeta(taskKey, { from: end - task[0].length, to: end }).scrollIntoView());
+          return true;
+        }
+        const link = text === ']' && /\[\[([^\[\]\u0000]*[^\[\]\u0000\s][^\[\]\u0000]*)\]\]$/.exec(before);
+        if (!link) return false;
+        view.dispatch(view.state.tr.insertText(text, from, to));
+        const start = from + text.length - link[0].length;
+        const tr = closeHistory(view.state.tr).replaceWith(start, from + text.length, view.state.schema.nodes.noteLink.create({ title: link[1] }, null, $from.marks()));
+        view.dispatch(tr);
+        view.dispatch(closeHistory(view.state.tr));
+        return true;
+      },
+      handleDOMEvents: {
+        blur(view) {
+          const range = taskKey.getState(view.state);
+          if (range) setTimeout(() => { const now = taskKey.getState(view.state); if (!view.isDestroyed && now && !view.hasFocus()) view.dispatch((settle(view.state, now) || view.state.tr).setMeta(taskKey, null)); }, 0);
+          return false;
+        },
+      },
+    },
+  });
+}
+
 /* ---------- behaviour that follows the document ---------- */
 /* clickable stretches inside lines that are shown as written */
 function plainDecorations(doc) {
@@ -587,9 +768,19 @@ const Behaviour = Extension.create({
   name: 'noteBehaviour',
   addProseMirrorPlugins: () => [
     typingShortcuts(),
+    typedReferences(),
     new Plugin({
       props: {
         decorations: (state) => plainDecorations(state.doc),
+        handlePaste(view, event, slice) {
+          const { $from } = view.state.selection;
+          if (!/cell/.test($from.parent.type.spec.tableRole || '')) return false;
+          const blocks = [];
+          slice.content.forEach((n) => { if (n.isBlock) blocks.push(storedText(n.content)); });
+          if (!blocks.length) return false;
+          view.dispatch(view.state.tr.insertText(blocks.join(' ').replace(/\s*\r?\n\s*/g, ' ')).scrollIntoView());
+          return true;
+        },
         handleDrop(view, event, slice, moved) {
           const hit = view.posAtCoords({ left: event.clientX, top: event.clientY });
           if (!hit || !holdsTextOnly(view.state.doc.resolve(hit.pos).parent)) return false;
@@ -618,8 +809,7 @@ const Behaviour = Extension.create({
         const found = read(text);
         if (found.length === 1 && found[0].type === 'plain') return null;
         if (!found.length) return null;
-        const raw = rawTexts(text);
-        const nodes = found.map((b, i) => after.schema.nodeFromJSON(blockToDoc({ ...b, sid: i ? undefined : node.attrs.sid ?? undefined }, raw(b.sid))));
+        const nodes = found.map((b, i) => after.schema.nodeFromJSON(blockToDoc({ ...b, sid: i ? undefined : node.attrs.sid ?? undefined })));
         return after.tr.replaceWith(pos, pos + node.nodeSize, nodes);
       },
     }),
@@ -650,7 +840,7 @@ const Behaviour = Extension.create({
 /** Everything the editor is made of. `open` is called for a note link or task opened by keyboard. */
 export function extensions({ open, link, toolbar } = {}) {
   return [
-    Document, Text, NoteParagraph, NoteHeading, Item, Quote, NoteCode, PlainText, Divider, Source,
+    Document, Text, NoteParagraph, NoteHeading, Item, Quote, NoteCode, PlainText, Divider, NoteTable, NoteRow, NoteHeaderCell, NoteCell, NotePicture,
     NoteLink, TaskRef,
     quiet(Bold), quiet(Italic), quiet(Strike), NoteCodeMark, WebLink,
     /* one Undo reverses one change: what is typed without a pause counts as one */

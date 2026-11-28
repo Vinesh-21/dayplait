@@ -141,22 +141,22 @@ restore it and reopen (quickstart.md scenarios 5, 14, 17)
 
 ### Tests
 
-- [ ] T051 [P] [US3] Write `tests/browser/insert.spec.js` for acceptance scenarios 1 to 7: menu filtering and Escape, every block type, table rows and columns, picture add, resize limits, removal and Undo, actions menu items, picture descriptions, pictures dropped on the editor and on a still note with no library import or canvas message, a library file dropped on a note still importing, unavailable titles in the note link list, Enter, Ctrl/Cmd + Enter, Tab, Backspace and arrows in tables and beside pictures and dividers, and a note holding every block type looking the same after closing and reopening (FR-005, FR-007 to FR-009, FR-015, FR-028, FR-039, FR-040, SC-003)
-- [ ] T052 [P] [US3] Add tests to `tests/images.test.js` that note pictures are included in JSON backups and board files and restored, that both Markdown exports show them, that delete-all keeps the files, and that scripts and event handlers are removed from SVG pictures (FR-026, FR-027, FR-028, FR-043)
+- [x] T051 [P] [US3] Write `tests/browser/insert.spec.js` for acceptance scenarios 1 to 7: menu filtering and Escape, every block type, table rows and columns, picture add, resize limits, removal and Undo, actions menu items, picture descriptions, pictures dropped on the editor and on a still note with no library import or canvas message, a library file dropped on a note still importing, unavailable titles in the note link list, Enter, Ctrl/Cmd + Enter, Tab, Backspace and arrows in tables and beside pictures and dividers, and a note holding every block type looking the same after closing and reopening (FR-005, FR-007 to FR-009, FR-015, FR-028, FR-039, FR-040, SC-003)
+- [x] T052 [P] [US3] Add tests to `tests/images.test.js` that note pictures are included in JSON backups and board files and restored, that both Markdown exports show them, that delete-all keeps the files, and that scripts and event handlers are removed from SVG pictures (FR-026, FR-027, FR-028, FR-043)
 
 ### Implementation
 
-- [ ] T053 [US3] Move picture checking, conversion and SVG cleaning (scripts and event handlers) from `canvas-editor.js` into `store.js` as `WD.images.prepare`, following data-model.md `Picture.Name` and `Picture.Limit` (FR-028)
-- [ ] T054 [US3] Make `canvas-editor.js` use `WD.images.prepare` and keep `tests/canvas.test.js` and `tests/images.test.js` passing
-- [ ] T055 [US3] Extend `WD.images.names` in `store.js` to collect pictures referenced by note bodies, following data-model.md `Picture.Reference` and `Picture.Place` (FR-027, FR-029)
-- [ ] T056 [US3] Rewrite picture paths in both Markdown exports: `store.js` for the single export (embedding pictures in browser downloads) and `tauri-bridge.js` for note files (FR-026)
-- [ ] T057 [P] [US3] Say that picture files are kept in the delete-all confirmation in `Settings.dc.html`, following data-model.md `Picture.Deletion` (FR-043)
-- [ ] T058 [US3] Add table and picture blocks to `note-editor/schema.mjs` with data-model.md `Block.column alignment`, `Block.name`, `Block.alt`, `Block.width`, an empty-note hint, a placeholder for a missing picture, one line per table cell, and the FR-005 key behaviour for tables and pictures (FR-003, FR-005)
-- [ ] T059 [US3] Implement the insert menu in `note-editor/menus.mjs`: `/` and a visible button, search, conversion keeping text, no menu in code blocks or during composed input (FR-007, FR-008, FR-009)
-- [ ] T060 [US3] Add note link and task reference pickers to the insert menu in `note-editor/menus.mjs`, keeping the typed forms working, showing notes with an empty title or one containing `]` as unavailable with the reason, using the lists passed by `Notes.dc.html` and `Task.dc.html` (FR-015)
-- [ ] T061 [US3] Implement adding pictures from files and drops, with descriptions and per-paste limits, in `note-editor/blocks.mjs`; handle drops on the editor and, through `activate` in `note-editor/index.mjs` and `Task.dc.html`, on still notes as `contracts/editor-interface.md` "Dropped files" says; and make the dropped-picture message in `store.js` mention notes as well as Canvas (FR-028)
-- [ ] T062 [US3] Implement picture resizing by corner drag in `note-editor/blocks.mjs` with the limits in data-model.md `Block.width`, one Undo per resize (FR-039, FR-040, FR-041)
-- [ ] T063 [US3] Add table row and column actions and Description, Smaller, Larger and Original size to the actions menu, following data-model.md `Block.alt`, in `note-editor/menus.mjs` (FR-028, FR-033, FR-037)
+- [x] T053 [US3] Move picture checking, conversion and SVG cleaning (scripts and event handlers) from `canvas-editor.js` into `store.js` as `WD.images.prepare`, following data-model.md `Picture.Name` and `Picture.Limit` (FR-028)
+- [x] T054 [US3] Make `canvas-editor.js` use `WD.images.prepare` and keep `tests/canvas.test.js` and `tests/images.test.js` passing
+- [x] T055 [US3] Extend `WD.images.names` in `store.js` to collect pictures referenced by note bodies, following data-model.md `Picture.Reference` and `Picture.Place` (FR-027, FR-029)
+- [x] T056 [US3] Rewrite picture paths in both Markdown exports: `store.js` for the single export (embedding pictures in browser downloads) and `tauri-bridge.js` for note files (FR-026)
+- [x] T057 [P] [US3] Say that picture files are kept in the delete-all confirmation in `Settings.dc.html`, following data-model.md `Picture.Deletion` (FR-043)
+- [x] T058 [US3] Add table and picture blocks to `note-editor/schema.mjs` with data-model.md `Block.column alignment`, `Block.name`, `Block.alt`, `Block.width`, an empty-note hint, a placeholder for a missing picture, one line per table cell, and the FR-005 key behaviour for tables and pictures (FR-003, FR-005)
+- [x] T059 [US3] Implement the insert menu in `note-editor/insert.mjs`: `/` and a visible button, search, conversion keeping text, no menu in code blocks or during composed input (FR-007, FR-008, FR-009)
+- [x] T060 [US3] Add note link and task reference pickers to the insert menu in `note-editor/insert.mjs`, keeping the typed forms working, showing notes with an empty title or one containing `]` as unavailable with the reason, using the lists passed by `Notes.dc.html` and `Task.dc.html` (FR-015)
+- [x] T061 [US3] Implement adding pictures from files and drops, with descriptions and per-paste limits, in `note-editor/blocks.mjs`; handle drops on the editor and, through `activate` in `note-editor/index.mjs` and `Task.dc.html`, on still notes as `contracts/editor-interface.md` "Dropped files" says; and make the dropped-picture message in `store.js` mention notes as well as Canvas (FR-028)
+- [x] T062 [US3] Implement picture resizing by corner drag in `note-editor/blocks.mjs` with the limits in data-model.md `Block.width`, one Undo per resize (FR-039, FR-040, FR-041)
+- [x] T063 [US3] Add table row and column actions and Description, Smaller, Larger and Original size to the actions menu, following data-model.md `Block.alt`, in `note-editor/menus.mjs` (FR-028, FR-033, FR-037)
 
 **Checkpoint**: every block type can be created, kept, exported and restored.
 

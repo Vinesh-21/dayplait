@@ -5,8 +5,8 @@
 import { Plugin, PluginKey, TextSelection, Selection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { closeHistory } from '@tiptap/pm/history';
-import { docToBlocks, blockToDoc } from './schema.mjs';
-import { openBlock, applyBlock, replace, read, remember, split } from './markdown.mjs';
+import { docToBlocks, storedDoc, blockToDoc } from './schema.mjs';
+import { openBlock, applyBlock, replace, read, remember } from './markdown.mjs';
 
 const key = new PluginKey('noteSource');
 
@@ -64,7 +64,7 @@ export function openSource(s, index) {
   if (s.dead || s.options.readOnly) return;
   s.view?.apply();
   const { editor } = s;
-  const blocks = docToBlocks(editor.state.doc);
+  const blocks = docToBlocks(storedDoc(editor.state));
   const opened = openBlock(blocks, s.memory, index);
   if (!opened) return;
   let pos = 0;
@@ -106,14 +106,12 @@ export function openSource(s, index) {
     const next = applyBlock(s.memory, current, opened, body);
     s.deliver(body);
     if (next) {
-      const raw = (sid) => s.memory.pieces.get(sid)?.raw;
-      swap(editor, next.map((b) => editor.schema.nodeFromJSON(blockToDoc(b, raw(b.sid)))));
+      swap(editor, next.map((b) => editor.schema.nodeFromJSON(blockToDoc(b))));
     } else {
       /* the blocks cannot be matched up, so the note is loaded afresh from what was typed */
       s.memory = remember(body);
-      const raws = new Map(split(body).segments.map((p) => [p.sid, p.raw]));
       const list = read(body);
-      swap(editor, (list.length ? list : [{ type: 'paragraph', content: [] }]).map((b) => editor.schema.nodeFromJSON(blockToDoc(b, raws.get(b.sid)))));
+      swap(editor, (list.length ? list : [{ type: 'paragraph', content: [] }]).map((b) => editor.schema.nodeFromJSON(blockToDoc(b))));
     }
   };
   const cancel = () => {
@@ -142,4 +140,255 @@ export function openSource(s, index) {
   window.addEventListener('resize', onResize);
   text.focus();
   text.setSelectionRange(text.value.length, text.value.length);
+}
+
+/* ---------- blocks that hold no text ---------- */
+const STANDALONE = ['picture', 'table', 'divider'];
+
+/** Puts blocks in place of the empty line at `pos`, or after the block there, as one change that one
+    Undo takes back. `replace` is a stretch to remove in the same change. A line to type on follows. */
+export function insertBlocks(view, pos, nodes, replace) {
+  const tr = closeHistory(view.state.tr);
+  if (replace) tr.delete(replace.from, replace.to);
+  const at = replace ? tr.doc.resolve(replace.from).before(1) : pos;
+  const node = tr.doc.nodeAt(at);
+  const empty = node.type.name === 'paragraph' && !node.content.size;
+  const from = empty ? at : at + node.nodeSize;
+  tr.replaceWith(from, empty ? at + node.nodeSize : from, nodes);
+  const end = from + nodes.reduce((n, b) => n + b.nodeSize, 0);
+  const next = tr.doc.nodeAt(end);
+  if (STANDALONE.includes(nodes[nodes.length - 1].type.name) && (!next || !next.isTextblock)) {
+    tr.insert(end, view.state.schema.nodes.paragraph.create());
+  }
+  tr.setSelection(Selection.near(tr.doc.resolve(nodes[0].type.name === 'table' ? from : end), 1));
+  view.dispatch(tr.scrollIntoView());
+  view.dispatch(closeHistory(view.state.tr));
+}
+
+/* ---------- pictures ---------- */
+const AT_ONCE = 20;
+/* a picture is never shown wider or taller than this, and is not resized to less than this width */
+export const LIMITS = { least: 48, widest: 1200, tallest: 1600 };
+
+/** The widest a picture of this shape may be shown. */
+export const widestFor = (natural) => Math.min(LIMITS.widest, (LIMITS.tallest * natural.w) / natural.h);
+
+/** The width a picture is drawn at, before a narrow window shrinks it. `chosen` may be none. */
+export function drawnWidth(natural, chosen) {
+  const most = widestFor(natural);
+  return Math.min(chosen ? Math.max(chosen, LIMITS.least) : natural.w, most);
+}
+
+const loaded = new Map();
+/** { url, w, h } of a saved picture, or null when there is none. */
+export function loadPicture(images, name) {
+  let found = loaded.get(name);
+  if (!found) {
+    found = Promise.resolve(images?.get(name)).then((blob) => blob && new Promise((resolve) => {
+      const url = URL.createObjectURL(blob);
+      const img = new window.Image();
+      img.onload = () => resolve({ url, w: img.naturalWidth || 300, h: img.naturalHeight || 150 });
+      img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+      img.src = url;
+    })).then((result) => result || null, () => null);
+    loaded.set(name, found);
+    /* a file that is missing now may arrive later */
+    found.then((result) => { if (!result) loaded.delete(name); });
+  }
+  return found;
+}
+
+/** Draws a picture, or a placeholder for a missing one, inside its block. */
+export function drawPicture(box, { name, alt, width }, images, handle) {
+  const turn = (box.ntTurn = (box.ntTurn || 0) + 1);
+  return loadPicture(images, name).then((found) => {
+    if (box.ntTurn !== turn) return;
+    const frame = document.createElement('span');
+    frame.className = 'nt-frame';
+    box.ntPicture = found;
+    if (!found) {
+      frame.classList.add('nt-missing');
+      frame.textContent = 'Picture not found' + (alt ? ': ' + alt : '');
+    } else {
+      const img = document.createElement('img');
+      img.alt = alt || '';
+      img.draggable = false;
+      img.style.width = drawnWidth(found, width) + 'px';
+      img.src = found.url;
+      frame.append(img);
+      if (handle) frame.append(handle);
+    }
+    box.replaceChildren(frame);
+  });
+}
+
+function pictureView(s) {
+  return (first, view, getPos) => {
+    let node = first;
+    const box = document.createElement('div');
+    box.className = 'nt-block nt-picture';
+    box.dataset.blockType = 'picture';
+    box.contentEditable = 'false';
+    const handle = document.createElement('span');
+    handle.className = 'nt-resize';
+    handle.title = 'Drag to resize';
+    handle.setAttribute('aria-hidden', 'true'); /* the keyboard resizes through the actions menu */
+    const draw = () => drawPicture(box, node.attrs, s.options.images, handle);
+    draw();
+
+    let end = null;
+    handle.addEventListener('pointerdown', (e) => {
+      const img = box.querySelector('img');
+      if (!view.editable || !img || e.button !== 0 || end) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const start = { x: e.clientX, width: img.getBoundingClientRect().width, style: img.style.width };
+      const most = Math.min(widestFor(box.ntPicture), box.clientWidth);
+      let width = null;
+      const move = (m) => {
+        if (width === null && Math.abs(m.clientX - start.x) < 6) return;
+        width = Math.round(Math.max(Math.min(LIMITS.least, most), Math.min(start.width + m.clientX - start.x, most)));
+        img.style.width = width + 'px';
+      };
+      /* where the pointer was let go counts, even if the last move was not reported */
+      const up = (u) => { move(u); end(true); };
+      const stop = () => end(false);
+      const key = (k) => { if (k.key === 'Escape') { k.preventDefault(); k.stopPropagation(); end(false); } };
+      end = (keep) => {
+        end = null;
+        handle.removeEventListener('pointermove', move);
+        handle.removeEventListener('pointerup', up);
+        handle.removeEventListener('pointercancel', stop);
+        window.removeEventListener('keydown', key, true);
+        if (!keep || width === null || !view.editable) { img.style.width = start.style; return; }
+        view.dispatch(closeHistory(view.state.tr).setNodeMarkup(getPos(), null, { ...node.attrs, width }));
+        view.dispatch(closeHistory(view.state.tr));
+      };
+      handle.setPointerCapture?.(e.pointerId);
+      handle.addEventListener('pointermove', move);
+      handle.addEventListener('pointerup', up);
+      handle.addEventListener('pointercancel', stop);
+      window.addEventListener('keydown', key, true);
+    });
+    handle.addEventListener('mousedown', (e) => e.preventDefault());
+
+    return {
+      dom: box,
+      update(next) {
+        if (next.type !== node.type) return false;
+        const same = next.attrs.name === node.attrs.name;
+        node = next;
+        const img = box.querySelector('img');
+        if (same && img) {
+          img.alt = node.attrs.alt || '';
+          img.style.width = drawnWidth(box.ntPicture, node.attrs.width) + 'px';
+        } else draw();
+        return true;
+      },
+      stopEvent: (event) => event.target === handle,
+      ignoreMutation: () => true,
+      destroy: () => end?.(false),
+    };
+  };
+}
+
+export const pictureViews = (s) => new Plugin({ props: { nodeViews: { picture: pictureView(s) } } });
+
+/** The files of a drop that is meant for a note: one with a picture or a folder in it. Null otherwise. */
+export function droppedFiles(images, event) {
+  const data = event.dataTransfer;
+  if (!images || !data || !Array.from(data.types || []).includes('Files')) return null;
+  const folders = [];
+  for (const item of Array.from(data.items || [])) {
+    const entry = item.kind === 'file' && item.webkitGetAsEntry?.();
+    if (entry && entry.isDirectory) folders.push(entry.name);
+  }
+  const files = Array.from(data.files).filter((f) => !folders.includes(f.name));
+  if (!folders.length && !files.some((f) => images.isPicture(f))) return null;
+  return { files, folders: folders.length };
+}
+
+const READ_ONLY = 'This note is read-only, so nothing was added.';
+
+/* one notice for everything that was left out */
+function leftOut({ offered, folders, others, extra, large, unreadable, unsaved }) {
+  if (offered === 1 && !folders) {
+    if (large) return 'That image is larger than 20 MB.';
+    if (unreadable) return 'Dayplait cannot read that image.';
+    if (unsaved) return 'Could not save the image: ' + unsaved;
+  }
+  const were = (n) => (n === 1 ? ' was' : ' were');
+  return [
+    folders && 'Folders cannot be added.',
+    others && 'Only pictures can be added to a note, so other files were left out.',
+    extra && `At most ${AT_ONCE} pictures can be added at once: ${extra} more${were(extra)} left out.`,
+    large && `${large}${were(large)} larger than 20 MB and left out.`,
+    unreadable && `${unreadable} could not be read and${were(unreadable)} left out.`,
+    unsaved && 'Some pictures could not be saved: ' + unsaved,
+  ].filter(Boolean).join(' ');
+}
+
+/** Saves picture files with the notes and adds them to this one: after the block at `pos`, or by
+    default the block holding the cursor. `replace` is typed text that the pictures take the place of. */
+export async function addPictures(s, { files, folders = 0 }, pos, replace) {
+  const say = (text) => text && s.options.notice?.(text);
+  if (s.dead || s.options.readOnly) { say(READ_ONLY); return; }
+  const images = s.options.images;
+  s.view?.apply();
+  const { editor } = s;
+  /* where it goes is followed through anything typed while the files are being read */
+  const { $from } = editor.state.selection;
+  let at = pos ?? ($from.depth ? $from.before(1) : editor.state.selection.from);
+  let range = replace ? { ...replace } : null;
+  const follow = ({ transaction }) => {
+    at = transaction.mapping.map(at, -1);
+    if (range) range = { from: transaction.mapping.map(range.from), to: transaction.mapping.map(range.to, -1) };
+  };
+  editor.on('transaction', follow);
+
+  const list = Array.from(files);
+  const pictures = list.filter((f) => images.isPicture(f));
+  const count = { offered: list.length, folders, others: list.length - pictures.length, extra: Math.max(0, pictures.length - AT_ONCE), large: 0, unreadable: 0, unsaved: '' };
+  const added = [];
+  for (const file of pictures.slice(0, AT_ONCE)) {
+    let ready;
+    try {
+      ready = await images.prepare(file);
+    } catch (error) {
+      if (error && error.tooLarge) count.large++; else count.unreadable++;
+      continue;
+    }
+    try {
+      added.push(await images.put(ready.blob, ready.ext));
+    } catch (error) {
+      count.unsaved = String((error && error.message) || error);
+    }
+  }
+  if (!editor.isDestroyed) editor.off('transaction', follow);
+  /* a note that has been left may have changed elsewhere since, so nothing is added to it */
+  if (s.dead || s.options.readOnly || !s.root.isConnected) { say('The picture was not added because the note changed.'); return; }
+  say(leftOut(count));
+  if (!added.length) return;
+  const { picture } = editor.schema.nodes;
+  const typed = range && range.to > range.from && editor.state.doc.textBetween(range.from, range.to).startsWith('/') ? range : null;
+  if (at >= editor.state.doc.content.size || !editor.state.doc.nodeAt(at)) at = editor.state.doc.content.size - editor.state.doc.lastChild.nodeSize;
+  insertBlocks(editor.view, at, added.map((name) => picture.create({ name })), typed);
+}
+
+/** Asks for picture files and adds them. */
+export function choosePictures(s, pos, replace) {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = 'image/*,.heic,.heif,.avif,.tif,.tiff,.ico,.bmp,.svg';
+  input.multiple = true;
+  input.className = 'nt-file';
+  input.addEventListener('change', () => {
+    const files = Array.from(input.files);
+    input.remove();
+    if (files.length) addPictures(s, { files }, pos, replace);
+  });
+  input.addEventListener('cancel', () => input.remove());
+  s.root.querySelectorAll('.nt-file').forEach((old) => old.remove());
+  s.root.append(input);
+  input.click();
 }

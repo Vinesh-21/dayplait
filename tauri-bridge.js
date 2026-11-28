@@ -147,7 +147,8 @@ export const TauriBridge = {
           '',
           '---',
           '',
-          note.body || ''
+          /* note files sit in Notes, beside the Images folder */
+          window.WDNotes ? window.WDNotes.exportBody(note.body || '', '../') : note.body || ''
         ].join('\n');
         path = await invoke('save_text', { subdir: 'Notes', name: name + '.md', text: content, overwrite: true });
         count++;

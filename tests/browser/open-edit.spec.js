@@ -10,8 +10,8 @@ const types = (page) => blocks(page).evaluateAll((list) => list.map((b) => b.dat
 test.describe('opening', () => {
   test('a note appears formatted, with no symbols (scenario 1)', async ({ app, page }) => {
     await openNotes(app, page, two(EVERYTHING));
-    expect(await types(page)).toEqual(['heading', 'heading', 'heading', 'paragraph', 'item', 'item', 'item', 'item', 'item', 'item', 'quote', 'codeBlock', 'paragraph', 'plain', 'plain', 'divider', 'source', 'paragraph', 'paragraph']);
-    const formatted = (await blocks(page).evaluateAll((list) => list.filter((b) => !['plain', 'source', 'codeBlock'].includes(b.dataset.blockType)).map((b) => b.querySelector('.nt-text')?.textContent ?? b.textContent))).join('\n');
+    expect(await types(page)).toEqual(['heading', 'heading', 'heading', 'paragraph', 'item', 'item', 'item', 'item', 'item', 'item', 'quote', 'codeBlock', 'paragraph', 'plain', 'plain', 'divider', 'table', 'paragraph', 'paragraph']);
+    const formatted = (await blocks(page).evaluateAll((list) => list.filter((b) => !['plain', 'table', 'codeBlock'].includes(b.dataset.blockType)).map((b) => b.querySelector('.nt-text')?.textContent ?? b.textContent))).join('\n');
     expect(formatted).not.toMatch(/\*\*|`|\[\[|\]\]|^#|\[[ x]\]/m);
     await expect(editor(page).getByRole('heading', { name: 'Beds' })).toBeVisible();
     await expect(editor(page).locator('strong', { hasText: 'spring' })).toBeVisible();
@@ -183,12 +183,10 @@ test.describe('typing keys (FR-005, FR-006)', () => {
     test(name, async ({ app, page }) => press(app, page, body, text, where, keys, expected));
   }
 
-  /* blocks that are picked up as a whole: a divider, and a table shown as its text */
+  /* a divider is picked up as a whole */
   const whole = [
     ['Enter on a selected divider starts a paragraph after it', 'a\n\n---\n', 'divider', 'Enter', 'a\n\n---\n\nb\n'],
     ['Up past a divider that starts the note adds a line there', '---\n\na\n', 'divider', 'ArrowUp', 'b\n\n---\n\na\n'],
-    ['Down past a table that ends the note adds a line there', 'a\n\n| h |\n|---|\n', 'source', 'ArrowDown', 'a\n\n| h |\n|---|\n\nb\n'],
-    ['Enter on a selected table starts a paragraph after it', '| h |\n|---|\n\nz\n', 'source', 'Enter', '| h |\n|---|\n\nb\n\nz\n'],
   ];
   for (const [name, body, type, key, expected] of whole) {
     test(name, async ({ app, page }) => {
@@ -201,6 +199,26 @@ test.describe('typing keys (FR-005, FR-006)', () => {
       await expectBody(app, 'n1', expected);
     });
   }
+
+  test('Down past a table that ends the note adds a line there', async ({ app, page }) => {
+    await openNotes(app, page, one('a\n\n| h |\n| --- |\n'));
+    await editor(page).locator('th').click();
+    await page.waitForTimeout(150);
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.type('b');
+    await expectBody(app, 'n1', 'a\n\n| h |\n| --- |\n\nb\n');
+  });
+
+  test('Enter on a selected table starts a paragraph after it', async ({ app, page }) => {
+    await openNotes(app, page, one('| h |\n|---|\n\nz\n'));
+    await caret(block(page, 'z'), 'start');
+    await page.waitForTimeout(150);
+    await page.keyboard.press('Backspace');
+    await expect(editor(page).locator('.ProseMirror-selectednode')).toHaveCount(1);
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('b');
+    await expectBody(app, 'n1', '| h |\n|---|\n\nb\n\nz\n');
+  });
 
   test('Enter in a line shown as written splits it', async ({ app, page }) => {
     await openNotes(app, page, one('#### ab\n'));

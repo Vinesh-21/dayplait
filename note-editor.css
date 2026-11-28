@@ -44,7 +44,7 @@
   position: absolute;
   pointer-events: none;
 }
-.nt-host.nt-boxed .nt-empty::before { top: 10px; left: 14px; }
+.nt-host.nt-boxed .nt-empty::before { top: 10px; left: 36px; }
 
 .nt-block { margin: 0 0 6px; min-height: 1.6em; }
 .nt-block:last-child { margin-bottom: 0; }
@@ -91,7 +91,7 @@
 
 .nt-quote { border-left: 3px solid var(--nt-line, #d6d3d1); padding-left: 14px; color: var(--nt-muted, #6b655e); }
 
-.nt-code, .nt-source-block {
+.nt-code {
   margin: 0 0 6px;
   padding: 12px 14px;
   border-radius: 8px;
@@ -248,4 +248,128 @@
   background: var(--nt-card, #fff);
   color: inherit;
   font: inherit;
+}
+
+/* ---------- the margin that holds the insert button; still notes keep it too, so both look alike ---------- */
+.nt { padding-left: 30px; }
+.nt-host.nt-page > .nt-shell > .nt, .nt-host.nt-page > .nt-static { padding-left: 30px; }
+.nt-host.nt-page { margin-left: -28px; }
+.nt-host.nt-boxed > .nt-shell > .nt, .nt-host.nt-boxed > .nt-static { padding-left: 36px; }
+.nt-empty::before { left: 30px; }
+.nt-insert {
+  position: absolute;
+  left: 2px;
+  top: 0;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--nt-muted, #6b655e);
+  font: 400 18px/22px Inter, sans-serif;
+  cursor: pointer;
+}
+.nt-host.nt-boxed .nt-insert { left: 6px; }
+.nt-insert[hidden] { display: none; }
+.nt-insert:hover { background: var(--nt-chip, #f0efed); color: var(--nt-ink, #0c0a09); }
+.nt-insert:focus-visible { outline: 2px solid rgba(140, 130, 122, 0.7); outline-offset: 1px; }
+
+/* ---------- the insert menu and the lists of notes and tasks ---------- */
+.nt-slash {
+  position: fixed;
+  z-index: 1150;
+  box-sizing: border-box;
+  width: 280px;
+  max-width: calc(100vw - 16px);
+  padding: 4px 0;
+  background: var(--nt-card, #fff);
+  border: 1px solid var(--nt-hair, #e7e5e4);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  font-family: Inter, sans-serif;
+  font-size: 14px;
+  color: var(--nt-ink, #0c0a09);
+  white-space: normal;
+  cursor: auto;
+}
+.nt-slash input {
+  box-sizing: border-box;
+  width: calc(100% - 16px);
+  height: 34px;
+  margin: 4px 8px;
+  padding: 0 10px;
+  border: 1px solid var(--nt-line, #d6d3d1);
+  border-radius: 8px;
+  background: var(--nt-card, #fff);
+  color: inherit;
+  font: inherit;
+}
+.nt-slash ul { position: relative; list-style: none; margin: 0; padding: 0; max-height: min(300px, 45vh); overflow-y: auto; }
+.nt-slash li { display: flex; flex-direction: column; justify-content: center; min-height: 34px; padding: 4px 14px; overflow-wrap: anywhere; cursor: pointer; }
+.nt-slash li[aria-selected="true"] { background: var(--nt-chip, #f0efed); }
+.nt-slash li[aria-disabled="true"] { color: var(--nt-muted, #6b655e); cursor: default; }
+.nt-slash small { font-size: 12px; }
+.nt-nothing { margin: 0; padding: 8px 14px; color: var(--nt-muted, #6b655e); }
+
+/* ---------- tables ---------- */
+.nt-table { overflow-x: auto; }
+.nt-table table { border-collapse: collapse; min-width: 100%; }
+.nt-table th, .nt-table td {
+  position: relative;
+  min-width: 90px;
+  padding: 6px 10px;
+  border: 1px solid var(--nt-line, #d6d3d1);
+  text-align: left;
+  vertical-align: top;
+  font-weight: 400;
+}
+.nt-table th { background: var(--nt-chip, #f0efed); color: var(--nt-ink, #0c0a09); font-weight: 600; }
+.nt-table [data-align="center"] { text-align: center; }
+.nt-table [data-align="right"] { text-align: right; }
+.nt-table .selectedCell { background: rgba(140, 130, 122, 0.25); }
+
+/* ---------- pictures ---------- */
+.nt-picture { white-space: normal; line-height: 0; }
+.nt-frame { display: inline-block; position: relative; max-width: 100%; }
+.nt-frame img { display: block; max-width: 100%; height: auto; border-radius: 6px; }
+.nt-missing {
+  box-sizing: border-box;
+  padding: 14px 16px;
+  border: 1px dashed var(--nt-line, #d6d3d1);
+  border-radius: 8px;
+  color: var(--nt-muted, #6b655e);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.nt-resize {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #57534e;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.nt-picture:hover .nt-resize, .nt-picture.ProseMirror-selectednode .nt-resize { opacity: 1; }
+.nt-static .nt-resize { display: none; }
+.nt-file { display: none; }
+.nt-describe { padding: 8px; width: 300px; max-width: calc(100vw - 16px); box-sizing: border-box; }
+.nt-describe input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--nt-line, #d6d3d1);
+  border-radius: 8px;
+  background: var(--nt-card, #fff);
+  color: var(--nt-ink, #0c0a09);
+  font: 14px Inter, sans-serif;
 }

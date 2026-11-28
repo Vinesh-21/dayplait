@@ -5,11 +5,12 @@
 import './shims.mjs';
 import { Editor, getSchema } from '@tiptap/core';
 import { DOMSerializer } from '@tiptap/pm/model';
-import { extensions, blocksToDoc, docToBlocks, rawTexts, currentBlock, toggleTodo, TextSelection } from './schema.mjs';
+import { extensions, blocksToDoc, docToBlocks, currentBlock, toggleTodo, storedDoc, TextSelection } from './schema.mjs';
 import { inlineTools, openAddress, linkCard, place, stepThrough } from './toolbar.mjs';
 import { read, write, remember, plain, plainLinks } from './markdown.mjs';
-import { sourcePlugin, openSource } from './blocks.mjs';
+import { sourcePlugin, openSource, pictureViews, drawPicture, droppedFiles, addPictures } from './blocks.mjs';
 import { openActions, closeActions } from './menus.mjs';
+import { slashPlugins, insertButton, closeInsert } from './insert.mjs';
 
 const FELL_BACK = 'Part of this note could not be stored as formatted, so it was kept as plain text.';
 
@@ -22,6 +23,8 @@ const opensAtOnce = (event) => event.button === 0 && !event.shiftKey && (MAC ? e
 
 const isDraft = (id) => String(id).startsWith('draft-');
 const isBlankDoc = (doc) => doc.childCount === 1 && doc.firstChild.type.name === 'paragraph' && !doc.firstChild.content.size;
+/* what an empty note shows */
+const hint = (options) => (options.placeholder || 'Write here') + ', or type / to insert';
 
 function openReference(options, element) {
   if (element.dataset.noteTitle !== undefined) options.openNote?.(element.dataset.noteTitle);
@@ -31,7 +34,7 @@ function openReference(options, element) {
 /* sends what the editor now holds to the page, if that differs from what it last sent */
 function save(s) {
   if (s.dead || s.view) return;
-  const out = write(docToBlocks(s.editor.state.doc), s.memory);
+  const out = write(docToBlocks(storedDoc(s.editor.state)), s.memory);
   if (!out.fellBack.length) s.warned = false;
   else if (!s.warned) { s.warned = true; s.options.notice?.(FELL_BACK); }
   deliver(s, out.body);
@@ -59,7 +62,7 @@ function build(options) {
       link: () => !!s.tools?.link(),
       toolbar: () => !!s.tools?.toolbar(),
     }),
-    content: blocksToDoc(read(body), rawTexts(body)),
+    content: blocksToDoc(read(body)),
     editable: !options.readOnly,
     injectCSS: false,
     enableInputRules: false,
@@ -70,7 +73,7 @@ function build(options) {
         role: 'textbox',
         'aria-multiline': 'true',
         'aria-label': s.options.label || 'Note text',
-        'data-placeholder': s.options.placeholder || 'Write here',
+        'data-placeholder': hint(s.options),
       }),
       handleKeyDown: (view, event) => {
         if (event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) return false;
@@ -140,6 +143,20 @@ function build(options) {
   });
   s.editor.registerPlugin(sourcePlugin());
   s.editor.registerPlugin(inlineTools(s));
+  s.editor.registerPlugin(pictureViews(s));
+  s.editor.registerPlugin(insertButton(s));
+  /* ahead of the editor's own keys, so that Enter and the arrows reach the open menu first */
+  for (const plugin of slashPlugins(s)) s.editor.registerPlugin(plugin, (added, all) => [added, ...all]);
+  /* pictures dropped on the note join it; seen to here first, so nothing else acts on the drop */
+  s.root.addEventListener('drop', (event) => {
+    const dropped = droppedFiles(s.options.images, event);
+    if (!dropped) return;
+    event.preventDefault();
+    event._wdHandled = true;
+    const view = s.editor.view;
+    const index = blockIndexAt(view, event.target);
+    addPictures(s, dropped, index < 0 ? undefined : positionOf(view.state.doc, index));
+  }, true);
   s.openSource = (index) => openSource(s, index);
   return s;
 }
@@ -163,6 +180,7 @@ function blockIndexAt(view, element) {
 
 function dispose(s) {
   closeActions(s);
+  closeInsert(s);
   s.tools?.close();
   s.view?.discard();
   s.dead = true;
@@ -186,7 +204,7 @@ function controller(host, first) {
     },
     setReadOnly(readOnly) {
       if (s.dead || !!s.options.readOnly === !!readOnly) return;
-      if (readOnly) s.view?.apply();
+      if (readOnly) { s.view?.apply(); closeActions(s); closeInsert(s); }
       s.options = Object.assign({}, s.options, { readOnly: !!readOnly });
       s.editor.setEditable(!readOnly, false);
     },
@@ -200,10 +218,12 @@ function controller(host, first) {
       /* a click on a link that started the editing shows the link's card */
       if (at && document.elementFromPoint(at.x, at.y)?.closest('.nt-link')) s.tools?.showAt(view.state.selection.from, '');
     },
-    addFiles() {},
+    /** Adds the pictures of a drop made on the note before it was being edited. */
+    addFiles(dropped) { if (dropped) addPictures(s, dropped, s.editor.state.doc.content.size - s.editor.state.doc.lastChild.nodeSize); },
     destroy(forget) {
       if (s.dead) return;
       closeActions(s);
+      closeInsert(s);
       s.view?.apply();
       s.tools?.close();
       if (forget) {
@@ -322,17 +342,26 @@ function view(host, options) {
   const shown = host.firstElementChild;
   if (!shown || !shown.classList.contains('nt-static') || host.ntBody !== body) {
     schema ||= getSchema(extensions());
-    const doc = schema.nodeFromJSON(blocksToDoc(read(body), rawTexts(body)));
+    const doc = schema.nodeFromJSON(blocksToDoc(read(body)));
     const root = document.createElement('div');
     root.className = 'nt nt-static' + (isDraft(options.id) ? ' nt-draft' : '') + (isBlankDoc(doc) ? ' nt-empty' : '');
     root.tabIndex = 0;
     root.setAttribute('role', 'group');
     root.setAttribute('aria-label', (options.label || 'Note text') + '. Press Enter to edit.');
-    root.dataset.placeholder = options.placeholder || 'Write here';
+    root.dataset.placeholder = hint(options);
     root.append(DOMSerializer.fromSchema(schema).serializeFragment(doc.content));
     root.querySelectorAll('.nt-plain').forEach(linkPlainLine);
     /* an empty line still takes up its line */
-    root.querySelectorAll('.nt-block').forEach((b) => { if (!b.textContent && b.tagName !== 'HR') (b.querySelector('.nt-text') || b).append(document.createElement('br')); });
+    root.querySelectorAll('.nt-block').forEach((b) => { if (!b.textContent && b.tagName !== 'HR' && !b.matches('.nt-table, .nt-picture')) (b.querySelector('.nt-text') || b).append(document.createElement('br')); });
+    root.querySelectorAll('.nt-picture').forEach((b) => drawPicture(b, { name: b.dataset.name, alt: b.dataset.alt, width: Number(b.dataset.width) || null }, options.images));
+    root.addEventListener('drop', (event) => {
+      const dropped = droppedFiles(host.ntOptions.images, event);
+      if (!dropped) return;
+      event.preventDefault();
+      event._wdHandled = true;
+      if (host.ntOptions.readOnly || !host.ntOptions.activate) host.ntOptions.notice?.('This note is read-only, so nothing was added.');
+      else host.ntOptions.activate(dropped);
+    });
     root.querySelectorAll('.nt-ref, .nt-check').forEach((r) => { r.tabIndex = 0; });
     const items = () => Array.from(root.children);
     const follow = (event) => {
