@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.0 - unreleased
+## 0.5.0 - 2026-11-28
 
 Update every computer you use with the same data: older versions show note pictures as text and leave them out of backups.
 
