@@ -3,12 +3,13 @@
  * table and the description and size of a picture. Opened by right-click, the Menu key or
  * Shift + F10; Shift + right-click keeps the system's own menu.
  */
-import { NodeSelection } from '@tiptap/pm/state';
+import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { closeHistory } from '@tiptap/pm/history';
 import { addRowBefore, addRowAfter, deleteRow, addColumnBefore, addColumnAfter, deleteColumn, deleteTable } from '@tiptap/pm/tables';
 import { blockFromDoc, tableAt } from './schema.mjs';
 import { loadPicture, drawnWidth, widestFor, LIMITS } from './blocks.mjs';
 import { closeInsert } from './insert.mjs';
+import { pasteContent } from './clipboard.mjs';
 import { isEmpty } from './markdown.mjs';
 
 const NO_PASTE = 'Dayplait could not read the clipboard. Press Ctrl or Cmd + V to paste.';
@@ -29,7 +30,17 @@ const positionOf = (doc, index) => {
   return pos;
 };
 
-/* cut or copy the selected text, or the whole block when nothing is selected */
+/* The menu's choices act on the selection, or on the whole block when nothing is selected: the text
+   of a line, and a table, picture or divider as one piece. */
+function wholeBlock(view, index) {
+  if (!view.state.selection.empty) return;
+  const pos = positionOf(view.state.doc, index);
+  const node = view.state.doc.nodeAt(pos);
+  const selection = node.isTextblock ? TextSelection.create(view.state.doc, pos + 1, pos + node.nodeSize - 1) : NodeSelection.create(view.state.doc, pos);
+  view.dispatch(view.state.tr.setSelection(selection));
+}
+
+/* cut or copy: the system raises the event that clipboard.mjs answers */
 function clipboard(s, index, command) {
   const view = s.editor.view;
   view.focus();
@@ -37,19 +48,34 @@ function clipboard(s, index, command) {
   document.execCommand(command);
 }
 
+/* everything the system's clipboard will hand over; throws when it is refused */
+async function clipboardForms() {
+  const got = { html: '', text: '', files: [] };
+  if (!navigator.clipboard.read) return { ...got, text: await navigator.clipboard.readText() };
+  for (const item of await navigator.clipboard.read()) {
+    for (const type of item.types) {
+      if (type === 'text/html') got.html = await (await item.getType(type)).text();
+      else if (type === 'text/plain') got.text = await (await item.getType(type)).text();
+      else if (type.startsWith('image/')) got.files.push(new File([await item.getType(type)], 'pasted.' + type.slice(6), { type }));
+    }
+  }
+  return got;
+}
+
 async function paste(s, index) {
   const view = s.editor.view;
   view.focus();
-  let text = '';
+  const before = view.state.doc;
+  let got;
   try {
-    text = await navigator.clipboard.readText();
+    got = await clipboardForms().catch(async () => ({ text: await navigator.clipboard.readText() }));
   } catch {
     s.options.notice?.(NO_PASTE);
     return;
   }
-  if (s.dead || !text) return;
-  if (view.state.selection.empty && view.state.selection.$from.index(0) !== index) return;
-  view.pasteText(text);
+  if (s.dead || view.state.doc !== before || (!got.html && !got.text && !got.files?.length)) return;
+  wholeBlock(view, index);
+  pasteContent(s, got);
 }
 
 /* one change to a table, which one Undo takes back */

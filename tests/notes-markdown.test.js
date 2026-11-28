@@ -449,3 +449,26 @@ test('a long note is saved quickly after a change', () => {
   const each = Number(process.hrtime.bigint() - start) / 1e7;
   assert.ok(each < 60, `one save took ${each.toFixed(1)} ms`);
 });
+
+/* ---------- pasted plain text (contracts/markdown-format.md) ---------- */
+test('pasted text is read as Markdown only when it carries a clear marker', () => {
+  const marked = [
+    '## Plan', '# One', '### Three', 'intro\n## Later', '- one', '* one', '  - nested', '3. three', '> quoted', '```\ncode\n```', '```js', '~~~text\na\n~~~', '~~~~py\nx\n~~~~',
+    '| a | b |\n|---|---|', 'x\r\n| a |\r\n| :-: |', 'see [the guide](https://example.com)', '![bed](Images/' + 'a'.repeat(64) + '.png)', '![](https://example.com/a.png)', '[t](u "title")',
+    'water **now**', 'was ~~this~~ that', 'run `make` here', '**two words**',
+  ];
+  const literal = [
+    '', 'plain words', '5 * 3 * 2', '2 ** 3 ** 4', 'a_b_c and *one* and _two_', 'snake_case_name', 'Dr. Who', '#hashtag', '#### four', 'item -  not a list', 'a - b', 'in 2024. A year', '-5 degrees', '*emphasis*',
+    '~~~', '~~~text\nnever closed', '| not a table |', '|---|', '[brackets] (apart)', '[[Note]] and #TASK-1', '** x **', '` unpaired', '~~ spaced ~~', 'a > b', 'C:\\\\temp\\\\*.txt',
+  ];
+  for (const text of marked) assert.equal(md.looksLikeMarkdown(text), true, JSON.stringify(text));
+  for (const text of literal) assert.equal(md.looksLikeMarkdown(text), false, JSON.stringify(text));
+});
+
+test('the marker check stays quick on a very large text', () => {
+  const hostile = ['[', '`', '**', '~~', '![', '[a](', '| '].map((s) => s.repeat(40000)).join(' x ');
+  const started = Date.now();
+  md.looksLikeMarkdown(hostile);
+  md.looksLikeMarkdown('word '.repeat(60000));
+  assert.ok(Date.now() - started < 500, String(Date.now() - started));
+});

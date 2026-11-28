@@ -171,19 +171,19 @@ restore it and reopen (quickstart.md scenarios 5, 14, 17)
 
 ### Tests
 
-- [ ] T064 [P] [US4] Add tests to `tests/notes-markdown.test.js` for every row of "Pasted plain text" in `contracts/markdown-format.md`, including literal sums and names (FR-030)
-- [ ] T065 [P] [US4] Save samples from a web page, a word processor, Markdown, embedded and web pictures, and hostile markup (all invented) in `tests/fixtures/paste/`
-- [ ] T066 [US4] Write `tests/browser/paste.spec.js` for acceptance scenarios 1 to 5: structure kept, code block literal, plain paste, precedence between clipboard forms, picture rules and limits, nothing runs, no network request (FR-029 to FR-031, SC-008)
-- [ ] T067 [P] [US4] Write `tests/browser/history-speed.spec.js`: undo and redo for every kind of change, 10,000-word open, typing and paste timings, and 50 type-and-leave trials (FR-032, SC-006, SC-007, SC-010)
+- [x] T064 [P] [US4] Add tests to `tests/notes-markdown.test.js` for every row of "Pasted plain text" in `contracts/markdown-format.md`, including literal sums and names (FR-030)
+- [x] T065 [P] [US4] Save samples from a web page, a word processor, Markdown, embedded and web pictures, and hostile markup (all invented) in `tests/fixtures/paste/`
+- [x] T066 [US4] Write `tests/browser/paste.spec.js` for acceptance scenarios 1 to 5: structure kept, code block literal, plain paste, precedence between clipboard forms, picture rules and limits, nothing runs, no network request (FR-029 to FR-031, SC-008)
+- [x] T067 [P] [US4] Write `tests/browser/history-speed.spec.js`: undo and redo for every kind of change, 10,000-word open, typing and paste timings, and 50 type-and-leave trials (FR-032, SC-006, SC-007, SC-010)
 
 ### Implementation
 
-- [ ] T068 [US4] Add the Markdown marker check to `note-editor/markdown.mjs`
-- [ ] T069 [US4] Implement paste in `note-editor/clipboard.mjs`: detached parsing reduced to the schema, precedence, plain text then formatted as two steps, literal in code blocks and for Ctrl/Cmd + Shift + V, line breaks becoming spaces in a table cell (FR-005, FR-030, FR-031)
-- [ ] T070 [US4] Handle pasted pictures in `note-editor/clipboard.mjs` as in research.md R5, with one notice per paste, following data-model.md `Picture.Limit` (FR-028, FR-029)
-- [ ] T071 [US4] Implement copy and cut in `note-editor/clipboard.mjs` providing formatted versions that carry real web addresses and readable plain-text versions (FR-030)
-- [ ] T072 [US4] Make the actions menu in `note-editor/menus.mjs` use `note-editor/clipboard.mjs`, acting on the whole block when nothing is selected, and explain a refused Paste (FR-037)
-- [ ] T073 [US4] Meet the timings measured by `tests/browser/history-speed.spec.js`, changing only `note-editor/index.mjs`, `note-editor/markdown.mjs` and the list refresh in `Notes.dc.html`, without delaying `onChange`
+- [x] T068 [US4] Add the Markdown marker check to `note-editor/markdown.mjs`
+- [x] T069 [US4] Implement paste in `note-editor/clipboard.mjs`: detached parsing reduced to the schema, precedence, plain text then formatted as two steps, literal in code blocks and for Ctrl/Cmd + Shift + V, line breaks becoming spaces in a table cell (FR-005, FR-030, FR-031)
+- [x] T070 [US4] Handle pasted pictures in `note-editor/clipboard.mjs` as in research.md R5, with one notice per paste, following data-model.md `Picture.Limit` (FR-028, FR-029)
+- [x] T071 [US4] Implement copy and cut in `note-editor/clipboard.mjs` providing formatted versions that carry real web addresses and readable plain-text versions (FR-030)
+- [x] T072 [US4] Make the actions menu in `note-editor/menus.mjs` use `note-editor/clipboard.mjs`, acting on the whole block when nothing is selected, and explain a refused Paste (FR-037)
+- [x] T073 [US4] Meet the timings measured by `tests/browser/history-speed.spec.js`, changing only `note-editor/index.mjs`, `note-editor/markdown.mjs` and the list refresh in `Notes.dc.html`, without delaying `onChange`
 
 **Checkpoint**: content from elsewhere arrives safely and quickly, and can be undone.
 

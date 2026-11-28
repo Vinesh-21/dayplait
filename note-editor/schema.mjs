@@ -772,15 +772,6 @@ const Behaviour = Extension.create({
     new Plugin({
       props: {
         decorations: (state) => plainDecorations(state.doc),
-        handlePaste(view, event, slice) {
-          const { $from } = view.state.selection;
-          if (!/cell/.test($from.parent.type.spec.tableRole || '')) return false;
-          const blocks = [];
-          slice.content.forEach((n) => { if (n.isBlock) blocks.push(storedText(n.content)); });
-          if (!blocks.length) return false;
-          view.dispatch(view.state.tr.insertText(blocks.join(' ').replace(/\s*\r?\n\s*/g, ' ')).scrollIntoView());
-          return true;
-        },
         handleDrop(view, event, slice, moved) {
           const hit = view.posAtCoords({ left: event.clientX, top: event.clientY });
           if (!hit || !holdsTextOnly(view.state.doc.resolve(hit.pos).parent)) return false;

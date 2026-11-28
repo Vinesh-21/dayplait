@@ -111,8 +111,10 @@ Details: [contracts/open-link.md](contracts/open-link.md).
 a 10,000-word note stays under **100 ms** per character (SC-006).
 
 **Evidence**: library loading of 10,000 words took 24-64 ms in desktop Chrome, leaving wide room.
-The finished editor, its conversion layer and the macOS web engine are not yet measured; the
-browser tests must enforce the target.
+The finished editor was measured on 2026-11-28 by `tests/browser/history-speed.spec.js` on an Apple
+M5 laptop with 16 GB, in the test builds of Chromium and WebKit: opening 96-106 ms, typing 16-19 ms
+at the 95th percentile, pasting 64-96 ms. That machine is faster than the one SC-006 and SC-010
+name, so those still need checking there (quickstart.md scenario 8).
 
 ## R5. Pictures in pasted content
 

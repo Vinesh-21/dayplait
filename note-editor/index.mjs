@@ -11,6 +11,7 @@ import { read, write, remember, plain, plainLinks } from './markdown.mjs';
 import { sourcePlugin, openSource, pictureViews, drawPicture, droppedFiles, addPictures } from './blocks.mjs';
 import { openActions, closeActions } from './menus.mjs';
 import { slashPlugins, insertButton, closeInsert } from './insert.mjs';
+import { clipboardPlugin } from './clipboard.mjs';
 
 const FELL_BACK = 'Part of this note could not be stored as formatted, so it was kept as plain text.';
 
@@ -144,6 +145,7 @@ function build(options) {
   s.editor.registerPlugin(sourcePlugin());
   s.editor.registerPlugin(inlineTools(s));
   s.editor.registerPlugin(pictureViews(s));
+  s.editor.registerPlugin(clipboardPlugin(s));
   s.editor.registerPlugin(insertButton(s));
   /* ahead of the editor's own keys, so that Enter and the arrows reach the open menu first */
   for (const plugin of slashPlugins(s)) s.editor.registerPlugin(plugin, (added, all) => [added, ...all]);

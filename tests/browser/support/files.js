@@ -39,3 +39,31 @@ async function drop(locator, files) {
 }
 
 module.exports = { png, file, picture, drop };
+
+/** Pastes into an element, with the forms a clipboard can hold at once. */
+async function paste(locator, { text, html, files = [] }) {
+  return locator.evaluate((element, given) => {
+    const data = new DataTransfer();
+    if (given.text !== null) data.setData('text/plain', given.text);
+    if (given.html !== null) data.setData('text/html', given.html);
+    for (const f of given.files) data.items.add(new File([Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0))], f.name, { type: f.mimeType }));
+    const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', { value: data });
+    element.dispatchEvent(event);
+    return event.defaultPrevented;
+  }, { text: text ?? null, html: html ?? null, files: files.map((f) => ({ name: f.name, mimeType: f.mimeType, data: f.buffer.toString('base64') })) });
+}
+
+/** What copying or cutting the selection puts on the clipboard. */
+async function copy(locator, type = 'copy') {
+  return locator.evaluate((element, name) => {
+    const data = new DataTransfer();
+    const event = new ClipboardEvent(name, { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', { value: data });
+    element.dispatchEvent(event);
+    return { html: data.getData('text/html'), text: data.getData('text/plain'), prevented: event.defaultPrevented };
+  }, type);
+}
+
+module.exports.paste = paste;
+module.exports.copy = copy;

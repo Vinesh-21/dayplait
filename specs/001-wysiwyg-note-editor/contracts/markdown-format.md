@@ -123,13 +123,15 @@ inserted literally (FR-030).
 | Marker | Example |
 |---|---|
 | a line starting with `#` to `###` and a space | `## Plan` |
-| a line starting with `- `, `* `, digits and `. `, or `> ` | `- one` |
+| a line starting with `- `, `* `, digits and `. `, or `> `, after any indent | `- one` |
 | a line of three backticks, or a tilde fence and its closing line | a code block |
 | a table row followed by its `\|---\|` line | a table |
 | a complete link or picture | `[text](address)` |
 | paired `**`, `~~` or backticks around text | `**bold**` |
 
-Single `*` or `_` alone do not count, so sums and names stay literal. The text is first inserted
+A picture on a website, in Markdown or formatted text, becomes a link to it; one that names a file
+on the computer is left out; data carried inside the content is saved with the note; each paste
+gives one notice. Single `*` or `_` alone do not count, so sums and names stay literal. The text is first inserted
 literally and then formatted as a second step, so one Undo returns the literal text. Paste as plain
 text, and any paste inside a code block, is never formatted.
 

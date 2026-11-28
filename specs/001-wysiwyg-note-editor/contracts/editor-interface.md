@@ -49,6 +49,25 @@ position, so the page must remount when the id on a host changes. The page must 
 anything inside a host. A page passes a change made elsewhere to `setBody` as soon as it hears of
 it, before drawing itself again.
 
+## Clipboard
+`note-editor/clipboard.mjs` answers the paste, copy and cut events, and text dragged in from
+elsewhere.
+
+- Formatted text is read in a detached document; its styles are read and never applied. Scripts,
+  frames, forms' controls, media and hidden content are left out. Links to scripts or embedded data,
+  and links that only meant something on their own page, keep their words and lose the address.
+- Formatted text wins over files and plain text, except that a picture on its own is added as a
+  picture.
+- In a code block or a line shown as written, only the plain text is pasted, character for
+  character. A table cell takes one line; carried pictures pasted there go after the table.
+- Where a selection reaches from or into code, its two ends stay separate blocks.
+- Ctrl/Cmd + Shift + V pastes plain text. If the web view raises no paste event for it, the
+  clipboard is read directly, and the person is told if that is refused.
+- Copying gives HTML, with real web and email addresses and pictures that have been shown carried
+  inside it, and the readable plain text.
+- **Paste** in the actions menu takes the place of the selection, or of the whole block when nothing
+  is selected: a line's text, or a table, picture or divider.
+
 ## Dropped files
 The app imports canvas libraries from any file dropped on a page unless the drop is marked as
 handled. When a drop on the editor or a still note contains a picture or a folder, the note calls

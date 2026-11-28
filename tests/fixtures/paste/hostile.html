@@ -1,0 +1,11 @@
+<p>Safe <script>window.__ran = 'script'</script>words<img src="x" onerror="window.__ran = 'onerror'"></p>
+<div onclick="window.__ran='click'" onmouseover="window.__ran='over'">kept text</div>
+<iframe src="https://evil.example/frame"></iframe><object data="https://evil.example/o"></object><embed src="https://evil.example/e">
+<link rel="stylesheet" href="https://evil.example/s.css"><style>@import url(https://evil.example/i.css); body { background: url(https://evil.example/b.png) }</style>
+<p style="background-image: url(https://evil.example/c.png)">styled</p><video src="https://evil.example/v.mp4" autoplay></video><audio src="https://evil.example/a.mp3" autoplay></audio>
+<picture><source srcset="https://evil.example/p.webp"><img src="https://evil.example/p.png" alt="outside"></picture>
+<p><a href="javascript:window.__ran='link'">run me</a> <a href="data:text/html,<script>1</script>">data link</a> <a href="file:///etc/passwd">a file</a></p>
+<form action="https://evil.example/f"><input value="typed"><button>Send</button></form>
+<p style="display:none">invisible instruction</p><span hidden>also hidden</span>
+<svg onload="window.__ran='svg'"><script>window.__ran='svgscript'</script></svg><meta http-equiv="refresh" content="0;url=https://evil.example/r">
+<base href="https://evil.example/"><template><p>templated</p></template><noscript>noscript text</noscript>

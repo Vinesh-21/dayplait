@@ -95,6 +95,27 @@ function readBlockAt(lines, i) {
   return { node: describeLine(first), end: i + 1 };
 }
 
+/* ---------- pasted text ---------- */
+/* the signs that pasted text is meant as Markdown; a lone "*" or "_" is not one */
+const LINE_MARK = /^(?:#{1,3} |```|[ \t]*(?:[-*] |\d+\. |> ))/;
+const PAIRED = /\*\*(?![\s*])(?:[^*\n]*[^\s*])?\*\*|~~(?![\s~])(?:[^~\n]*[^\s~])?~~|`[^`\n]+`/;
+const WRITTEN_LINK = /(?:!\[[^\][\n]*\]|\[[^\][\n]+\])\((?:[^()\s]|\([^()\s]*\))+(?:[ \t]+"[^"\n]*")?\)/;
+
+/** Whether plain text from the clipboard should be read as Markdown. */
+export function looksLikeMarkdown(text) {
+  const lines = String(text || '').split(/\r?\n/);
+  const tildes = new Set();
+  return lines.some((line, i) => {
+    if (LINE_MARK.test(line) || PAIRED.test(line) || WRITTEN_LINK.test(line)) return true;
+    if (line.startsWith('|') && i + 1 < lines.length && isTableRule(lines[i + 1])) return true;
+    /* a tilde fence counts together with its closing line */
+    if (tildes.has(line)) return true;
+    const fence = TILDES.exec(line);
+    if (fence) tildes.add(fence[1]);
+    return false;
+  });
+}
+
 /* ---------- list depth ---------- */
 const width = (indent) => { let w = 0; for (const c of indent) w = c === '\t' ? w + 4 - (w % 4) : w + 1; return w; };
 

@@ -166,7 +166,7 @@ export function insertBlocks(view, pos, nodes, replace) {
 }
 
 /* ---------- pictures ---------- */
-const AT_ONCE = 20;
+export const AT_ONCE = 20;
 /* a picture is never shown wider or taller than this, and is not resized to less than this width */
 export const LIMITS = { least: 48, widest: 1200, tallest: 1600 };
 
@@ -180,11 +180,18 @@ export function drawnWidth(natural, chosen) {
 }
 
 const loaded = new Map();
+const carried = new Map();
+/** A picture that has been shown, as text that can travel with a copy; undefined if it has not. */
+export const pictureData = (name) => carried.get(name);
+
 /** { url, w, h } of a saved picture, or null when there is none. */
 export function loadPicture(images, name) {
   let found = loaded.get(name);
   if (!found) {
     found = Promise.resolve(images?.get(name)).then((blob) => blob && new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => carried.set(name, reader.result);
+      reader.readAsDataURL(blob);
       const url = URL.createObjectURL(blob);
       const img = new window.Image();
       img.onload = () => resolve({ url, w: img.naturalWidth || 300, h: img.naturalHeight || 150 });
@@ -311,7 +318,7 @@ export function droppedFiles(images, event) {
 const READ_ONLY = 'This note is read-only, so nothing was added.';
 
 /* one notice for everything that was left out */
-function leftOut({ offered, folders, others, extra, large, unreadable, unsaved }) {
+export function leftOut({ offered, folders, others, extra, large, unreadable, unsaved }) {
   if (offered === 1 && !folders) {
     if (large) return 'That image is larger than 20 MB.';
     if (unreadable) return 'Dayplait cannot read that image.';
