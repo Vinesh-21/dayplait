@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.5.0 - unreleased
+
+Update every computer you use with the same data: older versions show note pictures as text and leave them out of backups.
+
+### Added
+- One note editor in place of the Markdown box and its preview, on the Notes and Tasks pages. Notes are still stored as Markdown.
+- A `/` menu and insert button, a toolbar for formatting, and keyboard and typing shortcuts.
+- Tables and pictures in notes. Pictures are included in JSON backups and both Markdown exports.
+- Note links and task references chosen from a list.
+- Web and email links that open on request, in your usual browser or mail app.
+- Any block can be viewed and edited as Markdown.
+- Pasting from web pages, documents and Markdown keeps the structure; copying gives other apps the formatting.
+- Blocks can be moved by dragging or by keyboard.
+- Touch support on touch-screen laptops.
+
+### Changed
+- The Edit, Split and Preview choice and the formatting buttons above notes are gone.
+- Some Markdown shown as plain text before, such as tables and italics, now appears formatted.
+- Markdown the editor cannot format, such as `####` headings, is shown as written.
+- A line of three or more `~` directly followed by a word starts a code block.
+- Before the new editor first changes anything, the desktop app keeps a copy of your data.
+
+### Fixed
+- Canvas: text or code being typed could be lost, and Undo could remove what had arrived from elsewhere, when the data file changed while the board was open.
+- Canvas: an edit to existing text could not be undone.
+- Canvas: the open menu, code window and layer thumbnails could show an earlier theme or style.
+- Canvas: a picture whose file arrived late stayed "Image not found".
+
 ## 0.4.0 - 2026-11-26
 
 The first release with installers.

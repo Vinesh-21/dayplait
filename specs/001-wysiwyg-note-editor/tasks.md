@@ -237,13 +237,13 @@ restore it and reopen (quickstart.md scenarios 5, 14, 17)
 
 ## Phase 9: Polish and Release Readiness
 
-- [ ] T086 [P] Write `tests/browser/keyboard.spec.js` covering every row of the keyboard table in `contracts/editor-interface.md` with Cmd on macOS and Ctrl on Windows, and a keyboard-only pass through each user story with labelled controls (FR-033, SC-009)
-- [ ] T087 [P] Write `tests/browser/policy.spec.js`: no policy violation and no network request through a full editing session, offline (FR-029, FR-034)
-- [ ] T088 [P] Update the Notes, Tasks and Review sections and their pictures in `docs/USAGE.md` and `docs/images/`, using invented data only
-- [ ] T089 [P] Update `README.md` and `CONTRIBUTING.md` for the new editor, `note-editor/`, browser tests and the licence check
-- [ ] T090 Add the changes to `CHANGELOG.md` and draft `docs/releases/v0.5.0.md`: update every computer, older macOS untested, and any untested platform or touch hardware
-- [ ] T091 Set version `0.5.0` in `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and both lock files
-- [ ] T092 Run `python3 scripts/third_party_notices.py` and `python3 scripts/check-licences.py`, commit the regenerated `THIRD-PARTY-NOTICES.md`, and run `npm test`, `npm run build`, `cargo test` and `npm run test:browser`
+- [x] T086 [P] Write `tests/browser/keyboard.spec.js` covering every row of the keyboard table in `contracts/editor-interface.md` with Cmd on macOS and Ctrl on Windows, and a keyboard-only pass through each user story with labelled controls (FR-033, SC-009)
+- [x] T087 [P] Write `tests/browser/policy.spec.js`: no policy violation and no network request through a full editing session, offline (FR-029, FR-034)
+- [x] T088 [P] Update the Notes, Tasks and Review sections and their pictures in `docs/USAGE.md` and `docs/images/`, using invented data only
+- [x] T089 [P] Update `README.md` and `CONTRIBUTING.md` for the new editor, `note-editor/`, browser tests and the licence check
+- [x] T090 Add the changes to `CHANGELOG.md` and draft `docs/releases/v0.5.0.md`: update every computer, older macOS untested, and any untested platform or touch hardware
+- [x] T091 Set version `0.5.0` in `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and both lock files
+- [x] T092 Run `python3 scripts/third_party_notices.py` and `python3 scripts/check-licences.py`, commit the regenerated `THIRD-PARTY-NOTICES.md`, and run `npm test`, `npm run build`, `cargo test` and `npm run test:browser`
 - [ ] T093 (manual) Run quickstart.md scenarios 1 to 25, including narrow windows and with side panels open, every keyboard shortcut and VoiceOver in the macOS app with a throwaway storage folder; run `scripts/check-notes.mjs` on a copy of your own data; time scenario 8 on a laptop meeting SC-006 where one is available, and record the machine used
 - [ ] T094 (manual) Run quickstart.md scenarios 1 to 25, including narrow windows and with side panels open, every keyboard shortcut, Narrator and Japanese or Chinese input on Windows 10 or 11; time scenario 8 on a laptop meeting SC-006 where one is available, and record the machine used
 - [ ] T095 (manual) Have five people who do not know Markdown try the task in SC-004 and note the results in `specs/001-wysiwyg-note-editor/quickstart.md`

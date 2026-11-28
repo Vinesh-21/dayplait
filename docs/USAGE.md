@@ -171,7 +171,17 @@ A card also shows how many open doubts it has and its date, including **overdue*
 
 **Canvas boards.** Boards linked to this task, each with **Open board**. Link a board from the Boards panel on the [Canvas](#canvas).
 
-**Notes and details.** **Use case:** keep references for this task. Add a note, edit its title and details in place, **Open in library** to see it on [Notes](#notes), or **Delete** it.
+**Notes and details.** **Use case:** keep references for this task. They use the same editor as the [Notes](#notes) page.
+
+![A task's notes, shown formatted](images/tasks-notes.png)
+
+| Control | What it does |
+|---|---|
+| **Note title**, details and **Add note** | Writes a new note for this task. It is saved when you press **Add note**. |
+| A note | Click it, or press `Enter` on it, to edit it where it is. To-dos can be ticked and links followed without editing. |
+| Dropping a picture on a note | Adds it to that note. |
+| **Open in library** | Shows the note on [Notes](#notes). |
+| **Delete** | Removes the note after asking. |
 
 ## Doubts
 
@@ -204,15 +214,15 @@ A task number written as `#TASK-123` links to that task.
 
 **Use case:** a small linked knowledge base for decisions, how-tos and meeting notes.
 
-![The note list beside the editor and preview](images/notes.png)
+![The note list beside a formatted note](images/notes.png)
 
 ### Note list
-- **Filter notes:** searches titles, text and tags.
+- **Filter notes:** searches titles, tags and the words in a note as you see them.
 - **Tag buttons:** show one tag, or **All**.
 - Pinned notes come first, then the most recently changed.
 - **New note:** creates an empty note.
 
-### Editor
+### Above the note
 
 | Control | What it does |
 |---|---|
@@ -221,15 +231,71 @@ A task number written as `#TASK-123` links to that task.
 | **Delete** | Removes the note after asking. |
 | **Tags** | Comma separated. |
 | **Linked task** | Shows this note on that task. |
-| **H1, H2, Bold, Code, Block, List, Check, Quote, [[ ]]** | Add that Markdown snippet at the end of the note, for you to edit. |
-| **Edit / Split / Preview** | Write, write beside the result, or read. |
 
-In the preview:
-- `[[Note title]]` opens that note, and creates it if it does not exist.
-- `#TASK-123` opens that task.
-- Checklist boxes can be ticked.
+### Writing
 
-**Linked from**, under a note, lists the notes that link to it.
+You write in the note itself and see it formatted as you type. There is no separate preview, and changes are saved as you make them. Notes are still stored as Markdown.
+
+![The menu of block types, opened by typing a slash](images/notes-insert.png)
+
+| To | Do this |
+|---|---|
+| Add a block | Type `/` at the start of a line or after a space, or press **+** beside a line. Then search, and choose with the mouse or `Enter`. |
+| Format text | Select it and use the toolbar: **bold**, *italic*, strikethrough, `code` or link. |
+| Move a block | Drag its **⋮⋮** handle, or press `Alt` + `Up` / `Down`. Nested list items move with their parent. |
+| See a block's actions | Right-click it, press its **⋮⋮** handle, or press `Shift` + `F10`. `Shift` + right-click shows your computer's own menu, with spelling suggestions. |
+| Change a block's Markdown | Choose **Edit as Markdown** in its actions. `Esc` puts the earlier text back. |
+| Undo or redo | `Ctrl`/`Cmd` + `Z`, with `Shift` to redo. Each note keeps its history while the page stays open. |
+
+**Blocks:** text, three sizes of heading, bulleted, numbered and to-do lists, quote, code block, divider, table, picture, note link and task reference.
+
+**Typing shortcuts**, at the start of a line. One undo gives the characters back.
+
+| Type | You get |
+|---|---|
+| `# `, `## `, `### ` | A heading |
+| `- ` or `* ` | A bulleted list |
+| `1. ` | A numbered list |
+| `[] ` | A to-do |
+| `> ` | A quote |
+| Three backticks | A code block |
+| `---` | A divider |
+
+**Keyboard**
+
+| Keys | What they do |
+|---|---|
+| `Ctrl`/`Cmd` + `B`, `I`, `E` | Bold, italic, inline code |
+| `Ctrl`/`Cmd` + `Shift` + `X` | Strikethrough |
+| `Ctrl`/`Cmd` + `K` | A link, when text is selected or the cursor is in a link. Otherwise Quick capture. |
+| `Tab`, `Shift` + `Tab` | Indent or outdent a list item (four levels), or move between table cells |
+| `Ctrl`/`Cmd` + `Enter` | Tick a to-do, open a selected note link or task, or leave a code block or table |
+| `Alt` + `F10` | Move to the toolbar, or to a table's buttons |
+
+### Links
+- **Web and email links:** clicking one shows a card with **Open**, **Edit** and **Remove**. `Ctrl`/`Cmd` + click opens it at once. Only web and email addresses open, in your usual browser or mail app.
+- **Note links:** choose **Note link** from the `/` menu, or type `[[Note title]]`. Opening one creates the note if it does not exist.
+- **Task references:** choose **Task reference**, or type `#TASK-123`.
+- **Linked from**, under a note, lists the notes that link to it.
+
+### Tables
+With the cursor in a table, press **+ Row**, **− Row**, **+ Col** or **− Col** under it, or use the block's actions. With a mouse, a **+** also appears at the right and bottom edges. A wide table scrolls sideways.
+
+### Pictures
+Choose **Image** from the `/` menu, drop picture files on a note, or paste one. Up to 20 at a time and 20 MB each; SVG pictures are cleaned of scripts. Drag the corner to resize, and use the block's actions to add a **Description** or to make it **Smaller**, **Larger** or its **Original size**. Pictures are kept in `Images/` and are never deleted when a note is.
+
+### Pasting and copying
+- Text from a web page or document keeps its headings, lists, formatting, links and tables.
+- Plain text written in Markdown arrives formatted; one undo turns it back into the text.
+- `Ctrl`/`Cmd` + `Shift` + `V` pastes plain text. Pasting into a code block never formats.
+- Pictures on websites are not downloaded: they become links.
+- Copying gives other apps the formatting where they support it.
+
+### Touch screens
+Tap a line to see **+** and **⋮⋮** beside it. Press **⋮⋮** for the actions, or drag it to move the block. A long press selects text as usual.
+
+### Text shown as written
+Some Markdown the editor cannot format, such as a `####` heading or raw web markup, is shown exactly as written and is never changed unless you edit it.
 
 ## Canvas
 
@@ -387,8 +453,8 @@ Files are saved in `Exports/` inside your storage folder.
 
 | Control | What it does | Use it when |
 |---|---|---|
-| **Export → Export JSON** | Saves everything, including canvas images. | Making a full backup or moving to another computer. |
-| **Export → Export Markdown** | Saves day logs, tasks, doubts and notes as readable text (not boards). | Sharing or reading outside the app. |
+| **Export → Export JSON** | Saves everything, including the pictures on boards and in notes. | Making a full backup or moving to another computer. |
+| **Export → Export Markdown** | Saves day logs, tasks, doubts and notes as readable text (not boards). Note pictures show when the file is opened where it was saved. | Sharing or reading outside the app. |
 | **Restore from a JSON backup** | Choose a file. | Bringing a backup back. |
 | **Import pasted JSON** | The same, from pasted text. | You have the backup as text. |
 
@@ -419,7 +485,7 @@ Backups, canvas libraries and notes as files appear in the desktop app.
 | Backups | **Show backups**, **Restore** | Daily copies for the last 14 days with changes, and copies made before anything is replaced or deleted. |
 | Canvas libraries | | Shows the folder to put `.excalidrawlib` files in. |
 | Notes as files | **Export notes as Markdown files** | Writes each note as a file in `Notes/`, replacing files with the same name. |
-| Your data | **Delete all data…**, then **Yes, delete everything** | Empties the workspace. The desktop app saves a backup first. |
+| Your data | **Delete all data…**, then **Yes, delete everything** | Empties the workspace. The desktop app saves a backup first. Saved picture files are kept. |
 
 ## Daily routines
 
@@ -449,5 +515,6 @@ Backups, canvas libraries and notes as files appear in the desktop app.
 | **Dayplait cannot open your data** | The folder is unavailable or the file is damaged. Nothing is changed or saved. | **Try again** or **Choose another folder…**. For a damaged file you can also use the app's own copy, restore a backup, or start empty; the damaged file is moved to `Backups/`. |
 | "Your latest changes could not be saved" | The file could not be written. | Check the folder and disk space, then **Try again**. |
 | "The data file was changed somewhere else" | Another computer or a sync service updated it. | That version was loaded. Yours is saved in `Backups/`. |
+| "Notes are read-only" | Before the new note editor first changes anything, Dayplait keeps a copy of your data. It could not. | Check the folder and disk space, then reopen the page. |
 
 To report a problem, use the project's Issues page. Never attach your own data file.
