@@ -15,12 +15,46 @@ Rationale: people keep their working record in Dayplait. Losing it costs more th
 is worth.
 
 ### II. Local and Private
-- The app MUST work offline, with no account and no server.
-- The app MUST NOT send user data anywhere, and MUST NOT collect telemetry.
+- The app is local by default: until the user adds a cloud model and agrees to it, user data
+  MUST NOT leave the computer.
+- The app MUST work offline, with no account of its own and no server of its own. Only a cloud
+  model the user chose to add MAY need the internet and an account with its provider, and the
+  speech model allowed below MAY need the internet to be downloaded. Everything else MUST work
+  without them.
+- The app MUST NOT send user data anywhere, except to a cloud model under the next rule. It MUST
+  NOT collect telemetry.
+- User data MAY be sent to a cloud model only when all of these hold:
+  - the user added that model and has selected it;
+  - the user agreed to that model before anything was sent to it, having been told what kinds of
+    data can be sent and to whom. The agreement can be withdrawn, and is asked again if the
+    model's provider, address or key changes. A new value in an environment variable the user
+    named cannot be noticed, and the app says so when it is chosen;
+  - it is sent because of a request the user makes, never in the background;
+  - only what that request needs is sent, never the whole data file;
+  - it goes to the address the user chose, through no server run by the project, though a proxy
+    set by the user or their computer may carry it. The connection is encrypted unless it stays
+    on the user's computer, and certificate checking is never turned off;
+  - the user can see what was sent.
+- With a model that runs on the user's computer, user data MUST NOT leave the computer. A model
+  that is not known to run there counts as a cloud model.
+- The app MUST NOT change to another model by itself.
+- Keys, tokens and proxy passwords are supplied by the user. When the app stores one, it MUST
+  use only protected storage: the system's secure storage, or where that is blocked and the
+  system offers one, its per-user encrypted storage, apart from the data file, backups and
+  exports. The user MAY instead name an environment variable, of which only the name is stored,
+  or have a key held in memory until the app closes. They MUST NOT be written in readable form
+  to the data file, backups, exports, logs, error messages, crash reports or the record of what
+  was sent.
 - Scripts, fonts, images and libraries MUST ship with the app. Nothing is loaded from other
-  websites.
+  websites, with one exception: a speech model, downloaded only after the user agrees to that
+  download, having been told its size and where it comes from. The app MUST check that the file
+  is the expected one before using it. The model's licence MUST meet Principle V and be listed
+  with the third-party notices.
+- The readme, usage guide and release notes MUST say plainly when the app sends data, what it
+  sends and to whom.
 
-Rationale: "it sends your data nowhere" is a promise made to every user.
+Rationale: the promise made to every user is that Dayplait sends their data nowhere unless they
+choose a cloud model and agree to it, and then only what their request needs, to that provider.
 
 ### III. Imported Content Is Untrusted
 - Values from backups, board files, libraries, pictures and the clipboard MUST be validated or
@@ -122,8 +156,16 @@ bring the project into line. The maintainer approves them.
 - MINOR: a principle or section is added, or guidance is materially expanded.
 - PATCH: wording is clarified without changing what is required.
 
+**Amendment 2.0.0 (2026-11-28).** Principle II now has one exception to sending nothing: requests
+to a cloud model the user chooses. It also says how such requests may travel and how keys, tokens
+and proxy passwords are kept, and allows one download: a speech model the user agrees to. Reason:
+the Assistant (`specs/002-ai-assistant/`) lets users bring their own model, in the cloud or on
+their computer. Work needed before a release that can use a cloud model: build the rules above
+with tests, and correct the readme, usage guide, release notes and the Assistant page's own notes
+in that release.
+
 **Compliance** is checked when each pull request is reviewed and before each release. A departure
 MUST be explained in the pull request and approved by the maintainer. The principles marked
 NON-NEGOTIABLE allow no departure.
 
-**Version**: 1.1.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-11-28
+**Version**: 2.0.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-11-28
