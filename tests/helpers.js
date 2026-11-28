@@ -13,7 +13,7 @@ const ident = (text) => { const d = JSON.parse(text); return String(d.rev || d.s
 
 /** A stand-in for the Rust commands, with the same rules. */
 function backend({ file = null, readError = null } = {}) {
-  const disk = { file, readError, backups: {}, images: {}, writes: 0, failWrites: null };
+  const disk = { file, readError, backups: {}, images: {}, writes: 0, failWrites: null, failBackups: null };
   disk.invoke = async (cmd, args) => {
     switch (cmd) {
       case 'storage_info': return { configured: true, available: true, dir: '/data' };
@@ -23,7 +23,7 @@ function backend({ file = null, readError = null } = {}) {
         if (disk.file !== null && !args.accept.includes(ident(disk.file))) return { written: false, current: disk.file };
         disk.file = args.json; disk.writes++; return { written: true, current: null };
       }
-      case 'save_backup': { const name = args.label + '.json'; disk.backups[name] = args.text; return '/data/Backups/' + name; }
+      case 'save_backup': { if (disk.failBackups) throw disk.failBackups; const name = args.label + '.json'; disk.backups[name] = args.text; return '/data/Backups/' + name; }
       case 'save_image': disk.images[args.name] = disk.images[args.name] || args.data; return '';
       case 'read_image': { if (!(args.name in disk.images)) throw new Error('missing'); const b = Buffer.from(disk.images[args.name], 'base64'); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); }
       case 'set_aside_data': disk.backups[args.label + '.json'] = disk.file; disk.file = null; return '';

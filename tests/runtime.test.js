@@ -129,3 +129,11 @@ test('the review shows what was written in each day log', () => {
   assert.deepEqual(plain(days.map((x) => [x.hasLog, x.log])), [[false, ''], [true, 'Traced the retry loop.'], [false, '']]);
   assert.match(source('Day.dc.html'), /<sc-if value="\{\{x\.hasLog\}\}">/);
 });
+
+test('every page loads the note converter the same way, so search can use it', () => {
+  const pages = fs.readdirSync(root).filter((f) => f.endsWith('.dc.html'));
+  assert.equal(pages.length, 8);
+  const line = '<script src="./store.js"></script>\n<script type="module" src="./note-editor/markdown.mjs"></script>\n';
+  for (const name of pages) assert.equal(source(name).replace(/\r\n/g, '\n').split(line).length, 2, name);
+});
+

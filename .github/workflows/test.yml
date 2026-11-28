@@ -26,6 +26,33 @@ jobs:
           workspaces: './src-tauri -> target'
 
       - run: npm ci
+      - run: python3 scripts/check-licences.py
       - run: npm test
       - run: npm run build
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+
+  # the built app in real browser engines: Chromium is behind the Windows app, WebKit behind the Mac app
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            browsers: chromium webkit
+            projects: --project=chromium --project=webkit --project=touch-chromium --project=touch-chromium-narrow --project=touch-webkit --project=touch-webkit-narrow
+          - os: windows-latest
+            browsers: chromium
+            projects: --project=chromium --project=touch-chromium --project=touch-chromium-narrow
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+      - run: npx playwright install ${{ matrix.browsers }}
+      - run: npm run build
+      - run: npm run test:browser -- ${{ matrix.projects }}

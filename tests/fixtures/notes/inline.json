@@ -1,0 +1,128 @@
+[
+ {
+  "name": "formats",
+  "body": "a **b** *c* _d_ ~~e~~ `f`",
+  "blocks": [
+   "p| a {b:b} {i:c} {i:d} {s:e} {c:f}"
+  ]
+ },
+ {
+  "name": "single tilde is literal",
+  "body": "~a~ and ~~b~~",
+  "blocks": [
+   "p| ~a~ and {s:b}"
+  ]
+ },
+ {
+  "name": "combined",
+  "body": "***both*** **a *b* c** *x **y** z*",
+  "blocks": [
+   "p| {bi:both} {b:a }{bi:b}{b: c} {i:x }{bi:y}{i: z}"
+  ]
+ },
+ {
+  "name": "bold as the old preview read it",
+  "body": "** x ** **(x)**y",
+  "blocks": [
+   "p| {b: x } {b:(x)}y"
+  ]
+ },
+ {
+  "name": "links",
+  "body": "[page](https://example.com) see www.example.com and https://example.com/a_b",
+  "blocks": [
+   "p| {a https://example.com:page} see {a http://www.example.com:www.example.com} and {a https://example.com/a_b:https://example.com/a_b}"
+  ]
+ },
+ {
+  "name": "bold link",
+  "body": "[**x**](https://example.com)",
+  "blocks": [
+   "p| {ba https://example.com:x}"
+  ]
+ },
+ {
+  "name": "bare email stays text",
+  "body": "write to a@example.com",
+  "blocks": [
+   "p| write to a@example.com"
+  ]
+ },
+ {
+  "name": "note links and tasks",
+  "body": "See [[Plan]] and #TASK-101.",
+  "blocks": [
+   "p| See [[Plan]] and #TASK-101."
+  ]
+ },
+ {
+  "name": "inside bold",
+  "body": "**see [[Plan]] `x`**",
+  "blocks": [
+   "p| {b:see }{b:[[Plan]]}{b: }{bc:x}"
+  ]
+ },
+ {
+  "name": "inside code is literal",
+  "body": "`[[text]]` `#TASK-1` `**a**`",
+  "blocks": [
+   "p| {c:[[text]]} {c:#TASK-1} {c:**a**}"
+  ]
+ },
+ {
+  "name": "inside a note link is literal",
+  "body": "[[a `b` **c**]]",
+  "blocks": [
+   "p| [[a `b` **c**]]"
+  ]
+ },
+ {
+  "name": "task reference in an address",
+  "body": "[page](https://example.com/#TASK-101) http://example.com/#TASK-2",
+  "blocks": [
+   "p| {a https://example.com/#TASK-101:page} {a http://example.com/#TASK-2:http://example.com/#TASK-2}"
+  ]
+ },
+ {
+  "name": "escapes",
+  "body": "\\*a\\* \\`b` \\[[c]] \\#TASK-1 \\\\",
+  "blocks": [
+   "p| *a* `b` [[c]] #TASK-1 \\"
+  ]
+ },
+ {
+  "name": "double backticks",
+  "body": "`` a`b ``",
+  "blocks": [
+   "p| {c:a`b}"
+  ]
+ },
+ {
+  "name": "raw markup inside a line is text",
+  "body": "a <b>x</b> &amp; <script>y</script>",
+  "blocks": [
+   "p| a <b>x</b> &amp; <script>y</script>"
+  ]
+ },
+ {
+  "name": "other images are text",
+  "body": "see ![p](http://x.test/a.png) here",
+  "blocks": [
+   "p| see ![p](http://x.test/a.png) here"
+  ]
+ },
+ {
+  "name": "unmatched marks",
+  "body": "2 * 3 = 6, a_b_c, **open, `open",
+  "blocks": [
+   "p| 2 * 3 = 6, a_b_c, **open, `open"
+  ]
+ },
+ {
+  "name": "private-use characters survive",
+  "body": "a  b ",
+  "blocks": [
+   "p| a  b "
+  ]
+ }
+]

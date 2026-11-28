@@ -18,7 +18,10 @@ The desktop app uses your real Dayplait data. Choose a throwaway folder in Setti
 npm test
 npm run build
 cargo test --manifest-path src-tauri/Cargo.toml
+npm run test:browser          # after npm run build
+python3 scripts/check-licences.py
 ```
+Browser tests need `npx playwright install chromium webkit` once. They run the built app in the engines behind the Windows and Mac apps, also with a touch screen, under the desktop app's security policy. Use invented data only.
 
 ## Layout
 | Path | Contents |
@@ -27,8 +30,11 @@ cargo test --manifest-path src-tauri/Cargo.toml
 | `_runtime/dc.js` | Renders the templates. The syntax is described at the top of the file |
 | `store.js` | Data, saving, backups and shared dialogs |
 | `canvas-editor.js` | The whiteboard |
+| `note-editor/`, `note-editor.css` | The note editor. `markdown.mjs` converts stored notes and needs no browser |
 | `tauri-bridge.js`, `src-tauri/` | Desktop storage |
-| `tests/` | JavaScript tests |
+| `tests/` | JavaScript tests; `tests/browser/` holds the browser tests |
+| `scripts/` | Licence check, third-party notices, a local check of your own notes |
+| `specs/` | Specifications and plans |
 
 ## Rules
 - **Never lose user data.** A failed read must not lead to a write, and anything replaced must be recoverable. Add a test for changes to saving, migration or import.
@@ -38,4 +44,4 @@ cargo test --manifest-path src-tauri/Cargo.toml
 - **Keep it accessible.** Controls need labels and must work from the keyboard.
 
 ## Licensing
-By contributing you agree that your work is released under the [MIT License](LICENSE). Only add code, fonts, icons or drawings that you wrote or whose licence allows redistribution, and say where they came from. Do not add company logos. After changing dependencies, fonts or libraries, run `python3 scripts/third_party_notices.py`.
+By contributing you agree that your work is released under the [MIT License](LICENSE). Only add code, fonts, icons or drawings that you wrote or whose licence allows redistribution, and say where they came from. Do not add company logos. After changing dependencies, fonts or libraries, run `python3 scripts/third_party_notices.py` and `python3 scripts/check-licences.py`; pull requests are checked for both.

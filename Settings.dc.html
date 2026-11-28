@@ -13,6 +13,7 @@
 <script src="./_runtime/dc.js"></script>
 <script type="module" src="./tauri-bridge.js"></script>
 <script src="./store.js"></script>
+<script type="module" src="./note-editor/markdown.mjs"></script>
 <link rel="stylesheet" href="./fonts/ui/ui.css">
 <style>
 body{margin:0}
@@ -220,7 +221,7 @@ clearLabel: this.state.clearStep === 1 ? 'Yes, delete everything' : 'Delete all 
 clearMsg: this.state.clearMsg,
 cancelClear: () => self.setState({ clearStep: 0, clearMsg: '' }),
 clearData: () => {
-if (self.state.clearStep === 0) { self.setState({ clearStep: 1, clearMsg: 'This deletes all your tasks, notes, doubts and boards. Click the red button again to confirm.' }); return; }
+if (self.state.clearStep === 0) { self.setState({ clearStep: 1, clearMsg: 'This deletes all your tasks, notes, doubts and boards. Saved picture files are kept. Click the red button again to confirm.' }); return; }
 self.setState({ clearStep: 0, clearMsg: 'Deleting…' });
 WD.resetAll().then((path) => { self.setState({ clearMsg: 'All data deleted. You now have an empty workspace.' + (path ? ' A copy was saved to ' + path : '') }); if (self.state.backups) self.listBackups(); }).catch((err) => self.setState({ clearMsg: 'Nothing was deleted: ' + (err && err.message || err) }));
 },

@@ -6,7 +6,7 @@ function copyStaticAssetsPlugin() {
   return {
     name: 'copy-static-assets',
     closeBundle() {
-      const items = ['_runtime', 'store.js', 'canvas-editor.js', 'canvas-editor.css', 'fonts', 'libraries', 'canvas.json', 'responsive.css', 'app-icon.svg'];
+      const items = ['_runtime', 'store.js', 'canvas-editor.js', 'canvas-editor.css', 'note-editor.css', 'fonts', 'libraries', 'canvas.json', 'responsive.css', 'app-icon.svg'];
       for (const item of items) {
         const src = resolve(__dirname, item);
         const dest = resolve(__dirname, 'dist', item);

@@ -1,0 +1,71 @@
+[
+ {
+  "name": "code block",
+  "body": "```js\nlet a = 1;\n\n# not a heading\n```\nafter",
+  "blocks": [
+   "code(js)| let a = 1;\n\n# not a heading",
+   "p| after"
+  ]
+ },
+ {
+  "name": "unclosed code block takes the rest",
+  "body": "```\na\n\nb\n",
+  "blocks": [
+   "code()| a\n\nb"
+  ]
+ },
+ {
+  "name": "closing line may carry text",
+  "body": "```\na\n``` done\nb",
+  "blocks": [
+   "code()| a",
+   "p| b"
+  ]
+ },
+ {
+  "name": "four backticks behave as today",
+  "body": "````\na\n```\nb",
+  "blocks": [
+   "code(`)| a",
+   "p| b"
+  ]
+ },
+ {
+  "name": "tilde fence holds backticks",
+  "body": "~~~text\n```\nx\n~~~\ny",
+  "blocks": [
+   "code()| ```\nx",
+   "p| y"
+  ]
+ },
+ {
+  "name": "tilde fence with language",
+  "body": "~~~~md\n~~~\n~~~~\n",
+  "blocks": [
+   "code(md)| ~~~"
+  ]
+ },
+ {
+  "name": "decorative tildes are text",
+  "body": "~~~\n~~~~\n~~~ spaced\n",
+  "blocks": [
+   "p| ~~~",
+   "p| ~~~~",
+   "p| ~~~ spaced"
+  ]
+ },
+ {
+  "name": "unclosed tilde fence takes the rest",
+  "body": "~~~js\na\nb",
+  "blocks": [
+   "code(js)| a\nb"
+  ]
+ },
+ {
+  "name": "empty code block",
+  "body": "```\n```\n",
+  "blocks": [
+   "code()| "
+  ]
+ }
+]

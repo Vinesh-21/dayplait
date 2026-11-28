@@ -1,0 +1,485 @@
+/* Styles of the note editor (note-editor/). The Content Security Policy allows no style elements
+   added while the app runs, so every rule belongs in this file. Pages pass the theme's colours as
+   --nt-* variables on the element that holds a note (WD.noteVars). */
+
+.nt-host { min-width: 0; }
+.nt-shell { position: relative; }
+
+/* ---------- the note ---------- */
+.nt {
+  color: var(--nt-body, #4e4e4e);
+  font-family: Inter, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  letter-spacing: normal;
+  outline: none;
+  position: relative;
+  white-space: pre-wrap;
+  white-space: break-spaces;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+  font-variant-ligatures: none;
+  min-height: 1.6em;
+  cursor: text;
+}
+.nt-host.nt-page > .nt-shell > .nt,
+.nt-host.nt-page > .nt-static { min-height: 340px; }
+.nt-host.nt-boxed > .nt-shell > .nt,
+.nt-host.nt-boxed > .nt-static {
+  min-height: 84px;
+  padding: 10px 14px;
+  border: 1px solid var(--nt-line, #d6d3d1);
+  border-radius: 8px;
+  background: var(--nt-card, #fff);
+}
+/* while typing, the cursor shows where you are; a box also darkens its edge. A note that can be
+   entered with the keyboard is outlined when it has the focus. */
+.nt-static:focus-visible { outline: 2px solid rgba(140, 130, 122, 0.7); outline-offset: 2px; border-radius: 4px; }
+.nt-host.nt-boxed > .nt-shell > .nt:focus { border-color: var(--nt-muted, #6b655e); }
+.nt-static { cursor: text; }
+
+.nt-empty::before {
+  content: attr(data-placeholder);
+  color: var(--nt-muted, #6b655e);
+  position: absolute;
+  pointer-events: none;
+}
+.nt-host.nt-boxed .nt-empty::before { top: 10px; left: 50px; }
+
+.nt-block { margin: 0 0 6px; min-height: 1.6em; }
+.nt-block:last-child { margin-bottom: 0; }
+.nt hr.nt-block { margin: 0 0 6px; }
+
+.nt-h1, .nt-h2, .nt-h3 { color: var(--nt-ink, #0c0a09); margin-top: 10px; }
+.nt-block:first-child { margin-top: 0; }
+.nt-h1 { font-family: Newsreader, 'Times New Roman', serif; font-weight: 300; font-size: clamp(22px, 2.6vw, 28px); line-height: 1.25; }
+.nt-h2 { font-family: Newsreader, 'Times New Roman', serif; font-weight: 400; font-size: clamp(19px, 2vw, 22px); line-height: 1.3; }
+.nt-h3 { font-size: 17px; font-weight: 600; }
+
+/* list items: the sign sits to the left of the text, and deeper items start further in */
+.nt-item { display: flex; gap: 10px; align-items: flex-start; }
+.nt-item > .nt-text { flex: 1 1 auto; min-width: 0; }
+.nt-item[data-kind="bullet"]::before { content: '\2022'; flex: 0 0 auto; user-select: none; -webkit-user-select: none; }
+.nt-item[data-kind="ordered"]::before { content: attr(data-number); flex: 0 0 auto; user-select: none; -webkit-user-select: none; }
+.nt-item[data-depth="2"] { margin-left: min(24px, 5%); }
+.nt-item[data-depth="3"] { margin-left: min(48px, 10%); }
+.nt-item[data-depth="4"] { margin-left: min(72px, 15%); }
+.nt-check {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin-top: 4px;
+  border: 1.5px solid var(--nt-muted, #6b655e);
+  border-radius: 4px;
+  position: relative;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.nt-check[aria-checked="true"] { background: var(--nt-muted, #6b655e); }
+.nt-check[aria-checked="true"]::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 4px;
+  height: 8px;
+  border: solid var(--nt-card, #fff);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.nt-item[data-checked="true"] > .nt-text { color: var(--nt-muted, #6b655e); text-decoration: line-through; }
+
+.nt-quote { border-left: 3px solid var(--nt-line, #d6d3d1); padding-left: 14px; color: var(--nt-muted, #6b655e); }
+
+.nt-code {
+  margin: 0 0 6px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--nt-chip, #f0efed);
+  color: var(--nt-ink, #0c0a09);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.nt-plain { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--nt-muted, #6b655e); }
+/* a line one pixel thick in a strip tall enough to click */
+.nt-divider {
+  border: 0;
+  height: 17px;
+  min-height: 0;
+  background: linear-gradient(var(--nt-line, #d6d3d1), var(--nt-line, #d6d3d1)) center / 100% 1px no-repeat;
+}
+
+.nt strong { font-weight: 600; color: var(--nt-ink, #0c0a09); }
+.nt code:not(.nt-code code) {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.88em;
+  background: var(--nt-chip, #f0efed);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+.nt-code code { font: inherit; }
+.nt-link, .nt-ref { text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.nt-link { color: var(--nt-ink, #0c0a09); }
+.nt-ref { border-radius: 3px; }
+.nt-ref:focus-visible { outline: 2px solid rgba(140, 130, 122, 0.7); outline-offset: 1px; }
+
+/* what the editing engine needs */
+.nt .ProseMirror-selectednode { outline: 2px solid rgba(140, 130, 122, 0.7); outline-offset: 2px; border-radius: 4px; }
+.nt .ProseMirror-hideselection *::selection { background: transparent; }
+.nt img.ProseMirror-separator { display: inline !important; border: none !important; margin: 0 !important; width: 0 !important; height: 0 !important; }
+.nt .nt-hidden { display: none; }
+
+.nt-message { margin: 0 0 8px; font-family: Inter, sans-serif; font-size: 14px; color: var(--nt-muted, #6b655e); }
+
+/* ---------- the Markdown view of one block ---------- */
+.nt-source { display: flex; flex-direction: column; gap: 6px; margin: 0 0 6px; cursor: auto; }
+.nt-source textarea:focus-visible { outline: 2px solid rgba(140, 130, 122, 0.55); outline-offset: 1px; }
+.nt-source textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: none;
+  overflow: hidden;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--nt-line, #d6d3d1);
+  background: var(--nt-soft, #fafafa);
+  color: var(--nt-ink, #0c0a09);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.nt-source-bar { display: flex; gap: 8px; }
+.nt-source-bar button {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 6px;
+  border: 1px solid var(--nt-line, #d6d3d1);
+  background: transparent;
+  color: var(--nt-ink, #0c0a09);
+  font-family: Inter, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+/* ---------- the actions menu of a block ---------- */
+.nt-actions {
+  position: fixed;
+  z-index: 1200;
+  min-width: 180px;
+  padding: 4px 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--nt-card, #fff);
+  border: 1px solid var(--nt-hair, #e7e5e4);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+.nt-actions button {
+  text-align: left;
+  min-height: 34px;
+  padding: 6px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--nt-ink, #0c0a09);
+  font-family: Inter, sans-serif;
+  font-size: 14px;
+  cursor: pointer;
+}
+.nt-actions button:hover:not(:disabled), .nt-actions button:focus-visible { background: var(--nt-chip, #f0efed); outline: none; }
+.nt-actions button:disabled { color: var(--nt-muted, #6b655e); cursor: default; opacity: 0.6; }
+
+/* ---------- to-do boxes can be ticked ---------- */
+.nt-check { cursor: pointer; }
+.nt-check:focus-visible { outline: 2px solid rgba(140, 130, 122, 0.7); outline-offset: 2px; }
+
+/* ---------- the toolbar of a selection, and the card of a link ---------- */
+.nt-bar, .nt-linkcard {
+  position: fixed;
+  z-index: 1100;
+  box-sizing: border-box;
+  max-width: calc(100vw - 16px);
+  background: var(--nt-card, #fff);
+  border: 1px solid var(--nt-hair, #e7e5e4);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  font-family: Inter, sans-serif;
+  font-size: 14px;
+  color: var(--nt-ink, #0c0a09);
+  cursor: auto;
+}
+.nt-bar { display: flex; gap: 2px; padding: 4px; }
+.nt-bar button, .nt-linkcard button {
+  min-width: 34px;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.nt-bar [data-mark="bold"] { font-weight: 800; }
+.nt-bar [data-mark="italic"] { font-style: italic; }
+.nt-bar [data-mark="strike"] { text-decoration: line-through; }
+.nt-bar [data-mark="code"] { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+.nt-bar button:hover, .nt-linkcard button:hover:not(:disabled) { background: var(--nt-chip, #f0efed); }
+.nt-bar button[aria-pressed="true"] { background: var(--nt-ink, #0c0a09); color: var(--nt-card, #fff); }
+.nt-bar button:focus-visible, .nt-linkcard button:focus-visible, .nt-linkcard input:focus-visible { outline: 2px solid rgba(140, 130, 122, 0.7); outline-offset: 1px; }
+.nt-linkcard { display: flex; flex-direction: column; gap: 6px; padding: 10px; width: 320px; }
+.nt-linkaddress { overflow-wrap: anywhere; color: var(--nt-body, #4e4e4e); font-size: 13px; }
+.nt-linkrow { display: flex; flex-wrap: wrap; gap: 4px; }
+.nt-linkrow button { border: 1px solid var(--nt-line, #d6d3d1); }
+.nt-linkcard button:disabled { opacity: 0.5; cursor: default; }
+.nt-linkmessage { margin: 0; font-size: 13px; color: var(--nt-ink, #0c0a09); }
+.nt-linkmessage:empty { display: none; }
+.nt-linkcard input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--nt-line, #d6d3d1);
+  border-radius: 8px;
+  background: var(--nt-card, #fff);
+  color: inherit;
+  font: inherit;
+}
+
+/* ---------- the margin that holds the insert button and the handle; still notes keep it too, so
+   both look alike ---------- */
+.nt { padding-left: 44px; }
+.nt-host.nt-page > .nt-shell > .nt, .nt-host.nt-page > .nt-static { padding-left: 44px; }
+.nt-host.nt-page { margin-left: -28px; }
+.nt-host.nt-boxed > .nt-shell > .nt, .nt-host.nt-boxed > .nt-static { padding-left: 50px; }
+.nt-empty::before { left: 44px; }
+.nt-insert, .nt-handle {
+  position: absolute;
+  top: 0;
+  width: 20px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--nt-muted, #6b655e);
+  font: 400 18px/22px Inter, sans-serif;
+  cursor: pointer;
+}
+.nt-insert { left: 0; }
+.nt-handle { left: 21px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.nt-handle::before { content: '\22EE\22EE'; display: block; font-size: 13px; letter-spacing: -2px; }
+.nt-handle:active { cursor: grabbing; }
+.nt-host.nt-boxed .nt-insert { left: 5px; }
+.nt-host.nt-boxed .nt-handle { left: 26px; }
+.nt-insert[hidden], .nt-handle[hidden] { display: none; }
+.nt-insert:hover, .nt-handle:hover { background: var(--nt-chip, #f0efed); color: var(--nt-ink, #0c0a09); }
+.nt-insert:focus-visible, .nt-handle:focus-visible { outline: 2px solid rgba(140, 130, 122, 0.7); outline-offset: 1px; }
+
+/* where a block being dragged will land */
+.nt-drop { position: absolute; left: 44px; right: 0; height: 3px; border-radius: 2px; background: var(--nt-ink, #0c0a09); pointer-events: none; }
+.nt-host.nt-boxed .nt-drop { left: 50px; right: 14px; }
+.nt-drop[hidden] { display: none; }
+
+/* ---------- the insert menu and the lists of notes and tasks ---------- */
+.nt-slash {
+  position: fixed;
+  z-index: 1150;
+  box-sizing: border-box;
+  width: 280px;
+  max-width: calc(100vw - 16px);
+  padding: 4px 0;
+  background: var(--nt-card, #fff);
+  border: 1px solid var(--nt-hair, #e7e5e4);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  font-family: Inter, sans-serif;
+  font-size: 14px;
+  color: var(--nt-ink, #0c0a09);
+  white-space: normal;
+  cursor: auto;
+}
+.nt-slash input {
+  box-sizing: border-box;
+  width: calc(100% - 16px);
+  height: 34px;
+  margin: 4px 8px;
+  padding: 0 10px;
+  border: 1px solid var(--nt-line, #d6d3d1);
+  border-radius: 8px;
+  background: var(--nt-card, #fff);
+  color: inherit;
+  font: inherit;
+}
+.nt-slash ul { position: relative; list-style: none; margin: 0; padding: 0; max-height: min(300px, 45vh); overflow-y: auto; }
+.nt-slash li { display: flex; flex-direction: column; justify-content: center; min-height: 34px; padding: 4px 14px; overflow-wrap: anywhere; cursor: pointer; }
+.nt-slash li[aria-selected="true"] { background: var(--nt-chip, #f0efed); }
+.nt-slash li[aria-disabled="true"] { color: var(--nt-muted, #6b655e); cursor: default; }
+.nt-slash small { font-size: 12px; }
+.nt-nothing { margin: 0; padding: 8px 14px; color: var(--nt-muted, #6b655e); }
+
+/* ---------- tables ---------- */
+.nt-table { overflow-x: auto; }
+.nt-table table { border-collapse: collapse; min-width: 100%; }
+.nt-table th, .nt-table td {
+  position: relative;
+  min-width: 90px;
+  padding: 6px 10px;
+  border: 1px solid var(--nt-line, #d6d3d1);
+  text-align: left;
+  vertical-align: top;
+  font-weight: 400;
+}
+.nt-table th { background: var(--nt-chip, #f0efed); color: var(--nt-ink, #0c0a09); font-weight: 600; }
+.nt-table [data-align="center"] { text-align: center; }
+.nt-table [data-align="right"] { text-align: right; }
+.nt-table .selectedCell { background: rgba(140, 130, 122, 0.25); }
+
+/* ---------- pictures ---------- */
+.nt-picture { white-space: normal; line-height: 0; }
+.nt-frame { display: inline-block; position: relative; max-width: 100%; }
+.nt-frame img { display: block; max-width: 100%; height: auto; border-radius: 6px; }
+.nt-missing {
+  box-sizing: border-box;
+  padding: 14px 16px;
+  border: 1px dashed var(--nt-line, #d6d3d1);
+  border-radius: 8px;
+  color: var(--nt-muted, #6b655e);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.nt-resize {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #57534e;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.nt-picture:hover .nt-resize, .nt-picture.ProseMirror-selectednode .nt-resize { opacity: 1; }
+.nt-static .nt-resize { display: none; }
+.nt-file { display: none; }
+.nt-describe { padding: 8px; width: 300px; max-width: calc(100vw - 16px); box-sizing: border-box; }
+.nt-describe input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--nt-line, #d6d3d1);
+  border-radius: 8px;
+  background: var(--nt-card, #fff);
+  color: var(--nt-ink, #0c0a09);
+  font: 14px Inter, sans-serif;
+}
+
+/* ---------- buttons on a table; the room under every table holds them, so nothing moves or is
+   covered when they show, and still notes keep it too ---------- */
+.nt-table { padding-bottom: 40px; }
+.nt-tabletools { position: absolute; z-index: 2; display: flex; gap: 4px; white-space: nowrap; }
+.nt-tabletools[hidden], .nt-tableedge[hidden] { display: none; }
+.nt-tabletools button, .nt-tableedge {
+  box-sizing: border-box;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--nt-line, #d6d3d1);
+  border-radius: 6px;
+  background: var(--nt-card, #fff);
+  color: var(--nt-ink, #0c0a09);
+  font: 500 13px Inter, sans-serif;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.nt-tableedge { position: absolute; z-index: 3; width: 24px; height: 24px; padding: 0; border-radius: 50%; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18); }
+.nt-tabletools button:hover, .nt-tableedge:hover { background: var(--nt-chip, #f0efed); }
+.nt-tabletools button:focus-visible, .nt-tableedge:focus-visible { outline: 2px solid rgba(140, 130, 122, 0.7); outline-offset: 1px; }
+.nt-resize { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+
+/* menus never grow past the window */
+.nt-actions { max-height: calc(100vh - 16px); overflow-y: auto; }
+
+/* ---------- touch: every control responds over at least 44 by 44 pixels; links in text are left as
+   they are ---------- */
+.nt-touch .nt-insert, .nt-touch .nt-handle { width: 44px; height: 44px; font-size: 22px; }
+.nt-touch .nt-handle::before { font-size: 18px; }
+.nt-touch .nt-insert { left: 0; }
+.nt-touch .nt-handle { left: 44px; }
+.nt-touch .nt, .nt-touch .nt-host.nt-page > .nt-shell > .nt, .nt-touch .nt-host.nt-page > .nt-static,
+.nt-touch .nt-host.nt-boxed > .nt-shell > .nt, .nt-touch .nt-host.nt-boxed > .nt-static { padding-left: 92px; }
+.nt-touch .nt-host.nt-boxed .nt-insert { left: 2px; }
+.nt-touch .nt-host.nt-boxed .nt-handle { left: 46px; }
+.nt-touch .nt-empty::before, .nt-touch .nt-host.nt-boxed .nt-empty::before { left: 92px; }
+.nt-touch .nt-drop, .nt-touch .nt-host.nt-boxed .nt-drop { left: 92px; }
+
+.nt-touch .nt-bar button, .nt-touch .nt-linkcard button, .nt-touch .nt-tabletools button { min-width: 44px; height: 44px; }
+.nt-touch .nt-linkcard input, .nt-touch .nt-describe input, .nt-touch .nt-slash input { height: 44px; }
+.nt-touch .nt-actions button, .nt-touch .nt-slash li { min-height: 44px; }
+.nt-touch .nt-source-bar button { height: 44px; min-width: 44px; }
+.nt-touch .nt-table { padding-bottom: 54px; }
+.nt-touch .nt-tableedge { width: 44px; height: 44px; font-size: 20px; }
+
+/* a to-do: a box to hit that is 44 pixels, drawn as small as before, in a row tall enough that
+   neighbours do not overlap */
+.nt-touch .nt-item[data-kind="todo"] { gap: 0; min-height: 44px; }
+.nt-touch .nt-item[data-kind="todo"] > .nt-text { padding-top: 9px; }
+.nt-touch .nt-check, .nt-touch .nt-check[aria-checked="true"] { width: 44px; height: 44px; margin: 0; border: 0; background: transparent; }
+.nt-touch .nt-check::before {
+  content: '';
+  box-sizing: border-box;
+  position: absolute;
+  left: 12px;
+  top: 13px;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--nt-muted, #6b655e);
+  border-radius: 4px;
+}
+.nt-touch .nt-check[aria-checked="true"]::before { background: var(--nt-muted, #6b655e); }
+.nt-touch .nt-check[aria-checked="true"]::after { left: 18px; top: 16px; width: 5px; height: 9px; }
+
+/* the corner of a picture: 44 pixels to hit, with the small round mark in it */
+.nt-touch .nt-resize { right: 0; bottom: 0; width: 44px; height: 44px; border: 0; background: transparent; box-shadow: none; }
+.nt-touch .nt-resize::after { content: ''; position: absolute; right: 4px; bottom: 4px; width: 18px; height: 18px; box-sizing: border-box; border: 2px solid #fff; border-radius: 50%; background: #57534e; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); }
+
+/* ---------- narrow windows (340 pixels at the smallest) ---------- */
+@media (max-width: 599px) {
+  /* the two large buttons go one under the other */
+  .nt-touch .nt, .nt-touch .nt-host.nt-page > .nt-shell > .nt, .nt-touch .nt-host.nt-page > .nt-static { padding-left: 48px; }
+  .nt-touch .nt-host.nt-boxed > .nt-shell > .nt, .nt-touch .nt-host.nt-boxed > .nt-static { padding-left: 48px; }
+  .nt-touch .nt-handle { left: 0; }
+  .nt-touch .nt-host.nt-boxed .nt-handle { left: 2px; }
+  .nt-touch .nt-empty::before, .nt-touch .nt-host.nt-boxed .nt-empty::before,
+  .nt-touch .nt-drop, .nt-touch .nt-host.nt-boxed .nt-drop { left: 48px; }
+}
+@media (max-width: 479px) {
+  /* list indents and margins shrink, so that every line keeps room for its words */
+  .nt-item[data-depth="2"] { margin-left: min(8px, 3%); }
+  .nt-item[data-depth="3"] { margin-left: min(16px, 6%); }
+  .nt-item[data-depth="4"] { margin-left: min(24px, 9%); }
+  .nt-item { gap: 6px; }
+  .nt-host.nt-boxed > .nt-shell > .nt, .nt-host.nt-boxed > .nt-static { padding-right: 4px; padding-left: 44px; }
+  .nt-host.nt-boxed .nt-insert { left: 1px; }
+  .nt-host.nt-boxed .nt-handle { left: 22px; }
+  .nt-host.nt-boxed .nt-empty::before { left: 44px; }
+  .nt-host.nt-boxed .nt-drop { left: 44px; right: 4px; }
+  .nt-touch .nt-host.nt-boxed > .nt-shell > .nt, .nt-touch .nt-host.nt-boxed > .nt-static { padding-left: 46px; }
+  .nt-touch .nt-host.nt-boxed .nt-insert, .nt-touch .nt-host.nt-boxed .nt-handle { left: 1px; }
+  .nt-touch .nt-host.nt-boxed .nt-empty::before, .nt-touch .nt-host.nt-boxed .nt-drop { left: 46px; }
+  .nt-touch .nt-item[data-depth="2"] { margin-left: 6px; }
+  .nt-touch .nt-item[data-depth="3"] { margin-left: 12px; }
+  .nt-touch .nt-item[data-depth="4"] { margin-left: 18px; }
+}

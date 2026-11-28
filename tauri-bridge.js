@@ -9,6 +9,7 @@
  */
 import { invoke } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
+import { allowed } from './note-editor/links.mjs';
 
 const isTauriEnv = typeof window !== 'undefined' && !!(window.__TAURI_INTERNALS__ || window.__TAURI__);
 
@@ -98,6 +99,22 @@ export const TauriBridge = {
     return invoke('delete_library', { name });
   },
 
+  /** Open a link from a note in the usual browser or mail application. Resolves to { ok, reason }:
+      reason is "refused" or "failed". A browser does not say when it could not open one. */
+  async openLink(address) {
+    if (!allowed(address)) return { ok: false, reason: 'refused' };
+    if (!isTauriEnv) {
+      window.open(address, '_blank', 'noopener,noreferrer');
+      return { ok: true };
+    }
+    try {
+      await invoke('open_link', { url: address });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, reason: String(err) === 'refused' ? 'refused' : 'failed' };
+    }
+  },
+
   /** Save a binary export (base64) into <storage folder>/Exports. */
   async saveBinary(fileName, base64) {
     if (!isTauriEnv) return { success: false, message: 'Browser mode' };
@@ -130,7 +147,8 @@ export const TauriBridge = {
           '',
           '---',
           '',
-          note.body || ''
+          /* note files sit in Notes, beside the Images folder */
+          window.WDNotes ? window.WDNotes.exportBody(note.body || '', '../') : note.body || ''
         ].join('\n');
         path = await invoke('save_text', { subdir: 'Notes', name: name + '.md', text: content, overwrite: true });
         count++;

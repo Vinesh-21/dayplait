@@ -91,6 +91,7 @@
 
   function repair(d) {
     var now = new Date().toISOString(), tk = todayKey();
+    if (d.noteEditor !== 1) delete d.noteEditor;
     if (!isObj(d.dayLogs)) d.dayLogs = {};
     Object.keys(d.dayLogs).forEach(function (k) { d.dayLogs[k] = str(d.dayLogs[k]); });
     /* numbers mentioned anywhere (a deleted task's number must not be handed out again) */
@@ -359,6 +360,33 @@
     });
     try { window.localStorage.setItem('dayplait-backup-v1', JSON.stringify(data)); } catch (e) {}
     return Promise.resolve('');
+  }
+
+  /* Before the note editor changes a note for the first time, a copy of everything is kept. Every page
+     calls this before any note change: it resolves once the copy exists, and rejects when it cannot be
+     made, in which case notes stay read-only. In a browser there is no backup folder, so only the mark
+     is set. */
+  var editorReady = null;
+  function noteEditorReady() {
+    if (editorReady) return editorReady;
+    function attempt() {
+      load();
+      var B = desktopB();
+      return (B ? flush() : Promise.resolve()).then(function () {
+        if (B && !ready) throw new Error(problem ? problem.message : 'The data file is not available.');
+        var d = load();
+        if (d.noteEditor === 1) return;
+        return Promise.resolve(B ? B.saveBackup('before-new-editor-' + stamp(), JSON.stringify(d)) : '').then(function () {
+          /* another version of the data arrived while it was being copied: copy that one too */
+          if (load() !== d) return attempt();
+          d.noteEditor = 1;
+          save();
+        });
+      });
+    }
+    var job = attempt().then(function () { editorReady = null; }, function (error) { editorReady = null; throw error; });
+    editorReady = job;
+    return job;
   }
   function replaceAll(obj) {
     if (!isBackup(obj)) return Promise.reject(new Error('That is not a Dayplait backup.'));
@@ -661,36 +689,6 @@
     return out;
   }
 
-  function mdBlocks(text) {
-    var lines = (text || '').split('\n');
-    var out = [];
-    var i = 0;
-    while (i < lines.length) {
-      var ln = lines[i];
-      if (/^```/.test(ln)) {
-        var buf = [];
-        i++;
-        while (i < lines.length && !/^```/.test(lines[i])) { buf.push(lines[i]); i++; }
-        i++;
-        out.push({ kind: 'code', text: buf.join('\n') });
-        continue;
-      }
-      var h = /^(#{1,3}) (.+)$/.exec(ln);
-      var c = /^\s*[-*] \[( |x|X)\] (.*)$/.exec(ln);
-      var b = /^\s*[-*] (.*)$/.exec(ln);
-      var o = /^\s*(\d+)\. (.*)$/.exec(ln);
-      var q = /^> ?(.*)$/.exec(ln);
-      if (h) out.push({ kind: 'h' + h[1].length, segs: segs(h[2]) });
-      else if (c) out.push({ kind: 'check', checked: c[1] !== ' ', segs: segs(c[2]), line: i });
-      else if (b) out.push({ kind: 'li', segs: segs(b[1]) });
-      else if (o) out.push({ kind: 'oli', num: o[1], segs: segs(o[2]) });
-      else if (q) out.push({ kind: 'quote', segs: segs(q[1]) });
-      else if (ln.trim() !== '') out.push({ kind: 'p', segs: segs(ln) });
-      i++;
-    }
-    return out;
-  }
-
   function standup(d) {
     var tk = todayKey();
     var prevKeys = {};
@@ -723,7 +721,8 @@
     return lines.concat(bl).join('\n');
   }
 
-  function exportMarkdown(d) {
+  /* `address` gives the body of a note as it should stand in the exported file */
+  function exportMarkdown(d, address) {
     var o = ['# Dayplait backup', '', 'Exported ' + new Date().toLocaleString('en-GB'), ''];
     var logs = d.dayLogs || {}, written = Object.keys(logs).filter(function (k) { return String(logs[k]).trim(); }).sort();
     if (written.length) {
@@ -741,8 +740,24 @@
       o.push('- [' + (x.status === 'answered' ? 'x' : ' ') + '] ' + x.text + (x.task ? ' (' + x.task + ')' : '') + (x.askedTo.length ? ', asked to ' + x.askedTo.join(', ') : '') + ', ' + fmtDateTime(x.askedAt) + (x.answer ? '\n  Answer: ' + x.answer : ''));
     });
     o.push('', '## Notes', '');
-    d.notes.forEach(function (n) { o.push('### ' + n.title, '', 'Tags: ' + n.tags.join(', ') + (n.task ? '  \nTask: ' + n.task : ''), '', n.body, ''); });
+    d.notes.forEach(function (n) { o.push('### ' + n.title, '', 'Tags: ' + n.tags.join(', ') + (n.task ? '  \nTask: ' + n.task : ''), '', address ? address(n.body) : n.body, ''); });
     return o.join('\n');
+  }
+
+  /* The single export with pictures that display: on the desktop it is saved in Exports, beside Images;
+     a downloaded file carries its pictures inside it. */
+  function exportMarkdownFile(d) {
+    var md = typeof window !== 'undefined' && window.WDNotes;
+    if (!md || !md.exportBody) return Promise.resolve(exportMarkdown(d));
+    if (desktopB()) return Promise.resolve(exportMarkdown(d, function (body) { return md.exportBody(body, '../'); }));
+    var inside = {};
+    return Promise.all(images.names({ notes: d.notes }).map(function (name) {
+      return images.get(name).then(function (blob) {
+        return blob && blob.arrayBuffer().then(function (buf) { inside[name] = 'data:' + IMG_TYPES[name.split('.')[1]] + ';base64,' + toBase64(buf); });
+      });
+    })).then(function () {
+      return exportMarkdown(d, function (body) { return md.exportBody(body, function (name) { return inside[name] || 'Images/' + name; }); });
+    });
   }
 
   /* Resolves to { ok, path?, error? }. On desktop the file goes into <storage folder>/Exports. */
@@ -811,6 +826,18 @@
     tip.style.top = box.top + box.height / 2 + 'px';
   }
 
+  /* a note's words as a person sees them, without formatting symbols (note-editor/markdown.mjs) */
+  function noteText(body) { return typeof window !== 'undefined' && window.WDNotes ? window.WDNotes.plain(body) : String(body || ''); }
+  /* opens a link from a note outside the app; resolves to { ok, reason } */
+  function openLink(address) {
+    var B = typeof window !== 'undefined' && window.TauriBridge;
+    return B ? B.openLink(address) : Promise.resolve({ ok: false, reason: 'failed' });
+  }
+  /* the theme's colours, for the element that holds a note */
+  function noteVars(t) {
+    return '--nt-ink:' + t.ink + ';--nt-body:' + t.body + ';--nt-muted:' + t.muted + ';--nt-line:' + t.line + ';--nt-hair:' + t.hair + ';--nt-chip:' + t.chip + ';--nt-card:' + t.cardBg + ';--nt-soft:' + t.soft + ';';
+  }
+
   /* values every page needs: the sidebar, and the quick capture and search dialog */
   function captureVals(self, d, t) {
     var cap = self.state.cap || { open: false, tab: 'capture', kind: 'doubt', text: '', to: '', task: '', learning: false, msg: '', q: '' };
@@ -833,7 +860,7 @@
         if ((x.text + ' ' + (x.answer || '') + ' ' + x.askedTo.join(' ')).toLowerCase().indexOf(q) >= 0) push('Doubt', x.text, (x.askedTo.join(', ') || 'Not asked yet') + ', ' + ageLabel(x.askedAt), x.task ? 'task' : 'doubts', x.task ? 'Task.dc.html' : 'Doubts.dc.html', x.task || x.id);
       });
       d.notes.forEach(function (n) {
-        if ((n.title + ' ' + n.body + ' ' + n.tags.join(' ')).toLowerCase().indexOf(q) >= 0) push('Note', n.title, n.tags.join(', '), 'notes', 'Notes.dc.html', n.id);
+        if ((n.title + ' ' + noteText(n.body) + ' ' + n.tags.join(' ')).toLowerCase().indexOf(q) >= 0) push('Note', n.title, n.tags.join(', '), 'notes', 'Notes.dc.html', n.id);
       });
       d.boards.forEach(function (b) {
         if ((b.name + ' ' + b.els.map(function (e) { return e.text; }).join(' ')).toLowerCase().indexOf(q) >= 0) push('Board', b.name, 'Canvas', 'canvas', 'Canvas.dc.html', b.id);
@@ -975,7 +1002,7 @@
     });
   }
 
-  /* ---------- pictures on canvas boards ----------
+  /* ---------- pictures on canvas boards and in notes ----------
      Each is stored once, named by its content, outside the data file: in <storage folder>/Images on the
      desktop and in IndexedDB in a browser. They are never deleted, so old backups keep working. */
   var IMG_TYPES = { png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', bmp: 'image/bmp' };
@@ -1000,8 +1027,68 @@
     if (B) return B.saveImage(name, toBase64(buf));
     return browserImages('readwrite', function (s) { return s.put(new Blob([buf], { type: IMG_TYPES[name.split('.')[1]] }), name); });
   }
+  /* ---------- checking a picture file ----------
+     Used for canvas boards and notes. */
+  var MAX_PICTURE = 20 * 1024 * 1024;
+  function isPictureFile(file) { return /^image\//.test(file.type || '') || /\.(png|jpe?g|gif|webp|svg|bmp|avif|heic|heif|tiff?|ico)$/i.test(file.name || ''); }
+  function sniff(bytes) {
+    function at(i, text) { for (var k = 0; k < text.length; k++) if (bytes[i + k] !== text.charCodeAt(k)) return false; return true; }
+    if (at(0, '\x89PNG')) return 'png'; if (at(0, '\xff\xd8\xff')) return 'jpg'; if (at(0, 'GIF8')) return 'gif';
+    if (at(0, 'RIFF') && at(8, 'WEBP')) return 'webp'; if (at(0, 'BM')) return 'bmp';
+    return '';
+  }
+  function decode(blob) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image(), url = URL.createObjectURL(blob);
+      img.onload = function () { URL.revokeObjectURL(url); if (img.naturalWidth && img.naturalHeight) resolve(img); else reject(new Error('empty')); };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('unreadable')); };
+      img.src = url;
+    });
+  }
+  /* an SVG is given a width, height and viewBox, so it keeps its shape and scales when resized */
+  var ACTIVE = /<script[\s\S]*?(<\/script\s*>|\/>)|\son[a-z]+\s*=\s*("[^"]*"|'[^']*')/gi;
+  function stripActive(source) { return String(source).replace(ACTIVE, ''); }
+  function prepareSvg(source) {
+    /* removed from the text first, so nothing active is ever parsed; anything left is removed below */
+    var text = stripActive(source);
+    var doc = new DOMParser().parseFromString(text, 'image/svg+xml'), svg = doc.documentElement;
+    if (!svg || svg.localName !== 'svg' || doc.getElementsByTagName('parsererror').length) return Promise.reject(new Error('unreadable'));
+    Array.prototype.slice.call(doc.getElementsByTagName('*')).forEach(function (n) {
+      if (n.localName === 'script') { n.remove(); return; }
+      Array.prototype.slice.call(n.attributes).forEach(function (a) { if (/^on/i.test(a.localName)) n.removeAttributeNode(a); });
+    });
+    function length(v) { var m = /^\s*(\d*\.?\d+)(px)?\s*$/.exec(v || ''); return m ? +m[1] : 0; }
+    var vb = String(svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number), ok = vb.length === 4 && vb.every(isFinite) && vb[2] > 0 && vb[3] > 0;
+    var w = length(svg.getAttribute('width')), h = length(svg.getAttribute('height'));
+    if (ok) { if (!w && !h) { w = vb[2]; h = vb[3]; } else if (!w) w = h * vb[2] / vb[3]; else if (!h) h = w * vb[3] / vb[2]; }
+    else { w = w || 300; h = h || 150; svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h); }
+    svg.setAttribute('width', w); svg.setAttribute('height', h);
+    var blob = new Blob([new XMLSerializer().serializeToString(doc)], { type: 'image/svg+xml' });
+    return decode(blob).then(function () { return { blob: blob, ext: 'svg', w: w, h: h }; });
+  }
+  /* -> { blob, ext, w, h }. Kinds every system can show are kept as they are; others become PNG. */
+  function preparePicture(file) {
+    return file.slice(0, 16).arrayBuffer().then(function (head) {
+      var ext = sniff(new Uint8Array(head));
+      if (!ext && (/svg/.test(file.type || '') || /\.svg$/i.test(file.name || ''))) return file.text().then(prepareSvg);
+      return decode(file).then(function (img) {
+        var w = img.naturalWidth, h = img.naturalHeight;
+        if (ext) return { blob: file, ext: ext, w: w, h: h };
+        var c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(img, 0, 0);
+        return new Promise(function (resolve, reject) { c.toBlob(function (b) { if (b) resolve({ blob: b, ext: 'png', w: w, h: h }); else reject(new Error('unreadable')); }, 'image/png'); });
+      });
+    });
+  }
   var images = {
+    MAX: MAX_PICTURE,
     valid: function (name) { return IMG_NAME.test(name); },
+    isPicture: isPictureFile,
+    /* resolves to { blob, ext, w, h }; rejects for a file that is too large or cannot be read */
+    prepare: function (file) {
+      if (file.size > MAX_PICTURE) return Promise.reject(Object.assign(new Error('too large'), { tooLarge: true }));
+      return preparePicture(file);
+    },
+    strip: stripActive,
     /* save a picture of one of the types above; resolves to its name */
     put: function (blob, ext) {
       return blob.arrayBuffer().then(function (buf) {
@@ -1023,6 +1110,9 @@
     names: function (d) {
       var seen = {};
       objs(d && d.boards).concat(objs(d && d.templates)).forEach(function (b) { objs(b.els).forEach(function (e) { if (e.type === 'image' && IMG_NAME.test(e.asset)) seen[e.asset] = 1; }); });
+      objs(d && d.notes).forEach(function (n) {
+        String(n.body || '').replace(/\]\(Images\/([a-f0-9]{32,64}\.(?:png|jpg|gif|webp|svg|bmp))/g, function (all, name) { seen[name] = 1; return all; });
+      });
       return Object.keys(seen);
     },
     /* { name: base64 } for every picture the data uses, to put in a backup or board file */
@@ -1124,17 +1214,24 @@
     } catch (e) {}
   }
   function hasFiles(e) { return !!(e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0); }
+  /* a web address dropped anywhere but into something being typed in would open it in place of the app */
+  function strayAddress(e) {
+    var types = (e.dataTransfer && e.dataTransfer.types) || [];
+    if (hasFiles(e) || Array.prototype.indexOf.call(types, 'text/uri-list') < 0) return false;
+    return !(e.target && e.target.closest && e.target.closest('input, textarea, [contenteditable="true"]'));
+  }
   /* Never let a dropped file navigate the app away. On pages other than the canvas, a dropped library is just stored. */
   try {
-    window.addEventListener('dragover', function (e) { if (hasFiles(e)) e.preventDefault(); });
+    window.addEventListener('dragover', function (e) { if (hasFiles(e) || strayAddress(e)) e.preventDefault(); });
     window.addEventListener('drop', function (e) {
+      if (strayAddress(e)) { e.preventDefault(); return; }
       if (!hasFiles(e)) return;
       e.preventDefault();
       if (e._wdHandled) return;
       libs.importFiles(e.dataTransfer.files).then(function (res) {
         var ok = res.filter(function (r) { return r.ok; });
         if (ok.length) toast('Imported ' + ok.map(function (r) { return r.name + ' (' + r.count + ')'; }).join(', ') + '. Open Canvas, then Library, to use ' + (ok.length > 1 ? 'them' : 'it') + '.');
-        else if (/^image\//.test((e.dataTransfer.files[0] || {}).type || '')) toast('To add a picture, open Canvas and drop it there.');
+        else if (/^image\//.test((e.dataTransfer.files[0] || {}).type || '')) toast('To add a picture, drop it on a note, or open Canvas and drop it there.');
         else toast('Could not import: ' + (res[0] ? res[0].error : 'no file'));
       });
     });
@@ -1146,8 +1243,8 @@
     dayKey: dayKey, todayKey: todayKey, addDays: addDays, keyToDate: keyToDate, fmtDay: fmtDay, fmtLong: fmtLong, fmtDateTime: fmtDateTime,
     ageDays: ageDays, ageLabel: ageLabel, weekStart: weekStart, clone: clone,
     setFocus: setFocus, takeFocus: takeFocus, navCollapsed: navCollapsed, setNavCollapsed: setNavCollapsed, people: people, setTaskStatus: setTaskStatus, removeTask: removeTask, weekStats: weekStats,
-    isBackup: isBackup, images: images, confirm: confirmDialog, flush: flush, status: status, recover: recover, snapshot: snapshot, segs: segs, mdBlocks: mdBlocks, standup: standup,
-    exportMarkdown: exportMarkdown, download: download, taskDates: taskDates, TAG_BG: TAG_BG, askReason: askReason, libs: libs, toast: toast, reloadFromStorage: reloadFromStorage, resetAll: resetAll, copyText: copyText, captureVals: captureVals, replaceAll: replaceAll,
+    isBackup: isBackup, images: images, confirm: confirmDialog, flush: flush, status: status, recover: recover, snapshot: snapshot, noteEditorReady: noteEditorReady, noteText: noteText, noteVars: noteVars, openLink: openLink, segs: segs, standup: standup,
+    exportMarkdown: exportMarkdown, exportMarkdownFile: exportMarkdownFile, download: download, taskDates: taskDates, TAG_BG: TAG_BG, askReason: askReason, libs: libs, toast: toast, reloadFromStorage: reloadFromStorage, resetAll: resetAll, copyText: copyText, captureVals: captureVals, replaceAll: replaceAll,
     exportNotesToFolder: function () {
       if (typeof window !== 'undefined' && window.TauriBridge && typeof window.TauriBridge.exportNotesToMarkdownFolder === 'function') {
         return window.TauriBridge.exportNotesToMarkdownFolder(mem ? mem.notes : []);

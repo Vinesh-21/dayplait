@@ -1,0 +1,264 @@
+[
+ {
+  "url": "https://example.com/a?b=1#c",
+  "opens": true
+ },
+ {
+  "url": "HTTP://example.com",
+  "opens": true
+ },
+ {
+  "url": "mailto:person@example.com",
+  "opens": true
+ },
+ {
+  "url": "file:///etc/passwd",
+  "opens": false
+ },
+ {
+  "url": "javascript:alert(1)",
+  "opens": false
+ },
+ {
+  "url": "data:text/html,x",
+  "opens": false
+ },
+ {
+  "url": "tel:123",
+  "opens": false
+ },
+ {
+  "url": "ssh://host",
+  "opens": false
+ },
+ {
+  "url": "vscode://x",
+  "opens": false
+ },
+ {
+  "url": "x-apple.systempreferences:",
+  "opens": false
+ },
+ {
+  "url": " https://example.com",
+  "opens": false
+ },
+ {
+  "url": "https:///nohost",
+  "opens": false
+ },
+ {
+  "url": "https://a.com/\nmore",
+  "opens": false
+ },
+ {
+  "url": "//example.com",
+  "opens": false
+ },
+ {
+  "url": "example.com",
+  "opens": false
+ },
+ {
+  "url": "\\\\server\\share",
+  "opens": false
+ },
+ {
+  "url": "C:\\x.exe",
+  "opens": false
+ },
+ {
+  "url": "mailto:a@example.com?subject=Hi&body=Text",
+  "opens": true
+ },
+ {
+  "url": "mailto:a@example.com?attach=/etc/passwd",
+  "opens": false
+ },
+ {
+  "url": "mailto:a@example.com?%61ttachment=x",
+  "opens": false
+ },
+ {
+  "url": "mailto:a@example.com?body=one%0D%0Atwo",
+  "opens": true
+ },
+ {
+  "url": "mailto:a@example.com?subject=Hi%0D%0ABcc:x@evil.example",
+  "opens": false
+ },
+ {
+  "url": "mailto:a@example.com?body=x%00y",
+  "opens": false
+ },
+ {
+  "url": "https://user@example.com",
+  "opens": false
+ },
+ {
+  "url": "https://bank.com:pw@evil.example",
+  "opens": false
+ },
+ {
+  "url": "https://exa\u202emple.com",
+  "opens": false
+ },
+ {
+  "url": "https://example.com/a\u200bb",
+  "opens": false
+ },
+ {
+  "url": "",
+  "opens": false
+ },
+ {
+  "url": "https://",
+  "opens": false
+ },
+ {
+  "url": "https://?q",
+  "opens": false
+ },
+ {
+  "url": "https://:80/",
+  "opens": false
+ },
+ {
+  "url": "https://#top",
+  "opens": false
+ },
+ {
+  "url": "mailto:",
+  "opens": false
+ },
+ {
+  "url": "http:example.com",
+  "opens": false
+ },
+ {
+  "url": "https:/example.com",
+  "opens": false
+ },
+ {
+  "url": "HTTPS://EXAMPLE.COM:8080/x",
+  "opens": true
+ },
+ {
+  "url": "http://[::1]:80/",
+  "opens": true
+ },
+ {
+  "url": "http://127.0.0.1/",
+  "opens": true
+ },
+ {
+  "url": "https://b\u00fccher.example/\u00e4",
+  "opens": true
+ },
+ {
+  "url": "https://example.com\\@evil.example",
+  "opens": false
+ },
+ {
+  "url": "https://good.example\\.evil.example",
+  "opens": false
+ },
+ {
+  "url": "https://a%40evil.example/",
+  "opens": false
+ },
+ {
+  "url": "https://example.com:port/",
+  "opens": false
+ },
+ {
+  "url": "https://example.com/a%20b?x=%40",
+  "opens": true
+ },
+ {
+  "url": "https://example.com/ a",
+  "opens": false
+ },
+ {
+  "url": "https://example.com/\u00a0",
+  "opens": false
+ },
+ {
+  "url": "https://example.com/\u2028",
+  "opens": false
+ },
+ {
+  "url": "https://exam\u00adple.com",
+  "opens": false
+ },
+ {
+  "url": "https://\u3164.example",
+  "opens": false
+ },
+ {
+  "url": "https://example.com/\ufeff",
+  "opens": false
+ },
+ {
+  "url": "https://example.com/\t",
+  "opens": false
+ },
+ {
+  "url": "https://example.com/\u007f",
+  "opens": false
+ },
+ {
+  "url": "mailto:?subject=x",
+  "opens": true
+ },
+ {
+  "url": "mailto:a@b.example?cc=c@d.example&bcc=e@f.example&to=g@h.example",
+  "opens": true
+ },
+ {
+  "url": "MAILTO:a@b.example?SUBJECT=x",
+  "opens": true
+ },
+ {
+  "url": "mailto:a@b.example?",
+  "opens": true
+ },
+ {
+  "url": "mailto:a%0Ab@x.example",
+  "opens": false
+ },
+ {
+  "url": "mailto:a@b.example?body=a%0aline",
+  "opens": true
+ },
+ {
+  "url": "mailto:a@b.example?subject=%7F",
+  "opens": false
+ },
+ {
+  "url": "mailto:a@b.example?x-attach=1",
+  "opens": false
+ },
+ {
+  "url": "mailto:a@b.example?%zz=1",
+  "opens": false
+ },
+ {
+  "url": "mailto:a@b.example?subject=ok&attachment=x",
+  "opens": false
+ },
+ {
+  "url": "mailto:a@b.example?to=%1f",
+  "opens": false
+ },
+ {
+  "url": "https://example.com/",
+  "opens": true,
+  "pad": 2048
+ },
+ {
+  "url": "https://example.com/",
+  "opens": false,
+  "pad": 2049
+ }
+]
