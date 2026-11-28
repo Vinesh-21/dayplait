@@ -6,26 +6,37 @@
 
 ```text
 WDNotes.create(host, options) -> controller
-WDNotes.view(host, body, options)     static, formatted, used for notes not being edited
+WDNotes.view(host, options)           static, formatted, used for notes not being edited
 WDNotes.plain(body) -> text
 ```
 
 | Option | Purpose |
 |---|---|
+| `id` | the note's id, under which its undo history is kept; the new-note box on Tasks uses `draft` |
 | `body` | the stored Markdown |
-| `onChange(body)` | called after every change by the person; never on load |
+| `onChange(body)` | called at once after every change by the person, including each keystroke in a Markdown view; never delayed, never on load |
 | `notes()`, `tasks()` | lists for choosing links |
 | `openNote(title)`, `openTask(id)` | existing in-app navigation |
 | `openLink(address)` | see [open-link.md](open-link.md) |
 | `images` | `WD.images` |
 | `notice(text)` | short messages |
-| `readOnly` | used until the first-use backup has succeeded |
+| `readOnly` | used until the first-use backup has succeeded; applies to `create` and `view` |
 
 | Controller | Behaviour |
 |---|---|
-| `setBody(body)` | reload only if it differs from the last body saved by this editor |
-| `flush()` | deliver any pending change now (leaving a note, page hide) |
-| `focus()`, `destroy()` | `destroy` applies an open Markdown view first |
+| `setBody(body)` | if it differs from the last body saved by this editor, reload at once and close any Markdown view; nothing from before the reload is delivered afterwards |
+| `focus()`, `destroy()` | `destroy` closes an open Markdown view, keeping its text |
+
+`view` uses `id`, `body`, `onChange` (for ticking a to-do), `openNote`, `openTask`, `images` and
+`readOnly`.
+
+History: the module keeps each note's undo history under `id` while the page stays open. `create`
+restores it when `body` is what that history last produced and otherwise starts afresh, so an
+outside change discards it. A tick in a static note goes through that history, so it can be undone
+once the note is being edited.
+
+The new-note box: its `onChange` keeps the text in the page, not in the data, until **Add note**,
+which then empties the editor with `setBody`.
 
 Rules for hosts: a host element carries `data-note="<id>"`. Page templates reuse elements by
 position, so the page must remount when the id on a host changes. The page must not re-render
@@ -42,30 +53,37 @@ anything inside a host.
 | Ctrl/Cmd + Z, Ctrl/Cmd + Shift + Z | undo, redo |
 | Ctrl/Cmd + Shift + V | paste as plain text |
 | Alt + Up, Alt + Down | move the block |
+| Enter, Shift + Enter | new block, line or cell, according to the block (FR-005) |
+| Up, Down past a code block, table, picture or divider that starts or ends the note | add a paragraph there |
 | Tab, Shift + Tab | indent, outdent list items; move between table cells |
 | `/` | insert menu |
 | Menu key or Shift + F10 | block actions menu |
-| Ctrl/Cmd + Enter | apply the Markdown view |
-| Escape | close the open menu, or discard the Markdown view |
+| Ctrl/Cmd + Enter | in a Markdown view, apply it; with a note link or task reference selected, or the cursor in one inside a plain text block, open it; otherwise on a to-do item, tick or untick it, and in a code block or table, leave it for a new paragraph after it |
+| Escape | close the open menu, or leave the Markdown view and put back the earlier text |
 
-Tab leaves the editor when the cursor is not in a list or table, so keyboard users are not held.
+Tab leaves the editor when the cursor is not in a list or table, and so do Tab from the last table
+cell and Shift + Tab from the first, so keyboard users are not held.
+The arrow keys select a note link or task reference as one character. In a static note, Tab reaches
+links and to-do boxes: Enter opens a note link or task reference, and Space ticks a box.
 
 ## Pointer and touch
 
 | Gesture | Action |
 |---|---|
-| Right-click | block actions menu: Edit as Markdown, Cut, Copy, Paste; in a table also add and remove rows and columns; on a picture also Smaller, Larger, Original size |
-| Shift + right-click, long press | the system's own menu and behaviour |
+| Right-click | block actions menu: Edit as Markdown, Cut, Copy, Paste; in a table also add and remove rows and columns; on a picture also Description, Smaller, Larger, Original size |
+| Shift + right-click, long press | the system's own menu and behaviour; it has no way to open a web link |
 | Drag the handle | move the block; Escape cancels |
 | Click or tap the handle | block actions menu |
 | Hover over a link | show its address |
-| Click or tap a link | place the cursor and show Open, Edit, Remove |
-| Middle-click or Shift + click a link, Enter on it | nothing opens |
-| Ctrl/Cmd + click a link | open it |
+| Click or tap a web link | place the cursor and show Open, Edit, Remove |
+| Middle-click or Shift + click a web link, Enter on it | nothing opens |
+| Ctrl/Cmd + click a web link | open it |
+| Click or tap a note link or task reference | open it, as today |
 | Drag a picture's corner | resize, proportions kept |
 
-Table rows and columns and picture sizes are reached by keyboard through the actions menu
-(Shift + F10); they have no shortcuts of their own.
+Table rows and columns and picture descriptions and sizes are reached by keyboard through the
+actions menu (Shift + F10); they have no shortcuts of their own. Description opens a one-line field:
+Enter keeps the text and Escape leaves it as it was.
 
 ## Touch on touch-screen laptops
 
@@ -104,7 +122,8 @@ button, toolbar buttons, menu rows, link card buttons, to-do boxes, picture resi
 controls, and Apply and Cancel in the Markdown view. To-do rows are at least 44 px tall so that
 neighbouring boxes do not overlap. Web links, note links and task references inside a line of text
 are excluded. Everything still fits a 340 px window, and every line keeps at
-least 160 px for text; list indents shrink to fit (FR-034).
+least 160 px for text; list indents shrink to fit. A wider table scrolls sideways inside the note
+(FR-034).
 
 Touch is taken to be available when the system reports `any-pointer: coarse`, or from the first
 touch or pen event. The editor root then has `.nt-touch`.
@@ -126,4 +145,5 @@ touch or pen event. The editor root then has `.nt-touch`.
 - Styles come from `note-editor.css` and element style properties. No style or script elements
   are added; the existing Content Security Policy is unchanged.
 - Pasted HTML is parsed in a detached document and reduced to the schema.
+- Web links are drawn without a navigable address: see [open-link.md](open-link.md#how-links-are-drawn).
 - No editor action makes a network request.

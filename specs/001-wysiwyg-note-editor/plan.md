@@ -149,7 +149,7 @@ page keeps it in step after each render. `window.WDNotes` is the interface
 buttons and `WD.mdBlocks` are removed.
 
 ### Storage compatibility
-[markdown-format.md](contracts/markdown-format.md) defines the grammar and eight rules. In short:
+[markdown-format.md](contracts/markdown-format.md) defines the grammar and nine rules. In short:
 
 1. The stored text is cut into **segments**, one per block, keeping every byte. Joining them gives
    the original exactly.
@@ -167,9 +167,10 @@ exports rewrite picture paths (embedding them in browser downloads); search and 
 use the visible text.
 
 ### Saving
-Each change updates `note.body` and calls `WD.save()`, as typing does today. The editor flushes on
-note switch and page hide. A body changed from outside reloads the editor: any open Markdown view
-is applied first, the app's existing conflict handling keeps a copy, and that note's history is
+Each change updates `note.body` and calls `WD.save()` at once, as typing does today. This includes
+each keystroke in a Markdown view, so nothing waits for the app to close. A body changed from
+outside reloads the editor on both pages within the change notification: the app's existing conflict
+handling decides whether a copy is kept, any Markdown view closes, and that note's history is
 cleared. The page refreshes its note list without redrawing the editor.
 
 ### Touch on touch-screen laptops
@@ -193,7 +194,8 @@ that hardware.
 A new `open_link` command checks the address and calls the Tauri opener plugin. Only `http`,
 `https` and `mailto` pass, without user names, hidden characters, extra email settings or encoded
 control characters outside the message text; the page gets no opener permission; the plugin's automatic link script
-is turned off; a navigation guard keeps the window on the app's pages.
+is turned off; a navigation guard keeps the window on the app's pages. Web links are drawn without
+an `href`, so no menu or gesture can open them by itself.
 Full rules and test table: [open-link.md](contracts/open-link.md).
 
 ## Settled decisions
@@ -240,10 +242,12 @@ note-editor/                 NEW  ES modules, bundled by Vite
 ├── menus.mjs                     insert menu, toolbar, actions menu, link card
 ├── blocks.mjs                    handle, dragging, picture resizing, Markdown view
 ├── clipboard.mjs                 paste and copy
+├── links.mjs                     which web and email addresses may open
 └── shims.mjs                     functions older WebKit lacks
 note-editor.css              NEW  like canvas-editor.css
 Notes.dc.html                     editor and preview replaced by a host
 Task.dc.html                      note boxes replaced by hosts
+Settings.dc.html                  delete-all says picture files are kept
 store.js                          pictures (shared checks, note references), search, export,
                                   first-use backup; mdBlocks removed
 canvas-editor.js                  picture checks moved to store.js
@@ -257,9 +261,11 @@ scripts/third_party_notices.py    list all shipped packages; fail if one is miss
 scripts/check-licences.py    NEW  fail on a licence outside constitution V
 scripts/check-notes.mjs      NEW  local, read-only round-trip check of a data file
 tests/notes-markdown.test.js NEW
-tests/fixtures/notes/        NEW  invented sample notes
+tests/note-links.test.js     NEW
+tests/fixtures/              NEW  invented notes, paste samples, link table, old preview parser
 tests/browser/               NEW  Playwright
 .github/workflows/test.yml        run browser tests on macOS and Windows, and the licence check
+.github/workflows/release.yml     stop a release on a licence or notices failure
 docs/USAGE.md, README.md, CHANGELOG.md, CONTRIBUTING.md
 ```
 
@@ -268,16 +274,18 @@ the new modules, as `src-tauri/` and `tests/` already group their files.
 
 ## Order of work
 
-Each step leaves the app usable and is tested before the next.
+Each step leaves the app usable and is tested before the next. [tasks.md](tasks.md) follows the
+same order.
 
-1. Conversion layer with preservation tests; local check script.
-2. Notes page: read, type, format, save; first-use backup (stories 1, 2).
-3. Search, exports and backups.
-4. Insert menu, tables, pictures, actions menu and Markdown view (story 3).
-5. Paste and copy; link opening (story 4, links).
-6. Dragging and keyboard moves (story 5).
-7. Tasks page.
-8. Touch, narrow windows, accessibility (story 6); documentation and notices.
+1. Licence checks, dependencies, build and browser test setup.
+2. Conversion layer with preservation tests, local check script and first-use backup.
+3. Story 1: Notes and Tasks pages, undo, search, Markdown view and outside changes.
+4. Story 2: formatting, typing shortcuts and web links.
+5. Story 3: insert menu, tables and pictures, with exports and backups.
+6. Story 4: paste, copy and speed.
+7. Story 5: dragging and keyboard moves.
+8. Story 6: touch and narrow windows.
+9. Documentation, notices, version and release checks.
 
 Release only when all steps are done: a half-replaced editor would leave two ways to edit.
 
@@ -286,9 +294,10 @@ Release only when all steps are done: a half-replaced editor would leave two way
 | Area | How | Passes when |
 |---|---|---|
 | Round-trip on existing notes | `node --test` over invented fixtures covering every construct and edge case (including unclosed code blocks, blank lines and Windows line endings), plus thousands of generated notes; the fixtures define the expected blocks | `write(read(x)) === x` always; blocks as defined |
-| Same meaning as the old preview | Compare with a frozen copy of the old parser kept as a test fixture | same block kinds and text |
+| Same meaning as the old preview | Compare with a frozen copy of the old parser kept as a test fixture, using what that parser formats and no other Markdown | same block kinds, formatting and text, apart from the exceptions in FR-018 |
 | Changing one block, moving blocks, literal characters | `node --test` | other text unchanged; typed characters survive reopening |
 | Your own data | `scripts/check-notes.mjs`, run locally, counts only | all identical |
+| Outside changes | Browser tests on both pages, with and without a Markdown view open | outside version shown; the earlier editor never writes over it |
 | Paste | Browser tests with saved samples (web page, word processor, Markdown, pictures, scripts) | structure kept, nothing runs, no requests |
 | Keyboard shortcuts on Windows and macOS | Every row of the keyboard table, in browser tests on a macOS runner (Cmd; WebKit and Chromium) and a Windows runner (Ctrl; Chromium, the engine behind WebView2), including Ctrl/Cmd+K both ways; then by hand in each installed app | each action happens once on both systems, and neither the system nor the web view takes the shortcut |
 | Narrow windows | Browser tests in desktop windows 340 px (the minimum) and 700 px wide | every function reachable, nothing off screen |
@@ -312,7 +321,8 @@ palm contact, and it does not show how macOS delivers touch. Those need real har
 | Conversion changes or drops text | Data loss | Segment invariant; verify before saving; first-use backup; build and test this first |
 | Standard Markdown merges separate lines | Notes look different elsewhere or after editing | Own grammar; separator rules; fixtures for every adjacency |
 | Page redraws disturb the editor | Lost cursor or text in the wrong note | Hosts keyed by note id; page never redraws inside them; browser test with reordering |
-| Outside change while typing | One version overwritten | Existing compare-before-write; reload only for bodies the editor did not save |
+| Outside change while typing | One version overwritten | Existing compare-before-write; reload at once for bodies the editor did not save; browser test |
+| Quitting at once after typing | Last change lost | Save on every change with no delay; check by quitting each installed app |
 | macOS web engine differs from Chrome | Selection, drag or clipboard faults | WebKit tests; manual pass in the app |
 | Menu **Paste** refused by the system | Paste does nothing | Say so and name the shortcut |
 | Composed input (Japanese, Chinese) | Broken characters, early shortcuts | Engine support; check composing state; manual test |

@@ -19,7 +19,8 @@ One line is one block, as the current preview treats it. First match wins.
 | Stored | Block |
 |---|---|
 | A line starting with three backticks, to the next such line or the end | code block |
-| `####` or more and a space, a nested quote (`> >`), a line starting with a markup tag or comment (`<name`, `</name`, `<!--`), or a footnote definition (`[^name]:`) | plain text block: shown exactly, no inline formatting |
+| Three or more tildes directly followed by a letter, digit or `{`, to the next line of exactly as many tildes and nothing else, or the end | code block; what follows the tildes is the language, and the word `text` means none |
+| `####` or more and a space, a nested quote (`> >`), a line starting with a markup tag or comment (`<name`, `</name`, `<!--`), or a footnote definition (`[^name]:`) | plain text block: shown exactly, with no formatting; its note links and task references, found as under Inline, can be opened |
 | `#`, `##`, `###` + space + text | heading 1-3 |
 | optional indent, `-` or `*`, space, `[ ]`, `[x]` or `[X]`, space | to-do item |
 | optional indent, `-` or `*`, space | bulleted item |
@@ -34,6 +35,21 @@ One line is one block, as the current preview treats it. First match wins.
 ## Inline
 `**bold**`, `*italic*` or `_italic_`, `~~strike~~`, `` `code` ``, `[text](address)`, bare web
 addresses, `[[Note title]]`, `#TASK-123`, and backslash escapes. Anything else is literal text.
+
+Bold, inline code, note links and task references are found together, as the current preview finds
+them, even where standard Markdown would not: reading left to right, the earliest match wins.
+
+| Format | Match |
+|---|---|
+| bold | `**`, text containing no `*`, `**` |
+| inline code | a single backtick, text containing no backtick, a single backtick |
+| note link | `[[`, text containing no `]`, `]]` |
+| task reference | `#TASK-` and digits |
+
+Inside inline code and note links everything is literal; the text inside bold is read again. These
+matches must not break a web link or italic text around them, and one inside a web address is part
+of the address. A backslash escaping the opening mark keeps it literal. Everything else follows
+standard Markdown.
 
 Pictures: `![alt](Images/<name> "width=480")`. The size sits in the standard title position, so
 other Markdown readers show the picture and ignore it (FR-041). An unsized picture has no title.
@@ -50,20 +66,29 @@ Only `Images/<valid name>` is drawn; any other image address is shown as text an
    newly adjacent blocks of any type, including code blocks, dividers and pictures, get one blank
    line between them; consecutive list items get a single line ending. A divider is never written
    directly under a line of text.
-5. **Changed blocks** are written in one canonical form, keeping the block's list marker, indent
-   and number where they still apply (FR-006). New lines use the note's most common line ending,
-   or a line feed if it has none; a changed block keeps its own.
+5. **Changed blocks** are written in one canonical form, keeping the block's list marker, indent and
+   number where they still apply (FR-006). New lines use the note's most common line ending, or a
+   line feed if it has none; a changed block keeps its own. A changed or new code block uses three
+   backticks, unless a line of its text starts with them or it is already fenced with tildes. It
+   then uses tildes: one more than the longest run of tildes starting a line of its text, and at
+   least three, followed by the language, or `text` if there is none. A language that does not begin
+   with a letter, digit or `{` goes after `text` and a space.
 6. **Literal text stays literal**: a changed block is read back; characters that would become
    formatting are escaped until the result matches what is on screen. A plain text block is the
-   exception: what is typed there is stored as typed (FR-021).
+   exception: what is typed there is stored as typed, and if it then reads as another type, the
+   block becomes that type once the cursor leaves it (FR-021).
 7. **Verify before saving**: the whole new body is read and compared with the editor's blocks. A
    block that does not match is written as fully escaped plain text, which may lose its formatting;
-   the person is told and the editor keeps what they typed. Text is never dropped (FR-044).
-8. **Markdown view**: applied text is stored exactly as typed, apart from rule 9, and split into new
-   segments.
-9. **Unclosed code block**: whenever one ends up with anything after it (a block added or moved,
-   the code block itself moved, or an open fence typed in the Markdown view), a closing line of
-   three backticks is added at the end of its own text. Nothing else in it changes.
+   the person is told and the editor keeps what they typed. Text is never dropped (FR-044). A plain
+   text block that reads as another type (rule 6) is not a mismatch.
+8. **Markdown view**: the view's text is stored exactly as typed, as it is typed, apart from rule 9.
+   Applying splits it into new segments. Escape or Cancel puts back the text stored when the view
+   opened.
+9. **Unclosed fence**: a block that opens a fence, of backticks or tildes, and does not close it in
+   its own text gets a matching closing line at the end of that text as soon as anything follows it:
+   a block added after it, the block itself moved, or such text typed in a Markdown view. Nothing
+   else in it changes. Fences are read from top to bottom, so a later line never changes how an
+   earlier closed block reads.
 
 ## Pasted plain text
 
@@ -74,7 +99,7 @@ inserted literally (FR-030).
 |---|---|
 | a line starting with `#` to `###` and a space | `## Plan` |
 | a line starting with `- `, `* `, digits and `. `, or `> ` | `- one` |
-| a line of three backticks | a code fence |
+| a line of three backticks, or a tilde fence and its closing line | a code block |
 | a table row followed by its `\|---\|` line | a table |
 | a complete link or picture | `[text](address)` |
 | paired `**`, `~~` or backticks around text | `**bold**` |
@@ -98,4 +123,12 @@ text, and any paste inside a code block, is never formatted.
 | a new divider added under `text` | a blank line between them |
 | `a` with a final line ending | one block, no empty line |
 | a new numbered item with none above | numbered 1 |
+| a code block given a line of three backticks | written between `~~~text` and `~~~`; reads back as one code block; other blocks unchanged |
+| a line of tildes with nothing after them | shown as text |
+| `** x **`, `**(x)**y` and `[**x**](https://example.com)` | bold, the last as a bold link |
+| a backslash before an opening backtick | literal backticks |
+| `#### see [[Plan]]` | shown as written; the note link opens |
+| `` `[[text]]` `` | inline code, not a note link |
+| `[page](https://example.com/#TASK-101)` | one web link, with no task reference |
+| `#### four` edited to `### four` | stored as typed, with no backslashes; a level 3 heading |
 | `a`<br>blank<br>blank<br>`b` | two blocks with one empty line between |

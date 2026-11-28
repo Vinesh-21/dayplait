@@ -81,7 +81,8 @@ two absorbed the line after a table into the table. Dayplait also treats each li
 block, which standard Markdown does not.
 
 **Inline parsing**: `marked`'s inline lexer (MIT, no dependencies). Raw HTML tokens are treated as
-ordinary text. Note links and task references are cut out before it runs.
+ordinary text. Bold, inline code, note links and task references are found first, together, as the
+current preview finds them ([contract](contracts/markdown-format.md#inline)).
 
 **Alternatives**: `@tiptap/markdown` (rewrites documents); `markdown-it` (a dependency under the
 Python-2.0 licence, outside the allowed list); a hand-written inline parser (emphasis rules are

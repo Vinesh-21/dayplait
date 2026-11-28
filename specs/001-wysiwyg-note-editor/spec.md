@@ -80,7 +80,7 @@ and after editing a single line.
 8. **Given** a block's Markdown view, **When** the person changes the text and applies it, **Then**
    the block shows the new formatting, other blocks are unchanged, and one Undo restores it.
 9. **Given** a block's Markdown view, **When** the person presses Escape, **Then** the view closes
-   and nothing has changed.
+    and the block's stored text is as it was before the view opened.
 10. **Given** a misspelled word, **When** the person holds Shift and right-clicks it, **Then** the
     system menu appears with its spelling suggestions.
 11. **Given** unapplied changes in a block's Markdown view, **When** the person clicks elsewhere or
@@ -231,10 +231,13 @@ narrowest supported window.
   stays; inside a code block no menu opens.
 - Text entry that composes characters (for example Chinese or Japanese input): menus and typing
   shortcuts wait until the characters are committed.
-- The person switches note or page, or closes the app, immediately after typing: nothing is lost.
-- The data file is changed elsewhere while a note is open: unapplied Markdown view text is applied
-  first, the outside version loads, the person's version is saved to Backups as today, and that
-  note's undo history is cleared. No version is silently overwritten.
+- The person switches note or page, or closes the app, immediately after typing, in a note or in a
+  Markdown view: nothing is lost.
+- The data file is changed elsewhere while a note is open: because typing, including in a Markdown
+  view, is saved as it happens, the app handles the change as it does today and keeps a copy in
+  Backups when the person's version holds changes the file does not. The open note then shows the
+  outside version on either page, any Markdown view closes, that note's undo history is cleared, and
+  nothing from the earlier version is written over it.
 - A pasted web page refers to pictures on other websites: nothing is downloaded; each is replaced
   by a link and the person is told.
 - Pictures carried inside pasted content are saved with the note. Pictures that point to a file on
@@ -260,6 +263,8 @@ narrowest supported window.
 - There is no room below a touch selection: the toolbar appears above it without covering the
   selection, and the text being edited is scrolled clear of the touch keyboard.
 - A table cell contains the `|` character or is left empty: the table keeps its shape.
+- A code block's text has a line starting with three backticks: it stays one code block.
+- A table is wider than the note: it scrolls sideways inside the note.
 - A very long note, or a very large paste: the editor stays usable.
 - An empty note shows a hint about typing and the "/" menu.
 - Paste chosen from the actions menu is refused by the system: the person is told to use the
@@ -276,14 +281,32 @@ narrowest supported window.
 - **FR-001**: Notes MUST be read and edited on one surface that shows formatting as it will appear.
   The separate preview, the Edit/Split/Preview choice and the syntax-inserting buttons are removed.
 - **FR-002**: Formatting symbols MUST NOT be shown for any supported formatting, except in the
-  Markdown view that a person opens for a block (FR-037).
+  Markdown view that a person opens for a block (FR-037) and in content the editor cannot format
+  (FR-021).
 - **FR-003**: Content MUST be made of blocks: paragraph, headings 1 to 3, bulleted list item,
   numbered list item, to-do item, quote, code block, divider, table and image.
 - **FR-004**: Text MUST support bold, italic, strikethrough, inline code and web links. These MUST
   be combinable on the same text, and each combination MUST look the same after reopening.
-- **FR-005**: Pressing Enter MUST start a new block, continuing a list when in one. Enter on an
-  empty list item MUST end the list. Backspace at the start of a block MUST first turn it into a
-  paragraph, then join it to the block above.
+- **FR-005**: Pressing Enter MUST do what suits the block:
+  - in a paragraph or plain text block, split it in two;
+  - in a heading, start a paragraph holding any text after the cursor;
+  - in a list item, start a new item, a new to-do being unticked; on an empty item, end the list;
+  - in a quote, start a new quote line; on an empty quote line, end the quote;
+  - in a code block, add a line;
+  - in a table, move to the cell below, and from the last row to a new paragraph after the table;
+  - with a picture or divider selected, start a paragraph after it.
+
+  At the start of a heading that has text, Enter adds an empty paragraph above it. At the start of a
+  list item or quote that has text, it adds an empty item or quote line of the same kind and level
+  above. Shift + Enter does the same as Enter. Ctrl/Cmd + Enter leaves a code block or table for a
+  new paragraph after it. Where a note starts or ends with a code block, table, picture or divider,
+  the Up or Down arrow past it adds a paragraph there. A table cell holds one line: line breaks in
+  text pasted into it become spaces.
+
+  Backspace at the start of a heading, list item or quote MUST first turn it into a paragraph. At
+  the start of a paragraph or plain text block it MUST join it to the block above, or select that
+  block if it is a table, picture or divider. At the start of a code block or table it does nothing,
+  except that an empty code block becomes a paragraph.
 - **FR-006**: List and to-do items MUST be indentable and outdentable, up to 4 levels. Indenting at
   the fourth level changes nothing. A moved list item keeps its stored indent and number; its indent
   changes only where it would be invalid in the new place (more than one level below the item above,
@@ -295,18 +318,20 @@ narrowest supported window.
 - **FR-037**: Right-clicking a block MUST open that block's actions menu, offering Edit as Markdown,
   Cut, Copy and Paste. The three clipboard choices act on the selected text, or on the whole block
   when nothing is selected. In a table, the menu also offers adding and removing rows and columns
-  beside the cell that holds the cursor. On a picture, it also offers Smaller, Larger and Original
-  size; Smaller and Larger change the width by one tenth, within the limits in FR-040. The menu
-  applies to the whole table or code block, and in a list to the one item. Shift + right-click MUST
-  show the system's own menu, with its spelling suggestions. The actions menu MUST also be reachable
-  from the block's handle, by tap or keyboard. On touch screens a long press keeps its usual job of
-  selecting text.
-- **FR-038**: The Markdown view MUST show only that block's stored text, in place, and allow it to be
-  edited. Applying the change MUST update only that block, which may become a different type or
-  several blocks. Leaving the view in any other way, including clicking elsewhere, switching note or
-  page, or closing the app, MUST apply the changes. Only Escape or Cancel discards them.
-  Cancelling, or applying without changes, MUST leave the note as it was. Any text MUST be
-  accepted: what cannot be formatted is kept as in FR-021, and an emptied block is removed.
+  beside the cell that holds the cursor. On a picture, it also offers Description, Smaller, Larger
+  and Original size; Smaller and Larger change the width by one tenth, within the limits in FR-040.
+  The menu applies to the whole table or code block, and in a list to the one item. Shift +
+  right-click MUST show the system's own menu, with its spelling suggestions. The actions menu MUST
+  also be reachable from the block's handle, by tap or keyboard. On touch screens a long press keeps
+  its usual job of selecting text.
+- **FR-038**: The Markdown view MUST show only that block's stored text, in place, and allow it to
+  be edited. What is typed MUST be saved as it is typed. Applying the change MUST update only that
+  block, which may become a different type or several blocks. Leaving the view in any other way,
+  including clicking elsewhere, switching note or page, or closing the app, MUST keep the changes.
+  Only Escape or Cancel discards them, putting back the block's stored text as it was when the view
+  opened; the "updated" time may still show that typing happened. Opening the view and then
+  cancelling or applying without typing MUST leave the note as it was. Any text MUST be accepted:
+  what cannot be formatted is kept as in FR-021, and an emptied block is removed.
 
 **Insert menu**
 
@@ -321,23 +346,25 @@ narrowest supported window.
 - **FR-010**: Selecting text MUST show a toolbar with bold, italic, strikethrough, inline code and
   link, indicating which are active and staying inside the window.
 - **FR-011**: Keyboard shortcuts MUST exist for bold (Ctrl/Cmd+B), italic (Ctrl/Cmd+I),
-  strikethrough (Ctrl/Cmd+Shift+X), inline code (Ctrl/Cmd+E), link (Ctrl/Cmd+K), undo
-  (Ctrl/Cmd+Z), redo (Ctrl/Cmd+Shift+Z), paste as plain text (Ctrl/Cmd+Shift+V) and moving a block
-  (Alt+Up and Alt+Down).
+  strikethrough (Ctrl/Cmd+Shift+X), inline code (Ctrl/Cmd+E), link (Ctrl/Cmd+K), undo (Ctrl/Cmd+Z),
+  redo (Ctrl/Cmd+Shift+Z), paste as plain text (Ctrl/Cmd+Shift+V) moving a block (Alt+Up and
+  Alt+Down), and, with Ctrl/Cmd+Enter, opening a selected note link or task reference, ticking a
+  to-do, or leaving a code block or table.
 - **FR-012**: Ctrl/Cmd+K MUST act on links when text is selected or the cursor is in a link, and
   otherwise open Quick capture as it does today.
 - **FR-042**: Clicking or tapping a web link MUST place the cursor and show a card with the address
   and Open, Edit and Remove, usable by keyboard, and hovering over a link MUST show its address.
   Open on the card and Cmd/Ctrl + click MUST be the only ways to open a link: middle-click, Shift +
   click, Enter and dropping an address or a file on the window MUST NOT open it, and nothing dropped
-  may replace the app's page. A link MUST open in the person's usual web browser, never inside
-  Dayplait. Only web (http and https) and email addresses can be opened. An email link may carry
-  only recipients, subject and message text; a link with any other setting, such as an attachment,
-  is refused, and so is one containing encoded control characters, except line breaks in the message
-  text. An address with a user name or password before the host, or with hidden or
-  direction-changing characters, is refused. A host name with non-English characters is shown in its
-  encoded form. A refused address MUST be explained, and a person MUST be told when the computer
-  cannot open an allowed one; both offer Copy address.
+  may replace the app's page. The system's own menu MUST NOT offer a way to open a link. A link MUST
+  open in the person's usual web browser, never inside Dayplait. Only web (http and https) and email
+  addresses can be opened. An email link may carry only recipients, subject and message text; a link
+  with any other setting, such as an attachment, is refused, and so is one containing encoded
+  control characters, except line breaks in the message text. An address with a user name or
+  password before the host, or with hidden or direction-changing characters, is refused. A host name
+  with non-English characters is shown in its encoded form. A refused address MUST be explained, and
+  in the desktop app a person MUST be told when the computer cannot open an allowed one; both
+  messages offer Copy address.
 - **FR-013**: Typing these at the start of a block MUST convert it: "# ", "## ", "### " (headings),
   "- " or "* " (bulleted), "1. " (numbered), "[] " (to-do), "> " (quote), three backticks (code
   block), "---" (divider). Undo MUST restore the typed characters.
@@ -345,7 +372,10 @@ narrowest supported window.
 **Links inside Dayplait**
 
 - **FR-014**: Links to other notes and references to tasks MUST appear as links and behave as they
-  do today, including creating a linked note that does not exist yet.
+  do today, including creating a linked note that does not exist yet. Clicking or tapping one opens
+  it. With the keyboard, the arrow keys select it and Ctrl/Cmd+Enter opens it; with none selected on
+  a to-do item, Ctrl/Cmd+Enter ticks or unticks the item. In content the editor cannot format,
+  Ctrl/Cmd+Enter opens the one holding the cursor.
 - **FR-015**: People MUST be able to insert a note link or task reference by choosing from a list,
   without typing special characters. Typing the current forms MUST keep working.
 - **FR-016**: The "Linked from" list MUST continue to work.
@@ -357,9 +387,14 @@ narrowest supported window.
 
 **Existing notes and storage**
 
-- **FR-018**: Everything the current editor displays as formatted MUST display with the same meaning
-  in the new editor, including each line remaining a separate line. The one exception is a nested
-  quote, which is shown as plain text (FR-021).
+- **FR-018**: Everything the current editor displays as formatted (headings 1 to 3, bulleted,
+  numbered and checklist items, quotes, code blocks, bold, inline code, note links and task
+  references) MUST display with the same meaning in the new editor, including each line remaining a
+  separate line. The exceptions are: in lines the editor cannot format (FR-021), such as a nested
+  quote or a heading below level 3, bold and inline code are not formatted, and note links and task
+  references work but are shown as written; a mark escaped with a backslash stays literal; a note
+  link or task reference inside a web address is part of the address; formatting written inside bold
+  text may now be shown; and a line of tildes directly followed by a word now starts a code block.
 - **FR-019**: Viewing a note MUST NOT change its stored text or its "updated" time. Ticking a to-do
   is an edit. Undoing back to the original text MUST restore the original stored text; the "updated"
   time still moves.
@@ -369,19 +404,26 @@ narrowest supported window.
   line added whenever an unclosed code block ends up with anything after it, in which nothing else
   changes.
 - **FR-021**: Content the editor cannot format, such as a heading below level 3, a nested quote, raw
-  web markup or a footnote line, MUST be preserved exactly and shown as plain text. When the person
-  edits it, what they type MUST be stored as typed, with no added escape characters.
+  web markup or a footnote line, MUST be preserved exactly and shown as plain text. Note links and
+  task references in it MUST still open. When the person edits it, what they type MUST be stored as
+  typed, with no added escape characters. If the new text reads as a block the editor can format,
+  the block becomes that type once the cursor leaves it.
 - **FR-022**: Notes MUST continue to be stored as Markdown text, using widely recognised Markdown
   for the newly supported formatting. A chosen picture size is the one addition (FR-041). New or
   newly adjacent blocks MUST be separated by a blank line, except consecutive list items, so that
-  other Markdown readers keep them apart; a divider is never placed directly under a line of text.
+  other Markdown readers keep them apart; a divider is never placed directly under a line of text. A
+  code block whose text has a line starting with three backticks MUST be stored between lines of
+  tildes, so that it stays one block.
 - **FR-023**: The desktop app MUST keep a copy of the data as it was before the new editor first
   saves a change. If the copy cannot be made, notes MUST be shown read-only with the reason.
-- **FR-024**: Changes MUST be saved automatically as the person works.
+- **FR-024**: Changes MUST be saved automatically as each one is made, including text typed in a
+  Markdown view, so that quitting loses nothing. The one exception is the details of a new note on
+  the Tasks page (FR-036).
 - **FR-044**: Before saving, the app MUST read back what it is about to store and compare it with
   what is shown. A block that would not read back the same MUST be stored as plain text that keeps
   every character, the person MUST be told, and the editor MUST keep what they typed. Text is never
-  dropped; formatting in that block may be lost.
+  dropped; formatting in that block may be lost. A plain text block whose new text reads as another
+  type (FR-021) is not such a failure.
 
 **Search, export and backups**
 
@@ -394,10 +436,10 @@ narrowest supported window.
 **Images**
 
 - **FR-028**: People MUST be able to add pictures from files, by pasting or by dropping, in the same
-  formats and size limit (20 MB each) as pictures on the canvas, and give each a description. Other
-  picture types the computer can read are converted, and scripts are removed from SVG pictures.
-  Several files may be added at once, at most 20 in one paste or drop; further ones are left out
-  with a notice. Folders are refused.
+  formats and size limit (20 MB each) as pictures on the canvas, and give each a one-line
+  description that can be changed later. Other picture types the computer can read are converted,
+  and scripts and event handlers are removed from SVG pictures. Several files may be added at once,
+  at most 20 in one paste or drop; further ones are left out with a notice. Folders are refused.
 - **FR-039**: People MUST be able to resize a picture by dragging a handle, by pointer or touch, or
   with the keyboard through the block actions menu (FR-037). Its proportions MUST be kept, and the
   chosen size MUST be remembered.
@@ -426,7 +468,9 @@ narrowest supported window.
 - **FR-031**: Imported or pasted content MUST NOT be able to run code or add anything beyond the
   supported content.
 - **FR-032**: Undo and redo MUST cover typing, formatting, block changes, moves, pasting, ticking
-  to-dos, resizing pictures and applied Markdown edits, for as long as the note stays open.
+  to-dos, including in a note not yet being edited, resizing pictures, changing a picture's
+  description and applied Markdown edits. Each note's history is kept while the page stays open,
+  unless an outside change reloads the note.
 
 **Reach**
 
@@ -434,7 +478,8 @@ narrowest supported window.
   assistive technology can announce.
 - **FR-034**: No function may be out of reach at the narrowest supported window, in light or dark
   mode, or without a network connection. At the narrowest window every line of a note MUST keep at
-  least 160 pixels for text; list indents shrink to fit.
+  least 160 pixels for text; list indents shrink to fit. A table wider than the note scrolls
+  sideways inside it, and this minimum does not apply to its cells.
 - **FR-035**: Touch MUST be fully supported on Windows touch-screen laptops, as well as mouse and
   keyboard, in the app and the browser version, and so MUST narrow desktop windows. On touch-screen
   Macs, touch counts as supported once it has been checked on that hardware; until then the release
@@ -446,7 +491,8 @@ narrowest supported window.
   tablet is not designed or tested for. This feature has no mobile layouts and no mobile apps.
 - **FR-036**: Notes on the Tasks page, both existing ones and the details of a new one, MUST use the
   same editor as the Notes page, with every function in this specification. A change made in one
-  place MUST show in the other.
+  place MUST show in the other. The details of a new note are saved when the person chooses Add
+  note, as today, and are stored as written.
 
 ### Key Entities
 

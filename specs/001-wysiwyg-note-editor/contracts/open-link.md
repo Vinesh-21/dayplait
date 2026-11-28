@@ -57,19 +57,25 @@ A host name with non-English characters is allowed and shown in its encoded (`xn
 | `https://user@example.com`, `https://bank.com:pw@evil.example` | refused |
 | a web address containing U+202E or a zero-width character | refused |
 
+## How links are drawn
+In the editor and in static notes a web link has no `href`: its address is held in a data attribute
+and shown on hover. Middle-click, dragging and the system's own menu therefore have nothing to
+open. It keeps the link role, so it is announced as a link. Copying puts the real address on the
+clipboard.
+
 ## Browser version
 The same check in JavaScript, then `window.open(url, '_blank', 'noopener,noreferrer')`.
 Both checks use the same table so they cannot drift apart.
 
 ## When it is called
 Only from an explicit action: **Open** on the link card, or Ctrl/Cmd + click. Never on load,
-paste or hover. Middle-click, Shift + click, Enter, and an address or file dropped on the window do
-not open anything, and the navigation guard stops any of them replacing the app's page.
+paste or hover. Middle-click, Shift + click, Enter, the system's own menu, and an address or file
+dropped on the window do not open anything, and the navigation guard stops any of them replacing the app's page.
 
 ## What the person sees
 | Case | Message | Offered |
 |---|---|---|
 | address refused | "Dayplait only opens web pages and ordinary email links." | Copy address |
-| the computer cannot open it | "Your computer could not open this link." | Copy address |
+| the computer cannot open it (desktop app only; a browser does not report this) | "Your computer could not open this link." | Copy address |
 
 Hovering over a link shows its address.
