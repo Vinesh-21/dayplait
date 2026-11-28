@@ -1,0 +1,411 @@
+# Research: AI Assistant, stage 1
+
+Checked on 2026-11-28. Items marked **Verify** were not confirmed from an official source, the
+library's source or a real service, and must be confirmed by the task that builds them.
+
+## R1. Where the assistant's logic lives
+
+**Decision**: a new Rust library crate, `src-tauri/assistant/` (`dayplait-assistant`), with no Tauri
+dependency. It holds providers, key storage, networking, context selection, validation, the reply
+parser, apply, undo and the change log. The app crate adds thin commands that call it. Apply and
+undo are **pure functions**: the page passes the app's current data in, receives the new data back,
+and `store.js` writes it in one conditional write that either replaces the file or changes nothing.
+
+**Rationale**: one writer of the data file stays (`store.js` through `write_data`), so its conflict
+rules, daily backups and normalising keep working and are not copied into Rust. A crate without
+Tauri builds quickly, is tested with `cargo test`, and can be run by the browser tests through a
+small example program.
+
+**Alternatives**: Rust reads and writes the file itself (two writers; `store.js` normalising and
+day rollover would be copied); logic in JavaScript (the maintainer asked for Rust, and keys must
+stay out of the page); a module inside the app crate (browser tests could not run the real rules).
+
+**Cost**: a few app rules now exist twice (status changes, plan moves, task numbers). One shared
+table, `tests/fixtures/assistant/rules.json`, is run by both `npm test` and `cargo test`, as
+`links.json` is today.
+
+## R2. HTTP and secure connections
+
+**Decision**: `reqwest` 0.13.5, already in `Cargo.lock`, with features `rustls-no-provider`,
+`http2`, `stream`; `rustls` 0.23 with the `ring` provider; certificates checked against the system's
+trust store (`rustls-platform-verifier`) plus any the user added (R16). The library's own proxy
+discovery is switched off: Dayplait chooses the proxy itself (R15).
+
+**Checked**: the full planned list, including `windows-sys` and `system-configuration`, resolved in a
+scratch copy of the project for the three release targets; every shipped crate passed
+`scripts/check-licences.py` rules (`ring` is "Apache-2.0 AND ISC"). Crates compiled go from 223 to
+263 on Apple Silicon and from 228 to 262 on Windows. The test-only crates are MIT or Apache-2.0. The
+check is repeated when the crates are really added.
+
+**Alternatives**: `native-tls` (uses the system library, but on macOS that has no TLS 1.3); the
+default `aws-lc-rs` provider (licence expression allowed, but builds a large C library).
+
+## R3. Rules for every request
+
+**Decision**
+- Redirects are **never followed** for model requests. Otherwise a key in a provider's own header
+  (`x-api-key`, `api-key`, `x-goog-api-key`) or an extra header could be sent to another host. The
+  speech model download, which carries no key and is checked afterwards, may follow `https`
+  redirects (R19).
+- An address on the user's own computer (`127.0.0.0/8`, `::1`, or `localhost` resolved to loopback)
+  is **never sent through a proxy**, whatever the settings say. Local models are reached only so.
+- Other addresses must be `https`.
+- Dayplait puts keys only in headers, never in an address (Gemini also allows a query key; not
+  used). An address **the user enters** with a user name or password, a query, or a path part of 24
+  characters or more mixing letters and digits (FR-047) is accepted after a warning, kept as a
+  secret, and shown only as the server's name; errors are stripped of addresses. The rule may also
+  flag a harmless account number; the only effect is the warning and hiding.
+- Extra headers (compatible and gateway entries only): at most 10; ordinary header names; values
+  without line breaks; `Host`, `Content-Length`, `Content-Type`, `Transfer-Encoding`, `Connection`,
+  `Proxy-Authorization` and the header that carries the key are refused.
+- No automatic retries on provider errors. The only retry is the one for an unusable reply (R8).
+- Timeouts: 10 s to connect; streamed: 60 s without new data for cloud, 180 s before the first data
+  from a local model (it may be loading); not streamed: 180 s; 5 minutes overall. Every request is
+  cancellable.
+
+## R4. Ollama (local): stage 2
+
+Built after the beta; recorded now so that stage 1 leaves room for it.
+
+**Decision**: native API at `http://127.0.0.1:11434` (port can be changed, host stays loopback).
+- List: `GET /api/tags`. Before **every** request, `POST /api/show`: an entry with `remote_model`
+  or `remote_host` runs on Ollama's servers.
+- Such models are listed as "Runs on Ollama's servers" and **cannot be added** (FR-002); one found
+  so after adding receives nothing (FR-010). Ollama also documents that its cloud does not support
+  structured output.
+- Chat: `POST /api/chat`, streamed JSON lines, `format` = the output schema, `options.temperature`
+  0, `options.num_ctx` 8192 (the default of 4096 is too small), `keep_alive` "10m", `think` false
+  for models whose capabilities include thinking.
+- Warm-up: the same call with `messages: []` and the same `num_ctx`, only when the Assistant page
+  is open, the assistant is on and the selected model is local. It carries no user data.
+- Telling failures apart: connection refused and Ollama found in its usual install places → "not
+  running"; refused and not found → "not installed or not running"; the model missing from
+  `/api/tags` → "not downloaded", showing the command the user can run. Dayplait runs nothing and
+  downloads nothing.
+
+**Verify**: the `remote_*` fields come from the server's source (`api/types.go`), not its API page;
+confirm with a real cloud-tagged model. Confirm `format` with `anyOf` on the chosen small models,
+and the usual install places on both systems.
+
+**Risk**: Dayplait cannot know what another program listening on that port does with a request. The
+usage guide says that "This computer" means Ollama on this computer.
+
+## R5. Claude
+
+**Decision**: `POST https://api.anthropic.com/v1/messages` with `x-api-key` and
+`anthropic-version: 2026-10-21`; `stream` on unless turned off; `output_config.format` of type
+`json_schema`; no sampling parameters and no `thinking` setting; `max_tokens` 16000. Read
+`text_delta` events, ignore thinking deltas, and treat `stop_reason` `refusal` or `max_tokens` as
+unusable. Models come from `GET /v1/models` (paged); only those whose capabilities report
+structured outputs are offered. `output_config.effort: "low"` is sent only to models that report
+effort support.
+
+**Not used**: server-side refusal fallbacks. They answer with a different model, which FR-006 and
+constitution II forbid. A refusal is reported to the user.
+
+**Errors**: 401/403 key or access; 402 billing; 404 model; 413 too large; 429 rate or spend limit;
+500/529 service.
+
+**Schema limits**: no numeric or string length rules and `additionalProperties: false` on every
+object, so those rules are checked in Rust.
+
+## R6. OpenAI, OpenAI-compatible, company gateways and Azure OpenAI
+
+**Decision**: one Chat Completions adapter with three variants.
+
+| Variant | Address | Key header |
+|---|---|---|
+| OpenAI | `https://api.openai.com/v1/chat/completions` | `Authorization: Bearer` |
+| Compatible or gateway | entered base address + `/chat/completions` (any query kept at the end) | `Authorization: Bearer` with the key or token, plus extra headers |
+| Azure | `{resource}/openai/deployments/{deployment}/chat/completions?api-version={v}` | `api-key` |
+
+Streamed `data:` events ending in `[DONE]`, or one reply with streaming off; `response_format`
+`json_schema` with `strict: true` (all properties required, no additional properties); a `refusal`
+is unusable. No temperature. OpenAI and Azure get `max_completion_tokens`, compatible services
+`max_tokens`. If a compatible service rejects `response_format`, the same model is asked again with
+`json_object`, then with none; validation is unchanged. Models: `GET /v1/models` (compatible:
+`{base}/models`, or typed by hand). Azure has no list: the deployment name is entered. Signing in
+with a work account is not supported; the setup screen says so.
+
+**Alternatives**: the Responses API (newer, but compatible services and the classic Azure address
+use Chat Completions); Azure's v1 address, which needs no `api-version` (the specification asks for
+resource address, deployment and API version).
+
+**Verify**: the Chat Completions request and stream shapes against the official reference and a real
+key; the suggested Azure `api-version` (`2024-10-21`) with structured output on a real deployment;
+whether Azure's v1 address works as a compatible service.
+
+## R7. Gemini
+
+**Decision**: `POST https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent?alt=sse`
+(`:generateContent` with streaming off) with `x-goog-api-key`; `systemInstruction`, `contents`, and
+`generationConfig.responseFormat.text` (`mimeType` `APPLICATION_JSON`, `schema`). Models:
+`GET /v1beta/models`, keeping those that support `generateContent`; the size limit comes from
+`inputTokenLimit`.
+
+**Verify**: Google's pages disagree about the format field (`responseFormat` against
+`responseMimeType` + `responseJsonSchema`), mention a newer "Interactions" API, and the pages read
+did not show the REST streaming address or `anyOf` as a supported keyword. Confirm all of these
+before writing the adapter.
+
+## R8. Reply format, streaming, retry and questions
+
+**Decision**: the model returns one object, `changes`, then `questions`, then `message`
+([contracts/model-output.md](contracts/model-output.md)). A small string-aware scanner emits each
+finished element of `changes` as it arrives; the page shows it as "Checking", and nothing can be
+approved until the whole reply has passed validation.
+
+Outcomes of validation:
+1. **Not usable in full** (not the shape, an unknown kind, an entry that was not sent, a value out
+   of range, refusal, cut off): ask once more, telling the model what was wrong.
+2. **Still partly usable** after that: show the changes that pass, with a notice above them listing
+   in plain words what could not be used. **Nothing usable**: report it and propose nothing. The
+   user's text is kept either way.
+3. **Incomplete** (a required detail missing, such as the reason for blocking): no retry; the app
+   asks the user.
+4. **Ambiguous** (the model asks, or the app finds another entry matching the words equally well
+   and the user named no number): the app asks.
+
+From a cut-off or broken reply, only changes that arrived complete can be kept. A change that
+refers to a new entry whose own change was dropped is dropped too, and listed.
+
+Answers chosen from offered options are filled in by the app without calling the model. A typed
+answer that changes the meaning is sent to the same model as a follow-up.
+
+## R9. What is sent, and hostile text
+
+**Decision**: a fixed instruction, then one JSON object holding the request, today's date and
+weekday, and a **selection** of entries: unfinished tasks (number, title, status, dates), today's
+plan, open doubts, answered doubts and note titles only when the words match, and the names on the
+doubts sent. Limits and ranking are in [contracts/model-output.md](contracts/model-output.md).
+**Note bodies, working notes, progress logs, day logs, boards and pictures are never sent in stage
+1** (FR-019). The assistant therefore only *adds* text to working notes and notes.
+
+Protection against hostile text does not depend on the model obeying: the text travels only as
+JSON values; a reply may use only the listed kinds and only entries that were sent; there is no
+delete; and nothing is written without approval. Test: changing note bodies, logs and boards leaves
+the request **byte for byte identical**; hostile titles stay inside JSON strings and any disallowed
+change they provoke is rejected.
+
+A request that cannot fit the model is refused with a message. Entries left out of the selection are
+visible in "What was sent".
+
+## R10. Keys and agreement
+
+**Where a model's secrets are kept** (its key or token, extra header values, and an address that
+holds a key), chosen per model:
+
+| Way | How | Used |
+|---|---|---|
+| System secure store | `keyring-core` 1.1 with `apple-native-keyring-store` 1.0 or `windows-native-keyring-store` 1.1 | first, without asking |
+| Per-user encrypted storage | Windows only: the system's per-user data protection (`CryptProtectData`, via `windows-sys`); one file per model in the app's local data folder, not the data folder, never in backups or exports | when the secure store fails, without asking, and said so |
+| Environment variable | only variable names are saved; read at each request from the app's own environment | when the user chooses |
+| Session | memory; gone when the app closes | only when the user chooses |
+
+- The first way is proved by writing and reading back. A Mac whose secure store is blocked has only
+  the last two. Dayplait never makes an encrypted store of its own, and never falls back to a
+  readable file.
+- The maintainers of `keyring` advise applications to use `keyring-core` and the store libraries
+  rather than the `keyring` wrapper.
+- A stored bundle carries the provider and server it was entered for and a random key number. A
+  mismatch refuses to use it. For variables and sessions the binding is kept in the settings.
+- Changing provider, address or key (including headers or a variable's **name**) asks for agreement
+  again. A new **value** under the same name is not noticed, and the app says so when the variable
+  is chosen. After a restart a session key is entered and agreed to again.
+- The proxy login is kept in one of the same ways.
+- Secret values have no `Debug` or serialising form; errors drop addresses; provider error bodies
+  are never shown or logged. There is no crash reporter, and failure messages must not format
+  secrets.
+- **Nothing, not even a model list, is requested from a cloud provider before agreement.**
+
+**Limit to state plainly**: the user types a key into the page. The page passes it once to Rust and
+clears the field; no command ever returns it.
+
+**Verify and risks**
+- The macOS app is signed without a developer identity. macOS may ask the user to allow Keychain
+  access again after each update. Test with two builds; document the result.
+- How a blocked or locked store fails on each system, including policies that stop Windows
+  Credential Manager.
+- On Windows, other programs running as the same user can read stored secrets in both of the first
+  two ways.
+
+## R11. Change log, apply and undo
+
+**Decision**: a new top-level list, `changeLog`, in the data file
+([contracts/change-log.md](contracts/change-log.md)). Existing identifiers are already stable and
+unique (`TASK-n`, and `uniqueIds` for logs, doubts, notes and plan items).
+
+- Assistant records keep the values before and after, for undo: the newest 50 requests.
+- The log **starts with the first approved assistant change** (FR-032). From then, `store.js` also
+  records the user's changes: which entry, which fields, when. No old values. Edits to one entry
+  within 10 minutes are merged; 500 at most.
+- Before the first assistant change the app keeps a `before-assistant-…` backup; before a note
+  change it also runs the existing note-editor safeguard.
+- Undo compares each field with the value the assistant left. Unchanged fields are put back; changed
+  ones are kept and reported. A created entry is removed only if unchanged and nothing outside the
+  same request refers to it. Undo shows what it will remove and asks first.
+- Deleting an entry by hand removes its stored values from the log.
+
+Version 0.5.0 keeps unknown top-level fields, so an older app preserves the log but does not extend
+it; undo stays safe because it compares current values. "Delete all data" starts without a log.
+
+**Alternatives**: whole-file snapshots per request (cannot undo without overwriting later work); a
+separate log file (a second file to keep in step with the data, across computers).
+
+## R12. Models to recommend
+
+**Decision**: recommend none until measured. A fixed set of 50 invented updates with expected
+changes (`tests/fixtures/assistant/updates.json`) is run against at least one cloud model before the
+beta, and against candidate 3B to 8B local models in stage 2. **The beta needs one cloud model at
+90% or better; the stable release also one local model** (SC-003). Those that pass are named in the
+usage guide and the setup screen with the computer or service used. Measuring a cloud model costs
+money and is run only by the maintainer's choice.
+
+**Verify** (stage 2): which local candidates are available, their licences and memory needs.
+
+## R13. Testing
+
+| Layer | How |
+|---|---|
+| Providers | `cargo test` against a mock server (`wiremock`) with recorded shapes, streamed and not |
+| Validation, context, parser, apply, undo | `cargo test`, with the shared rule table |
+| Keys | the key store is an interface replaced in tests (working, blocked, locked); a marker key and marker proxy password must appear in no result, file, record, log or message; the Windows per-user way is tested on Windows |
+| Company network | a test proxy written in the tests: login required, Windows-style login only, address blocked, a block page, cut and held-back streams, and one that inspects connections with a certificate made by `rcgen` |
+| Proxy choice | table tests of app, environment, computer and exclusion settings, with system settings passed in |
+| `store.js` change log and commit | `npm test` |
+| Page: setup, agreement, approve, edit, undo, keyboard | Playwright; the stand-in forwards assistant commands to the crate's example program, so the real rules run with a scripted model and scripted failures |
+| Real services, key stores and a managed laptop | manual, in `quickstart.md` |
+
+CI changes: `cargo test --workspace` on **macOS and Windows** (today the test job is macOS only),
+needed for SC-017; browser jobs need Rust and a cache.
+
+**Verify**: that the system certificate verifiers accept an added test certificate on both CI
+systems without network access.
+
+## R14. Leaving room for later stages
+
+| Later need | Kept open by |
+|---|---|
+| Local models (stage 2) | the provider interface, "this computer" network rules, `ollama` already a provider value in the settings; R4 |
+| Planning, reviews | more change kinds in one list; the same approval and undo |
+| Questions about past work (fastembed-rs, sqlite-vec, FTS5) | a separate rebuildable index file outside the data file and backups, recording the embedding model; an `embed` ability added to the provider trait. A cloud embedding service needs separate agreement (FR-038) and **a constitution change** (notes sent in bulk). Licences of model files and SQLite pieces to be checked then |
+| Notes help | sending note text is a new kind of data; decide whether agreement is asked again |
+| Canvas | boards are not in the change log yet; its entry kinds are a list that can grow |
+
+## R15. Proxies
+
+**Decision**: Dayplait chooses the proxy for each cloud destination itself, so that it can follow
+the required order and name the source ([contracts/network.md](contracts/network.md)).
+
+- Order: the app's setting; then `HTTPS_PROXY` (or `https_proxy`), or where that is unset
+  `HTTP_PROXY` (or `http_proxy`); then the computer's settings. Using `HTTP_PROXY` for encrypted
+  connections goes beyond the usual convention, because company computers often set only that one
+  (FR-050). The connection test names the variable used.
+- Exclusions: `NO_PROXY` applies whatever supplies the proxy. The computer's own exclusion list
+  applies when the computer supplies it.
+- Computer settings: macOS through `system-configuration`; Windows through the current user's
+  internet settings (`WinHttpGetIEProxyConfigForCurrentUser`, via `windows-sys`).
+- Automatic configuration scripts are **not run** in stage 1. A script address with no fixed proxy
+  gives a message asking for the address (FR-055). Automatic detection alone (often on by default on
+  Windows) connects directly and is mentioned if that fails.
+- Login: user name and password (basic). `reqwest`'s tunnel reports "proxy authorization required"
+  (checked in the library's source). To tell a Windows-style (NTLM or Kerberos) demand apart, a small
+  probe sends `CONNECT` itself and reads the reply headers; the message then explains the local
+  forwarder.
+
+**Alternatives**: the HTTP library's own system-proxy support (cannot say where the proxy came from
+or honour the app's setting first); asking the system to run scripts (more networks work, but more
+to build and test on two systems).
+
+**Verify**: system setting names on current macOS and Windows; a loopback forwarder as the proxy.
+
+## R16. Certificates
+
+**Decision**: the system's verifier, with added company certificates merged in
+(`tls_certs_merge`; the library passes extra roots to the platform verifier, checked in its
+source). The user picks a PEM or DER file; Dayplait checks that it parses, copies it into the app
+settings folder, lists it by subject and fingerprint, and can remove it. Certificate checking is
+never turned off: the library's "accept invalid" options are not used, and a test fails if they
+appear in the code. Certificates apply to cloud connections only.
+
+**Verify**: merged roots on both systems with a certificate from a test inspecting proxy.
+
+## R17. Telling failures apart
+
+**Decision**: a connection test runs in order: settings complete → key readable → proxy chosen →
+proxy reachable and logged in → secure connection → provider answers a small request without user
+data (a model list, or the smallest possible request where there is no list). Each step has its own
+message; where evidence fits two causes, the message names both. The table is in
+[contracts/network.md](contracts/network.md).
+
+**Verify**: how each provider reports an expired key, no credit and a missing model; how common
+company blocks appear (refused, reset, or a web page).
+
+## R18. First-run setup
+
+**Decision**: with no model, the Assistant page shows what each type needs, the local one first.
+Nothing is contacted until the user chooses a type and acts. For local models it shows approximate
+figures, labelled as such: about 2 GB to download and 8 GB of memory for a 3B model, about 5 GB and
+16 GB for an 8B model, replaced by measured figures for recommended models.
+
+**Verify**: the figures against the models actually measured.
+
+## R19. Voice: speech into text on the computer
+
+**Engine**: `whisper.cpp` with `ggml`, its source kept in the repository at a fixed version (the
+latest release seen was `v1.9.6`; confirm when adding it) and compiled by the voice crate's build
+script. Only what the build needs is kept: `include/`, `src/`, `ggml/include/`, `ggml/src/`, the
+build files and `LICENSE`; no examples or bundled third-party tools, which may carry other licences.
+For tests, the repository's own `models/for-tests-ggml-tiny.en.bin` (about 590 KB, to check that the
+engine runs, not its accuracy) and `samples/jfk.wav` are kept under `src-tauri/voice/tests/data/`.
+It is called through a few declarations of our own (load a model, transcribe, read the text, free).
+**Checked**: both licences are MIT.
+
+**Alternatives**: the `whisper-rs` library (licence "Unlicense", not allowed by constitution V; the
+maintainer chose not to allow it); a pure-Rust engine such as `candle` (allowed licences; not
+chosen: the maintainer asked for `whisper.cpp`).
+
+**Microphone**: read in Rust with `cpal` (Apache-2.0), converted to 16 kHz mono, held in memory,
+dropped after transcription. **Checked**: `cpal`, `cmake` and what they bring in pass the
+licence rules for all release targets. No audio file is written and the page never receives audio. macOS needs
+a usage description in `Info.plist`; Windows has a privacy switch for desktop apps.
+
+**Speech model**: exactly one, English, matching the typed requests. Candidates: `base.en` (about
+142 MiB), used if it meets SC-020 and SC-021, otherwise `small.en` (about 466 MiB). The choice is
+made by measurement before release and fixed in the app; users are not offered a choice. Source:
+`https://huggingface.co/ggerganov/whisper.cpp` at a fixed revision. **Checked**: the repository is
+marked MIT, as is OpenAI's Whisper. The app carries the file's SHA-256 and refuses any other file.
+Downloads go to a temporary name, are checked, then renamed. Only the file request is sent. The
+download uses the same proxy and certificate rules as cloud requests. The host may deliver the file
+from another of its servers, which the agreement says (FR-061).
+
+**Adding a file by hand** (FR-066): the setup screen shows the file's name, size and source. The user
+picks a file in a dialog opened by Rust; it is copied to a temporary name while its SHA-256 is
+computed, then renamed if it matches and removed if not. No connection is made.
+
+**Recording limit**: 2 minutes; a warning 15 seconds before the end (the exact moment is this
+plan's choice), then recording stops and is transcribed.
+
+**Measuring** (`voice/examples/measure.rs`, not shipped): transcribes recordings kept on the
+maintainer's computer, reports time per 30 seconds, and passes the texts to the assistant so that
+proposed changes can be compared with those for the typed samples
+(`tests/fixtures/assistant/spoken.json` holds the texts and expected changes; **no audio is
+committed**). Comparing uses a cloud model and costs money.
+
+**Verify**: the engine builds for Apple Silicon, Intel and Windows in CI; the oldest macOS it runs on
+(the app declares 10.13); speed with each model on an older laptop; the SHA-256 values; whether the
+download host redirects through other hosts that companies block; microphone permission and any
+entitlement in an app without a developer identity; that the licence check and notices include the
+kept source and the model; an 8 GB laptop to measure on.
+
+## R20. Releasing a beta, then a stable version
+
+**Decision**: beta versions `0.6.0-beta.N`, stable `0.6.0`. The release workflow publishes a version
+containing `-` as a GitHub **pre-release**, which is not offered as the latest release. The Assistant
+page shows "Beta". The beta does not offer local models. Settings, keys, speech model and data keep
+their places and formats between the two (FR-065), so moving to the stable release needs no
+migration.
+
+**Verify**: that both installers accept a pre-release version string; whether macOS asks again for
+Keychain and microphone access after the update.
+
