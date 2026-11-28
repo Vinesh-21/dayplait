@@ -807,6 +807,8 @@
     ['hand', 'Hand: move the canvas', 'h', 0, 'H'], ['select', 'Selection', 'v', 1, 'V'], ['rect', 'Rectangle', 'r', 2, 'R'], ['diamond', 'Diamond', 'd', 3, 'D'], ['ellipse', 'Ellipse', 'o', 4, 'O'],
     ['arrow', 'Arrow', 'a', 5, 'A'], ['line', 'Line', 'l', 6, 'L'], ['pen', 'Draw', 'p', 7, 'P'], ['text', 'Text', 't', 8, 'T'], ['sticky', 'Sticky note', 's', 9, 'S'], ['code', 'Code block', 'c', -1, 'C'], ['eraser', 'Eraser', 'e', 0, 'E']
   ];
+  /* what a board holds, as text to compare; `without` leaves one object out */
+  function stateOf(board, without) { return JSON.stringify({ els: without ? board.els.filter(function (e) { return e.id !== without; }) : board.els, links: board.links }); }
   var BGS = { light: ['#ffffff', '#f8f9fa', '#f5faff', '#fffce8', '#fdf8f6'], dark: ['#121212', '#161718', '#13171c', '#181605', '#1b1615'] };
   function ic(name, size) { size = size || 18; return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + ICONS[name] + '"/></svg>'; }
 
@@ -891,15 +893,81 @@
     if (this.grid) { var g = GRID * this.zoom, c = T.dark ? '#3a3633' : '#d9d9d9'; s.backgroundImage = 'radial-gradient(' + c + ' ' + Math.max(0.8, this.zoom) + 'px, transparent ' + Math.max(0.8, this.zoom) + 'px)'; s.backgroundSize = g + 'px ' + g + 'px'; s.backgroundPosition = (this.px % g) + 'px ' + (this.py % g) + 'px'; }
     else s.backgroundImage = 'none';
   };
-  P.setTheme = function (t) { var n = theme(t); n.bg = this.bgColor(n.dark); if (JSON.stringify(n) === JSON.stringify(this.T)) return; this.T = n; this.applyTheme(); this.buildBars(); this.renderPanel(); this.draw(); if (this.libOpen) this.renderLibrary(); };
+  P.setTheme = function (t) { var n = theme(t); n.bg = this.bgColor(n.dark); if (JSON.stringify(n) === JSON.stringify(this.T)) return; this.T = n; this.applyTheme(); this.buildBars(); this.renderPanel(); this.draw(); if (this.libOpen) this.renderLibrary(); this.retheme(); };
+  /* what is open and was drawn in the old colours is drawn again */
+  P.retheme = function () {
+    if (this.menuKind === 'main') {
+      var had = document.activeElement, inMenu = had && had.closest && had.closest('.cv-menu') && this.root.contains(had);
+      var act = inMenu && had.getAttribute('data-act'), v = inMenu && had.getAttribute('data-v');
+      this.menuKind = ''; this.mainMenu();
+      var again = act && this.root.querySelector('.cv-menu [data-act="' + act + '"]' + (v === null ? '' : '[data-v="' + v + '"]'));
+      if (again) again.focus({ preventScroll: true });
+    }
+    if (this.codeBox) this.codeBox.colour();
+    var ed = this.editing, e = ed && this.find(ed.id);
+    if (e) { ed.el.style.color = styleOf(e, this.T).tc; if (isLinear(e)) ed.el.style.background = this.T.bg; }
+  };
   P.setApi = function (api) { this.api = api; this.updateBoardsButton(); this.renderBoards(); };
   P.setBoard = function (b) {
-    if (this.board && this.board.id === b.id) { if (this.board !== b) { cleanBoard(b); this.board = b; delete this.hists[b.id]; this.sel = []; this.refreshBars(); this.renderPanel(); this.draw(); } return; }
+    if (this.board && this.board.id === b.id) { if (this.board !== b) this.reload(b); return; }
+    if (this.board) this.leave();
     cleanBoard(b);
+    /* a history made before the board changed elsewhere would take that change back */
+    var h = this.hists[b.id];
+    if (h && h.seen !== stateOf(b)) delete this.hists[b.id];
     this.board = b; this.sel = []; this.editing = null; this.tool = 'select';
     this.zoom = 1; this.px = 0; this.py = 0; this.endCrop();
     var el = this.root.querySelector('.cv-edit'); if (el) el.remove();
+    this.retryPictures();
     this.closeMenus(); this.buildBars(); this.renderPanel(); this.draw(); this.updateBg();
+  };
+  /* before another board is shown: what is being typed is saved to the board it belongs to */
+  P.leave = function () {
+    var old = this.board, api = this.api;
+    var gone = api && api.boards && !api.boards.some(function (x) { return x.id === old.id; });
+    if (gone) {
+      if ((this.editing && this.editing.el.value !== this.editing.original) || (this.codeBox && this.codeBox.touched())) this.toast('That board was removed elsewhere, so what was being typed on it was not saved.');
+      this.editing = null;
+    } else {
+      if (this.editing) this.commitEdit();
+      if (this.codeBox && this.codeBox.touched()) this.codeBox.save();
+      if (this.hists[old.id]) this.hists[old.id].seen = this.cur();
+    }
+    if (this.codeEl) this.closeCode();
+  };
+  /* The open board arrived afresh, because the data file changed. What is being typed stays, and the
+     Undo history stays only if this board is as it was. */
+  P.reload = function (b) {
+    var ed = this.editing;
+    /* the board as this editor last saved it, without a new object that is still being typed */
+    var unsaved = ed && ed.isNew ? ed.id : '';
+    var last = ed ? ed.before : this.cur();
+    cleanBoard(b);
+    var same = stateOf(b, unsaved) === stateOf(JSON.parse(last), unsaved);
+    this.board = b; this.drag = null; this.nudged = false;
+    if (!same) delete this.hists[b.id];
+    var ids = {}; b.els.forEach(function (e) { ids[e.id] = 1; }); this.sel = this.sel.filter(function (i) { return ids[i]; });
+    if (ed) this.followEdit(ed, same);
+    if (this.codeBox) this.codeBox.reload();
+    this.retryPictures();
+    this.refreshBars(); this.renderPanel(); this.draw();
+  };
+  /* points the open text box at the board that has just arrived */
+  P.followEdit = function (ed, same) {
+    var e = this.find(ed.id), typed = ed.el.value, touched = typed !== ed.original;
+    if (!e) {
+      if (!same && (!touched || !typed.trim())) { this.editing = null; ed.el.remove(); return; }
+      /* the object was removed elsewhere, or was never saved: it comes back with what was typed */
+      if (!same) { ed.before = this.cur(); ed.original = ''; ed.isNew = false; }
+      e = this.add(JSON.parse(JSON.stringify(ed.keep)));
+      if (!same) e.text = '';
+    } else if (!same) {
+      /* Undo returns to what is on the board now */
+      ed.before = this.cur(); ed.original = e.text || ''; ed.isNew = false; ed.keep = JSON.parse(JSON.stringify(e));
+      if (!touched) typed = ed.el.value = ed.original;
+    }
+    if (e.type === 'text') { e.text = typed; this.fitText(e); }
+    ed.size();
   };
 
   /* ----- toolbars ----- */
@@ -938,6 +1006,7 @@
   };
 
   /* ----- selection panel ----- */
+  P.find = function (id) { return this.board ? this.board.els.filter(function (e) { return e.id === id; })[0] : undefined; };
   P.selEls = function () { var s = this.sel, b = this.board; return b ? b.els.filter(function (e) { return s.indexOf(e.id) >= 0; }) : []; };
   P.val = function (prop, dflt) {
     var els = this.selEls();
@@ -1116,7 +1185,7 @@
     var L = layoutText(e, styleOf(e, this.T)); e.w = L.w; e.h = L.h;
   };
   /* ----- code block popup: read the whole block, or edit it ----- */
-  P.closeCode = function () { if (this.codeEl) { this.codeEl.remove(); this.codeEl = null; } this.root.focus({ preventScroll: true }); };
+  P.closeCode = function () { if (this.codeEl) { this.codeEl.remove(); this.codeEl = null; } this.codeBox = null; this.root.focus({ preventScroll: true }); };
   P.codeVars = function (wrap, e) { var C = codeTheme(this.T, e); ['bg', 'bar', 'fg', 'k', 's', 'c', 'n', 'f', 't', 'line', 'dim'].forEach(function (k) { wrap.style.setProperty('--code-' + k, C[k]); }); };
   P.openCode = function (e, mode) {
     var self = this;
@@ -1124,8 +1193,15 @@
     var wrap = document.createElement('div');
     wrap.className = 'cv-modal-wrap'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-label', 'Code block');
     this.codeEl = wrap; this.root.appendChild(wrap);
+    /* the block is found by its id each time: the board may arrive afresh while the window is open.
+       `kept` is the block as last seen, in case it is removed meanwhile; `opened` is what the window
+       started from, to tell whether anything was typed. */
+    var id = e.id, kept = JSON.parse(JSON.stringify(e)), opened = null;
+    function current() { return self.find(id) || kept; }
+    function entered() { var ta = wrap.querySelector('textarea'), sel = wrap.querySelector('[data-m="lang"]'); return ta ? JSON.stringify([ta.value, sel ? sel.value : '']) : null; }
+    function touched() { var now = entered(); return now !== null && now !== opened; }
     function render(m) {
-      var lang = e.lang || 'auto', h = '<div class="cv-modal"><div class="cv-modal-head"><strong>Code block</strong>';
+      var e = current(), lang = e.lang || 'auto', h = '<div class="cv-modal"><div class="cv-modal-head"><strong>Code block</strong>';
       if (m === 'edit') h += '<select class="cv-sel" data-m="lang" aria-label="Language">' + LANGS.map(function (l) { return '<option value="' + l[0] + '"' + (l[0] === lang ? ' selected' : '') + '>' + l[1] + '</option>'; }).join('') + '</select>';
       else h += '<span class="cv-lang">' + esc(lang === 'auto' ? 'Auto' : langLabel(lang)) + '</span>';
       h += '<select class="cv-sel" data-m="theme" aria-label="Colour theme">' + CODE_THEME_ORDER.map(function (k) { return '<option value="' + (k === 'auto' ? '' : k) + '"' + ((e.cth || '') === (k === 'auto' ? '' : k) ? ' selected' : '') + '>' + codeThemeName(k) + '</option>'; }).join('') + '</select>';
@@ -1139,11 +1215,33 @@
       var ta = wrap.querySelector('textarea');
       if (ta) { ta.value = e.text || ''; setTimeout(function () { ta.focus(); }, 0); }
       else { var pre = wrap.querySelector('pre'); if (pre) setTimeout(function () { pre.focus(); }, 0); }
+      opened = entered();
     }
-    function save() { var ta = wrap.querySelector('textarea'), sel = wrap.querySelector('select'); if (!ta) return; self.snap(); e.text = ta.value; e.lang = sel ? sel.value : e.lang; self.pendingNew = null; self.closeCode(); self.changed(); }
+    function save() {
+      var ta = wrap.querySelector('textarea'), sel = wrap.querySelector('[data-m="lang"]'); if (!ta) return;
+      var text = ta.value, lang = sel ? sel.value : null;
+      self.snap();
+      var e = self.find(id) || self.add(JSON.parse(JSON.stringify(kept)));
+      e.text = text; if (lang !== null) e.lang = lang; self.pendingNew = null; self.closeCode(); self.changed();
+    }
+    this.codeBox = {
+      touched: touched,
+      save: save,
+      colour: function () { self.codeVars(wrap, current()); },
+      reload: function () {
+        var now = self.find(id);
+        if (!now) {
+          if (touched()) self.toast('This code block was removed elsewhere. Save puts it back.');
+          else self.closeCode();
+          return;
+        }
+        kept = JSON.parse(JSON.stringify(now));
+        if (!touched()) render(wrap.querySelector('textarea') ? 'edit' : 'view'); else self.codeVars(wrap, now);
+      }
+    };
     wrap.addEventListener('change', function (ev) {
       var t = ev.target;
-      if (t.getAttribute && t.getAttribute('data-m') === 'theme') { self.snap(); e.cth = t.value; self.defaults.cth = t.value; self.codeVars(wrap, e); self.changed(); }
+      if (t.getAttribute && t.getAttribute('data-m') === 'theme') { self.snap(); var e = current(); e.cth = t.value; self.defaults.cth = t.value; self.codeVars(wrap, e); self.changed(); }
     });
     wrap.addEventListener('click', function (ev) {
       if (ev.target === wrap) { if (!wrap.querySelector('textarea')) self.closeCode(); return; }
@@ -1151,7 +1249,7 @@
       if (a === 'close' || a === 'cancel') self.closeCode();
       else if (a === 'edit') render('edit');
       else if (a === 'save') save();
-      else if (a === 'copy') { try { navigator.clipboard.writeText(e.text || '').then(function () { self.toast('Code copied'); }, function () { self.toast('Copy was blocked. Select the text and copy it yourself.'); }); } catch (x) { self.toast('Copy was blocked. Select the text and copy it yourself.'); } }
+      else if (a === 'copy') { try { navigator.clipboard.writeText(current().text || '').then(function () { self.toast('Code copied'); }, function () { self.toast('Copy was blocked. Select the text and copy it yourself.'); }); } catch (x) { self.toast('Copy was blocked. Select the text and copy it yourself.'); } }
     });
     wrap.addEventListener('keydown', function (ev) {
       ev.stopPropagation();
@@ -1177,10 +1275,12 @@
     ta.style.width = Math.max(isShape ? b.w * z : 120, 40) + 'px'; ta.style.height = (isShape ? b.h * z : s.fsz * 1.25 * z + 4) + 'px';
     ta.style.padding = (e.type === 'sticky' ? 12 * z : isShape ? 0 : 2 * z) + 'px';
     if (onLine) ta.style.background = this.T.bg;
-    this.editing = { id: e.id, el: ta, isNew: !!(this.pendingNew === e.id), before: this.cur() };
+    var ed = this.editing = { id: e.id, el: ta, isNew: !!(this.pendingNew === e.id), before: this.cur(), original: e.text || '', keep: JSON.parse(JSON.stringify(e)) };
     this.root.appendChild(ta);
     function sizeIt() {
-      var el = e;
+      /* found by its id each time: the board may arrive afresh while this is open */
+      var el = self.find(ed.id) || e, b = bb(el), sc = self.screen(b.x, b.y);
+      if (!onLine) { ta.style.left = sc.x + 'px'; ta.style.top = sc.y + 'px'; }
       if (el.type === 'text') {
         el.text = ta.value; self.fitText(el);
         ta.style.width = Math.max(el.w * z, 60) + 'px'; ta.style.height = Math.max(el.h * z, 24) + 'px';
@@ -1194,6 +1294,7 @@
         ta.style.paddingTop = Math.max(0, (b.h * z - lines * lh) / 2) + 'px';
       }
     }
+    ed.size = sizeIt;
     sizeIt();
     ta.addEventListener('input', sizeIt);
     ta.addEventListener('keydown', function (ev) { ev.stopPropagation(); if (ev.key === 'Escape') { self.commitEdit(); } else if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) { self.commitEdit(); } });
@@ -1210,7 +1311,8 @@
     if (!e) { this.draw(); return; }
     var before = ed.before;
     if (isLinear(e) && !val.trim()) val = '';
-    var changed = (e.text || '') !== val;
+    /* compared with what editing started from: a text object already holds what was typed */
+    var changed = ed.original !== val;
     if (e.type === 'text' && !val.trim()) {
       this.board.els = this.board.els.filter(function (x) { return x.id !== e.id; }); this.sel = [];
       if (ed.isNew) { this.pendingNew = null; var hh = this.hist(); if (hh.past.length) hh.past.pop(); this.refreshBars(); this.renderPanel(); this.draw(); if (this.opts.onChange) this.opts.onChange(); return; }
@@ -1955,6 +2057,12 @@
     a.ready = Promise.resolve(W && W.images ? W.images.get(name) : null).then(done, function () { return done(null); });
     return a;
   };
+  /* a picture that was missing is looked for again: its file may have arrived since */
+  P.retryPictures = function () {
+    var assets = this.assets, found = false;
+    Object.keys(assets).forEach(function (name) { if (assets[name].state === 'missing') { delete assets[name]; found = true; } });
+    return found;
+  };
   /* one picture, centred on the point given or on the middle of the view */
   P.addPicture = function (file, at) {
     var self = this, W = window.WD, board = this.board;
@@ -2000,7 +2108,7 @@
   var KIND = { image: 'Image', rect: 'Rectangle', ellipse: 'Ellipse', diamond: 'Diamond', sticky: 'Sticky note', text: 'Text', line: 'Line', arrow: 'Arrow', pen: 'Drawing', code: 'Code block' };
   function layerName(e) { var line = String(e.text || '').trim().split('\n')[0]; return line ? (line.length > 60 ? line.slice(0, 60) + '…' : line) : KIND[e.type] || 'Element'; }
   /* what a thumbnail depends on: everything but where the element is */
-  function thumbKey(e, dark, picture) { return JSON.stringify([picture, e.asset, dark, e.id, e.type, e.text, e.color, e.stroke, e.fillStyle, e.sw, e.dash, e.op, e.a, e.lang, e.cth, e.ah0, e.ah1, Math.round(e.w), Math.round(e.h), e.pts && [e.pts.length, e.pts[0], e.pts[e.pts.length - 1]], e.cp]); }
+  function thumbKey(e, dark, picture) { return JSON.stringify([picture, e.asset, dark, e.id, e.type, e.text, e.color, e.stroke, e.fillStyle, e.sw, e.dash, e.op, e.a, e.rough, e.seed, e.ff, e.fs, e.cfs, e.lang, e.cth, e.ah0, e.ah1, Math.round(e.w), Math.round(e.h), e.pts && [e.pts.length, e.pts[0], e.pts[e.pts.length - 1]], e.cp]); }
   P.thumb = function (e, key) {
     if (this.thumbs[e.id] && this.thumbs[e.id].key === key) return this.thumbs[e.id].svg;
     var copy = Object.assign({}, e, { id: 'thumb-' + e.id }), u = drawnBounds([copy]), defs = {}, body = renderEl(copy, this.T, null, defs, this.href), pad = 4;
@@ -2392,7 +2500,7 @@
   };
   P.insertNative = function (o) {
     var self0 = this, W = window.WD;
-    if (o.images && W && W.images) { W.images.unpack(o.images).then(function () { self0.insertNative({ els: o.els, links: o.links }); }, function () { self0.toast('Could not save the pictures in that file.'); }); return; }
+    if (o.images && W && W.images) { W.images.unpack(o.images).then(function () { self0.retryPictures(); self0.insertNative({ els: o.els, links: o.links }); }, function () { self0.toast('Could not save the pictures in that file.'); }); return; }
     var src = cleanBoard(JSON.parse(JSON.stringify({ els: o.els, links: o.links }))), map = {}, groups = {};
     var els = src.els.map(function (c) { var nid = uid(); map[c.id] = nid; c.id = nid; if (c.g) { if (!own(groups, c.g)) groups[c.g] = 'g' + uid(); c.g = groups[c.g]; } return c; });
     var links = src.links.map(function (l) { return [map[l[0]], map[l[1]]].concat(l.slice(2)); });
@@ -2553,8 +2661,11 @@
     if (window.ResizeObserver) { this.ro = new ResizeObserver(function () { self.layout(); self.draw(); }); this.ro.observe(this.root); }
     this.pasteHandler = function (e) { self.onPaste(e); };
     document.addEventListener('paste', this.pasteHandler);
+    /* coming back to the window, a picture file may have arrived from elsewhere */
+    this.focusHandler = function () { if (self.board && self.retryPictures()) self.draw(); };
+    window.addEventListener('focus', this.focusHandler);
   };
-  P.destroy = function () { this.endDrag(); this.endCrop(); document.removeEventListener('paste', this.pasteHandler); var assets = this.assets; Object.keys(assets).forEach(function (k) { if (assets[k].url) URL.revokeObjectURL(assets[k].url); }); window.removeEventListener('keydown', this.kd); window.removeEventListener('keyup', this.ku); if (this.ro) this.ro.disconnect(); if (this.root.parentNode) this.root.remove(); };
+  P.destroy = function () { this.endDrag(); this.endCrop(); document.removeEventListener('paste', this.pasteHandler); window.removeEventListener('focus', this.focusHandler); var assets = this.assets; Object.keys(assets).forEach(function (k) { if (assets[k].url) URL.revokeObjectURL(assets[k].url); }); window.removeEventListener('keydown', this.kd); window.removeEventListener('keyup', this.ku); if (this.ro) this.ro.disconnect(); if (this.root.parentNode) this.root.remove(); };
 
   window.WDCanvas = {
     create: function (host, opts) { return new Editor(host, opts); },
