@@ -9,6 +9,9 @@ const { note, workspace, editor, block, caret, stored, expectBody, openNotes, EV
 const bytes = f.png(120, 60);
 const NAME = require('crypto').createHash('sha256').update(bytes).digest('hex') + '.png';
 const pause = (page) => page.waitForTimeout(300);
+/* the browser is told to catch file choosers before a test presses anything, or a quick key press can
+   get there first */
+test.beforeEach(({ page }) => { page.on('filechooser', () => {}); });
 
 test('a full editing session asks for nothing outside the app and breaks no rule', async ({ app, page }) => {
   const asked = [];

@@ -10,6 +10,9 @@ const bytes = f.png(200, 100);
 const NAME = require('crypto').createHash('sha256').update(bytes).digest('hex') + '.png';
 const two = (body) => workspace([note('n1', 'Garden plan', body), note('n2', 'Seed list', 'seeds\n', { updatedAt: '2026-01-01T00:00:00.000Z' })]);
 const pause = (page) => page.waitForTimeout(300);
+/* the browser is told to catch file choosers before a test presses anything, or a quick key press can
+   get there first */
+test.beforeEach(({ page }) => { page.on('filechooser', () => {}); });
 const keys = async (page, ...list) => { for (const k of list) await page.keyboard.press(k); };
 const times = async (page, key, n) => { for (let i = 0; i < n; i++) await page.keyboard.press(key); };
 const slash = (page) => page.locator('.nt-slash');
