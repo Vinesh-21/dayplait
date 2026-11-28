@@ -5,7 +5,8 @@
 import { Plugin, PluginKey, TextSelection, Selection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { closeHistory } from '@tiptap/pm/history';
-import { docToBlocks, storedDoc, blockToDoc, unitAt, canLand, moveTransaction } from './schema.mjs';
+import { addRowAfter, deleteRow, addColumnAfter, deleteColumn, deleteTable, TableMap } from '@tiptap/pm/tables';
+import { docToBlocks, storedDoc, blockToDoc, unitAt, canLand, moveTransaction, tableAt } from './schema.mjs';
 import { openBlock, applyBlock, replace, read, remember } from './markdown.mjs';
 
 const key = new PluginKey('noteSource');
@@ -266,6 +267,7 @@ function pictureView(s) {
         handle.removeEventListener('pointermove', move);
         handle.removeEventListener('pointerup', up);
         handle.removeEventListener('pointercancel', stop);
+        handle.removeEventListener('lostpointercapture', stop);
         window.removeEventListener('keydown', key, true);
         if (!keep || width === null || !view.editable) { img.style.width = start.style; return; }
         view.dispatch(closeHistory(view.state.tr).setNodeMarkup(getPos(), null, { ...node.attrs, width }));
@@ -275,9 +277,11 @@ function pictureView(s) {
       handle.addEventListener('pointermove', move);
       handle.addEventListener('pointerup', up);
       handle.addEventListener('pointercancel', stop);
+      handle.addEventListener('lostpointercapture', stop);
       window.addEventListener('keydown', key, true);
     });
     handle.addEventListener('mousedown', (e) => e.preventDefault());
+    handle.addEventListener('contextmenu', (e) => e.preventDefault());
 
     return {
       dom: box,
@@ -423,10 +427,11 @@ export function blockHandle(s, view, target, open) {
   handle.title = 'Drag to move, press for actions';
   handle.setAttribute('aria-label', 'Move block, or open its actions');
   const indexNow = () => view.state.doc.resolve(target()).index(0);
-  let end = null;
+  let end = null, moved = false;
 
   handle.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || end || s.dead) return;
+    moved = false;
     e.preventDefault();
     const index = indexNow();
     const node = view.state.doc.child(index);
@@ -471,6 +476,7 @@ export function blockHandle(s, view, target, open) {
         line.className = 'nt-drop';
         s.root.append(line);
         s.dragging = true;
+        moved = true;
         frame = requestAnimationFrame(scroll);
       }
       aim();
@@ -479,8 +485,7 @@ export function blockHandle(s, view, target, open) {
       move(u);
       const dragged = !!line, to = drop;
       end();
-      if (!dragged) { open(index, handle.getBoundingClientRect()); return; }
-      if (to === null || !view.editable || view.state.doc.maybeChild(index) !== node) return;
+      if (!dragged || to === null || !view.editable || view.state.doc.maybeChild(index) !== node) return;
       const [start, after] = unitAt(view.state.doc, index);
       view.dispatch(closeHistory(moveTransaction(view.state, start, after, to)));
       view.dispatch(closeHistory(view.state.tr));
@@ -510,8 +515,145 @@ export function blockHandle(s, view, target, open) {
   });
   handle.addEventListener('mousedown', (e) => e.preventDefault());
   handle.addEventListener('contextmenu', (e) => e.preventDefault());
-  /* Enter or Space on the handle; a press with a pointer is answered when it is let go */
-  handle.addEventListener('click', (e) => { if (e.detail === 0 && !s.dead) open(indexNow(), handle.getBoundingClientRect()); });
+  /* A press, or Enter or Space. It is answered at the click, which ends a tap: a menu opened any
+     earlier could appear under the finger and be pressed by that same click. */
+  handle.addEventListener('click', () => {
+    const dragged = moved;
+    moved = false;
+    if (!dragged && !s.dead) open(indexNow(), handle.getBoundingClientRect());
+  });
 
   return { element: handle, destroy: () => end?.() };
+}
+
+/* ---------- buttons on a table ---------- */
+/* label, what the button shows, and the change it makes; `at` is the table and cell it acts on */
+const TABLE_CHANGES = [
+  ['Add row below', '+ Row', () => addRowAfter],
+  ['Delete row', '− Row', (at) => (at.map.height > 1 ? deleteRow : deleteTable)],
+  ['Add column right', '+ Col', () => addColumnAfter],
+  ['Delete column', '− Col', (at) => (at.map.width > 1 ? deleteColumn : deleteTable)],
+];
+const NEAR = 14; /* how near an edge the mouse must be for its button to show */
+
+/* a button that a swipe across it does not press */
+function steady(label, text, run) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.setAttribute('aria-label', label);
+  b.title = label;
+  b.textContent = text;
+  let from = null;
+  b.addEventListener('pointerdown', (e) => { from = { x: e.clientX, y: e.clientY }; });
+  b.addEventListener('pointercancel', () => { from = null; });
+  b.addEventListener('mousedown', (e) => e.preventDefault());
+  b.addEventListener('click', (e) => {
+    if (e.detail && from && Math.hypot(e.clientX - from.x, e.clientY - from.y) >= THRESHOLD) return;
+    run();
+  });
+  return b;
+}
+
+/**
+ * Rows and columns without the menu: buttons under the table that holds the cursor, and, for a
+ * mouse, one at the right and bottom edge of the table under it. The actions menu does the same.
+ */
+export function tableTools(s) {
+  return new Plugin({
+    view(view) {
+      const writable = () => !s.dead && view.editable && !s.view;
+      const change = (command) => {
+        command(view.state, (tr) => view.dispatch(closeHistory(tr).scrollIntoView()));
+        view.dispatch(closeHistory(view.state.tr));
+        view.focus();
+      };
+
+      const bar = document.createElement('div');
+      bar.className = 'nt-tabletools';
+      bar.setAttribute('role', 'toolbar');
+      bar.setAttribute('aria-label', 'Table rows and columns');
+      for (const [label, text, command] of TABLE_CHANGES) {
+        bar.append(steady(label, text, () => { const at = tableAt(view.state); if (at && writable()) change(command(at)); }));
+      }
+      bar.addEventListener('keydown', (e) => {
+        const items = Array.from(bar.children);
+        const i = items.indexOf(document.activeElement);
+        const go = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: items.length - 1 }[e.key];
+        e.stopPropagation();
+        if (go !== undefined) { e.preventDefault(); items[(go + items.length) % items.length].focus(); }
+        else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); view.focus(); }
+      });
+
+      /* the table the mouse is by: its position, for the buttons at its edges */
+      let under = null;
+      const atEdge = (label, command, last) => steady(label, '+', () => {
+        const table = under !== null && view.state.doc.nodeAt(under);
+        if (!table || table.type.name !== 'table' || !writable()) return;
+        const map = TableMap.get(table);
+        const cell = under + 1 + map.map[last(map)];
+        view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, cell + 1)));
+        change(command);
+      });
+      const column = atEdge('Add column at the end', addColumnAfter, (map) => map.width - 1);
+      const row = atEdge('Add row at the end', addRowAfter, (map) => (map.height - 1) * map.width);
+      column.className = row.className = 'nt-tableedge';
+      column.hidden = row.hidden = true;
+
+      const within = (element) => { const box = element.getBoundingClientRect(), root = s.root.getBoundingClientRect(); return { top: box.top - root.top, left: box.left - root.left, width: box.width, height: box.height }; };
+      const move = () => {
+        if (s.dead) return;
+        const at = writable() && tableAt(view.state);
+        const dom = at && view.nodeDOM(at.pos);
+        bar.hidden = !dom?.querySelector;
+        if (bar.hidden) return;
+        const wrapper = within(dom), table = within(dom.querySelector('table'));
+        bar.style.top = table.top + table.height + 3 + 'px';
+        bar.style.left = Math.max(0, Math.min(wrapper.left, s.root.clientWidth - bar.offsetWidth)) + 'px';
+      };
+      const hideEdges = () => { under = null; column.hidden = row.hidden = true; };
+      const point = (e) => {
+        if (e.pointerType !== 'mouse' || s.dragging || column.contains(e.target) || row.contains(e.target)) return;
+        hideEdges();
+        if (!writable()) return;
+        view.state.doc.forEach((node, pos) => {
+          if (node.type.name !== 'table' || under !== null) return;
+          const dom = view.nodeDOM(pos);
+          const wrapper = dom?.getBoundingClientRect(), table = dom?.querySelector('table')?.getBoundingClientRect();
+          if (!table) return;
+          const right = Math.min(table.right, wrapper.right);
+          const byRight = Math.abs(e.clientX - right) <= NEAR && e.clientY >= table.top && e.clientY <= table.bottom;
+          const byBottom = Math.abs(e.clientY - table.bottom) <= NEAR && e.clientX >= table.left && e.clientX <= right;
+          if (!byRight && !byBottom) return;
+          under = pos;
+          const root = s.root.getBoundingClientRect();
+          if (byRight) {
+            column.hidden = false;
+            column.style.left = Math.min(right - root.left - column.offsetWidth / 2, s.root.clientWidth - column.offsetWidth) + 'px';
+            column.style.top = table.top - root.top + table.height / 2 - column.offsetHeight / 2 + 'px';
+          } else {
+            row.hidden = false;
+            row.style.left = (table.left + right) / 2 - root.left - row.offsetWidth / 2 + 'px';
+            row.style.top = table.bottom - root.top - row.offsetHeight / 2 + 'px';
+          }
+        });
+      };
+
+      s.root.append(bar, column, row);
+      s.root.addEventListener('pointermove', point);
+      s.root.addEventListener('pointerleave', hideEdges);
+      const watching = window.ResizeObserver ? new ResizeObserver(move) : null;
+      watching?.observe(s.root);
+      s.tableTools = { focus() { if (bar.hidden) return false; bar.firstChild.focus(); return true; } };
+      move();
+      return {
+        update(v, before) { if (before.doc !== v.state.doc) hideEdges(); move(); },
+        destroy() {
+          watching?.disconnect();
+          s.root.removeEventListener('pointermove', point);
+          s.root.removeEventListener('pointerleave', hideEdges);
+          bar.remove(); column.remove(); row.remove();
+        },
+      };
+    },
+  });
 }

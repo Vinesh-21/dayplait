@@ -8,7 +8,7 @@ import { DOMSerializer } from '@tiptap/pm/model';
 import { extensions, blocksToDoc, docToBlocks, currentBlock, toggleTodo, storedDoc, TextSelection } from './schema.mjs';
 import { inlineTools, openAddress, linkCard, place, stepThrough } from './toolbar.mjs';
 import { read, write, remember, plain, plainLinks } from './markdown.mjs';
-import { sourcePlugin, openSource, pictureViews, drawPicture, droppedFiles, addPictures } from './blocks.mjs';
+import { sourcePlugin, openSource, pictureViews, tableTools, drawPicture, droppedFiles, addPictures } from './blocks.mjs';
 import { openActions, closeActions } from './menus.mjs';
 import { slashPlugins, insertButton, closeInsert } from './insert.mjs';
 import { clipboardPlugin } from './clipboard.mjs';
@@ -17,6 +17,22 @@ const FELL_BACK = 'Part of this note could not be stored as formatted, so it was
 
 /* every note's editor, by its id: it is kept, with its Undo history, while the page stays open */
 const sessions = new Map();
+
+/* Touch: known from the start where the system reports a screen that can be touched, and otherwise
+   from the first touch or pen. The larger controls come with it (class "nt-touch"). */
+let touchScreen = false, lastPointer = '';
+const byTouch = () => lastPointer === 'touch' || lastPointer === 'pen';
+function sawTouch() {
+  if (touchScreen) return;
+  touchScreen = true;
+  document.documentElement.classList.add('nt-touch');
+  for (const s of sessions.values()) if (!s.dead) s.editor.view.setProps({});
+}
+if (typeof window !== 'undefined' && window.document?.documentElement) {
+  if (window.matchMedia?.('(any-pointer: coarse)').matches) sawTouch();
+  window.addEventListener('pointerdown', (e) => { lastPointer = e.pointerType; if (byTouch()) sawTouch(); }, true);
+  window.addEventListener('touchstart', () => { lastPointer = 'touch'; sawTouch(); }, { capture: true, passive: true });
+}
 
 const MAC = typeof navigator !== 'undefined' && /Mac|iP(hone|ad|od)/.test(navigator.platform);
 /* Cmd + click on a Mac and Ctrl + click elsewhere open a web link at once */
@@ -51,6 +67,8 @@ function build(options) {
   const body = String(options.body || '');
   const s = { options, memory: remember(body), last: body, dead: false, view: null, menu: null, warned: false };
   s.deliver = (text) => deliver(s, text);
+  /* whether the pointer last used was a finger or a pen */
+  s.byTouch = byTouch;
   s.root = document.createElement('div');
   s.root.className = 'nt-shell';
   /* a key the editor acted on goes no further, so the page does not act on it too */
@@ -61,7 +79,7 @@ function build(options) {
     extensions: extensions({
       open: (link) => (link.noteLink !== undefined ? s.options.openNote?.(link.noteLink) : s.options.openTask?.(link.taskRef)),
       link: () => !!s.tools?.link(),
-      toolbar: () => !!s.tools?.toolbar(),
+      toolbar: () => !!s.tools?.toolbar() || !!s.tableTools?.focus(),
     }),
     content: blocksToDoc(read(body)),
     editable: !options.readOnly,
@@ -70,7 +88,7 @@ function build(options) {
     enablePasteRules: false,
     editorProps: {
       attributes: (state) => ({
-        class: 'nt' + (isDraft(s.options.id) ? ' nt-draft' : '') + (isBlankDoc(state.doc) ? ' nt-empty' : ''),
+        class: 'nt' + (isDraft(s.options.id) ? ' nt-draft' : '') + (isBlankDoc(state.doc) ? ' nt-empty' : '') + (touchScreen ? ' nt-touch' : ''),
         role: 'textbox',
         'aria-multiline': 'true',
         'aria-label': s.options.label || 'Note text',
@@ -105,7 +123,8 @@ function build(options) {
           return true;
         },
         contextmenu: (view, event) => {
-          if (event.shiftKey || event.pointerType === 'touch' || event.pointerType === 'pen') return false;
+          /* a long press keeps its usual job; not every web view says what asked for the menu */
+          if (event.shiftKey || event.pointerType === 'touch' || event.pointerType === 'pen' || byTouch()) return false;
           const index = blockIndexAt(view, event.target);
           if (index < 0) return false;
           event.preventDefault();
@@ -151,6 +170,7 @@ function build(options) {
   s.editor.registerPlugin(pictureViews(s));
   s.editor.registerPlugin(clipboardPlugin(s));
   s.editor.registerPlugin(insertButton(s));
+  s.editor.registerPlugin(tableTools(s));
   /* ahead of the editor's own keys, so that Enter and the arrows reach the open menu first */
   for (const plugin of slashPlugins(s)) s.editor.registerPlugin(plugin, (added, all) => [added, ...all]);
   /* pictures dropped on the note join it; seen to here first, so nothing else acts on the drop */
@@ -350,7 +370,7 @@ function view(host, options) {
     schema ||= getSchema(extensions());
     const doc = schema.nodeFromJSON(blocksToDoc(read(body)));
     const root = document.createElement('div');
-    root.className = 'nt nt-static' + (isDraft(options.id) ? ' nt-draft' : '') + (isBlankDoc(doc) ? ' nt-empty' : '');
+    root.className = 'nt nt-static' + (isDraft(options.id) ? ' nt-draft' : '') + (isBlankDoc(doc) ? ' nt-empty' : '') + (touchScreen ? ' nt-touch' : '');
     root.tabIndex = 0;
     root.setAttribute('role', 'group');
     root.setAttribute('aria-label', (options.label || 'Note text') + '. Press Enter to edit.');

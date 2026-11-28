@@ -39,10 +39,10 @@ jobs:
         include:
           - os: macos-latest
             browsers: chromium webkit
-            projects: --project=chromium --project=webkit
+            projects: --project=chromium --project=webkit --project=touch-chromium --project=touch-chromium-narrow --project=touch-webkit --project=touch-webkit-narrow
           - os: windows-latest
             browsers: chromium
-            projects: --project=chromium
+            projects: --project=chromium --project=touch-chromium --project=touch-chromium-narrow
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

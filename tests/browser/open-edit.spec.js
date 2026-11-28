@@ -145,6 +145,9 @@ test.describe('typing keys (FR-005, FR-006)', () => {
   const press = async (app, page, body, text, where, keys, expected) => {
     await openNotes(app, page, one(body));
     await caret(block(page, text), where);
+    /* the editor settles the selection just after a click, and for a fifth of a second after it is
+       focused takes a move to the very start for the browser's doing and puts the cursor back */
+    await page.waitForTimeout(300);
     for (const key of keys) {
       if (key.startsWith('=')) await page.keyboard.type(key.slice(1));
       else await page.keyboard.press(key);

@@ -357,10 +357,16 @@ export function insertButton(s) {
         if (!dom || !dom.getBoundingClientRect) return;
         const block = dom.getBoundingClientRect(), root = s.root.getBoundingClientRect();
         const line = Math.min(block.height, 28);
-        button.style.top = handle.element.style.top = block.top - root.top + (line - 24) / 2 + 'px';
+        const size = button.offsetHeight || 24;
+        const touch = document.documentElement.classList.contains('nt-touch');
+        const top = block.top - root.top + (line - size) / 2;
+        button.style.top = (touch ? Math.max(0, top) : top) + 'px';
+        /* the large buttons of a touch screen go one under the other in a narrow window */
+        handle.element.style.top = (touch && window.innerWidth < 600 ? Math.max(0, top) + size : touch ? Math.max(0, top) : top) + 'px';
       };
+      /* only a mouse hovers; after a tap the buttons stay with the cursor */
       const point = (event) => {
-        if (s.dragging || button.contains(event.target) || handle.element.contains(event.target)) return;
+        if (event.pointerType !== 'mouse' || s.dragging || button.contains(event.target) || handle.element.contains(event.target)) return;
         let pos = 0, found = null;
         for (let i = 0; i < view.state.doc.childCount; i++) {
           const box = view.nodeDOM(pos)?.getBoundingClientRect?.();
@@ -394,17 +400,17 @@ export function insertButton(s) {
         });
       });
       s.root.append(button, handle.element);
-      s.root.addEventListener('mousemove', point);
-      s.root.addEventListener('mouseleave', leave);
+      s.root.addEventListener('pointermove', point);
+      s.root.addEventListener('pointerleave', leave);
       const watching = window.ResizeObserver ? new ResizeObserver(move) : null;
       watching?.observe(s.root);
       move();
       return {
-        update(v, before) { if (before.doc !== v.state.doc) hovered = null; move(); },
+        update(v, before) { if (before.doc !== v.state.doc || !before.selection.eq(v.state.selection)) hovered = null; move(); },
         destroy() {
           watching?.disconnect();
-          s.root.removeEventListener('mousemove', point);
-          s.root.removeEventListener('mouseleave', leave);
+          s.root.removeEventListener('pointermove', point);
+          s.root.removeEventListener('pointerleave', leave);
           button.remove();
           handle.destroy();
           handle.element.remove();

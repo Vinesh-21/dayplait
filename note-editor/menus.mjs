@@ -18,7 +18,7 @@ export function closeActions(s, refocus) {
   if (!s.menu) return;
   const { element, outside } = s.menu;
   s.menu = null;
-  document.removeEventListener('mousedown', outside, true);
+  document.removeEventListener('pointerdown', outside, true);
   window.removeEventListener('resize', outside);
   element.remove();
   if (refocus && !s.dead) s.editor.view.focus();
@@ -142,7 +142,8 @@ function show(s, element, at) {
   const box = element.getBoundingClientRect();
   element.style.left = Math.max(8, Math.min(at.x, window.innerWidth - box.width - 8)) + 'px';
   element.style.top = Math.max(8, Math.min(at.y, window.innerHeight - box.height - 8)) + 'px';
-  document.addEventListener('mousedown', outside, true);
+  /* pointerdown: after a tap, the mouse events of that same tap are still to come */
+  document.addEventListener('pointerdown', outside, true);
   window.addEventListener('resize', outside);
 }
 

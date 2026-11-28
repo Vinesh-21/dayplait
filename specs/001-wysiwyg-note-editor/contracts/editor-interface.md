@@ -85,7 +85,7 @@ the page opens Quick capture on any Ctrl/Cmd + K that reaches it.
 | Ctrl/Cmd + Shift + X | strikethrough |
 | Ctrl/Cmd + E | inline code |
 | Ctrl/Cmd + K | if text is selected or the cursor is in a link, the link card or a field for a new link, and the event is stopped (selected text that cannot hold a link: nothing happens); otherwise left for Quick capture |
-| Alt + F10 | move to the selection toolbar; arrows, Home and End move along it, Escape or Tab return to the text |
+| Alt + F10 | move to the selection toolbar, or in a table with nothing selected to the table's buttons; arrows, Home and End move along them, Escape or Tab return to the text |
 | Tab, Shift + Tab, arrows in the link card | move between its field and buttons |
 | Ctrl/Cmd + Z, Ctrl/Cmd + Shift + Z | undo, redo |
 | Ctrl/Cmd + Shift + V | paste as plain text |
@@ -137,7 +137,7 @@ hover.
 | Block drag handle | one handle: beside the hovered block, otherwise beside the block that holds the cursor | beside the block that holds the cursor |
 | Insert button | one button: beside the hovered block, otherwise beside the block that holds the cursor | beside the block that holds the cursor |
 | Picture resize corner | on the hovered or selected picture | on the picture after a tap selects it |
-| Table add and remove row or column | for the cell that holds the cursor, at the hovered edge, and in the actions menu | for the cell that holds the cursor, and in the actions menu |
+| Table add and remove row or column | buttons under the table for the cell that holds the cursor; an add button at the right or bottom edge under the mouse; the actions menu | buttons under the table for the cell that holds the cursor; the actions menu |
 | Link card | on click | on tap |
 
 ### Block drag handle
@@ -156,7 +156,8 @@ hover.
 - Nothing lands where it would take over the nested items of another: between an item and the items
   under it, only something nested at least as deeply can go. Depth is not chosen by dragging
   sideways; a moved item keeps its depth unless FR-006 requires less.
-- The handle is also a button: Enter or Space opens the actions menu.
+- The handle is also a button: Enter or Space opens the actions menu. A press is answered at the
+  click that ends it, so that a menu never appears under the finger in time to be pressed by it.
 - Alt + Up and Alt + Down move to the next place allowed by the same rule. They move every block a
   selection reaches, and in a table the whole table.
 
@@ -168,6 +169,10 @@ neighbouring boxes do not overlap. Web links, note links and task references ins
 are excluded. Everything still fits a 340 px window, and every line keeps at
 least 160 px for text; list indents shrink to fit. A wider table scrolls sideways inside the note
 (FR-034).
+
+In windows under 600 px the insert button and handle stack, one under the other, so that lines keep
+their room; in narrow windows the space around a task's notes is smaller too. Every table keeps room
+under it for its buttons, in still notes as well, so that showing them moves and covers nothing.
 
 Touch is taken to be available when the system reports `any-pointer: coarse`, or from the first
 touch or pen event. The editor root then has `.nt-touch`.

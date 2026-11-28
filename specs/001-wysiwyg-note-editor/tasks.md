@@ -218,16 +218,17 @@ restore it and reopen (quickstart.md scenarios 5, 14, 17)
 
 ### Tests
 
-- [ ] T078 [P] [US6] Add touch projects to `playwright.config.js` (`hasTouch`, no mobile emulation, 1366 by 768 and 340 px) and write `tests/browser/touch.spec.js`: taps in Chromium and WebKit; drags, resizing and long press in Chromium with real touch input events; control sizes (FR-035, SC-009)
-- [ ] T079 [P] [US6] Write `tests/browser/narrow.spec.js` for windows 340 and 700 px wide: every function reachable, menus inside the window, at least 160 px of text per line, wide tables scrolling sideways (FR-034)
+- [x] T078 [P] [US6] Add touch projects to `playwright.config.js` (`hasTouch`, no mobile emulation, 1366 by 768 and 340 px) and write `tests/browser/touch.spec.js`: taps in Chromium and WebKit; drags, resizing and long press in Chromium with real touch input events; control sizes; the table row and column buttons of T097 by mouse, keyboard and tap (FR-035, SC-009)
+- [x] T079 [P] [US6] Write `tests/browser/narrow.spec.js` for windows 340 and 700 px wide: every function reachable, menus inside the window, at least 160 px of text per line, wide tables scrolling sideways (FR-034)
 
 ### Implementation
 
-- [ ] T080 [US6] Detect touch and set `.nt-touch` in `note-editor/index.mjs`; show the handle and insert button on the block holding the cursor whatever the input, in `note-editor/blocks.mjs` (FR-035)
-- [ ] T081 [US6] Give every control a 44 px response area under `.nt-touch` in `note-editor.css`, as listed in `contracts/editor-interface.md` "Size" (FR-035)
-- [ ] T082 [US6] In `note-editor/menus.mjs` leave touch and pen context menus to the system, and place the toolbar below a touch selection or above it when there is no room, scrolling clear of the touch keyboard (FR-037)
-- [ ] T083 [US6] Apply the touch drag rules to the picture corner and table controls in `note-editor/blocks.mjs` so swiping never moves or resizes anything
-- [ ] T084 [US6] Add narrow-window rules to `responsive.css` and `note-editor.css`, shrinking list indents and letting wide tables scroll sideways (FR-034)
+- [x] T080 [US6] Detect touch and set `.nt-touch` in `note-editor/index.mjs`; show the handle and insert button on the block holding the cursor whatever the input, in `note-editor/blocks.mjs` (FR-035)
+- [x] T097 [US6] Add buttons on the table to add and remove a row or column in `note-editor/blocks.mjs`, styled in `note-editor.css`: shown for the cell that holds the cursor whatever the input, and with a mouse also at the hovered edge, labelled and usable by keyboard, one Undo each, behaving as the same choices in the actions menu, as listed in `contracts/editor-interface.md` "Nothing depends on hover" (FR-033, FR-035)
+- [x] T081 [US6] Give every control a 44 px response area under `.nt-touch` in `note-editor.css`, as listed in `contracts/editor-interface.md` "Size" (FR-035)
+- [x] T082 [US6] In `note-editor/index.mjs` leave touch and pen context menus to the system, and in `note-editor/toolbar.mjs` place the toolbar below a touch selection or above it when there is no room, scrolling clear of the touch keyboard (FR-037)
+- [x] T083 [US6] Apply the touch drag rules to the picture corner and table controls in `note-editor/blocks.mjs` so swiping never moves or resizes anything
+- [x] T084 [US6] Add narrow-window rules to `responsive.css` and `note-editor.css`, shrinking list indents and letting wide tables scroll sideways (FR-034)
 - [ ] T085 [US6] (manual) Run the touch checklist in `specs/001-wysiwyg-note-editor/quickstart.md` on a real Windows touch laptop, and on a touch-screen Mac if available; record the results there
 
 **Checkpoint**: all stories pass, or untested hardware is recorded for the release notes.
@@ -261,7 +262,8 @@ restore it and reopen (quickstart.md scenarios 5, 14, 17)
 - **US3 (T051-T063)**: needs US1; T063 needs the actions menu (T036).
 - **US4 (T064-T073)**: needs US1; picture pasting (T070) needs T053 from US3.
 - **US5 (T074-T077)**: needs US1.
-- **US6 (T078-T085)**: needs US3 and US5, whose controls it adapts to touch.
+- **US6 (T078-T085, T097)**: needs US3 and US5, whose controls it adapts to touch. T097 comes after
+  T080 and before T081 and T083, which size it and set its touch rules.
 - **Polish (T086-T096)**: after all stories.
 
 The stories share one editor, so they are not fully independent. Build them in order:

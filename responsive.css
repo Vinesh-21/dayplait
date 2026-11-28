@@ -385,6 +385,12 @@ input, select, textarea { max-width: 100%; }
 }
 
 
+/* the smallest windows: less space around the notes of a task, so that their lines keep room */
+@media (max-width: 479px) {
+  .app-main section.nt-notes { padding: 12px 10px !important; }
+  .nt-notes .nt-row { padding: 4px !important; }
+}
+
 /* ==========================================================================
    First-run storage screen
    ========================================================================== */

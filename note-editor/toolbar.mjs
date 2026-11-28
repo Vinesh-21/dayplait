@@ -8,6 +8,7 @@ import { allowed, shown } from './links.mjs';
 
 const REFUSED = 'Dayplait only opens web pages and ordinary email links.';
 const FAILED = 'Your computer could not open this link.';
+const CLEAR = 32; /* the room a system's selection handles need under a selection */
 const FORMATS = [['bold', 'Bold', 'B'], ['italic', 'Italic', 'I'], ['strike', 'Strikethrough', 'S'], ['code', 'Code', '</>']];
 
 /** Opens an address outside the app. Resolves to the message to show when that cannot be done. */
@@ -181,8 +182,25 @@ export function inlineTools(s) {
     for (const b of bar.children) b.setAttribute('aria-pressed', String(s.editor.isActive(b.dataset.mark)));
     const { from, to } = view().state.selection;
     const a = view().coordsAtPos(from), z = view().coordsAtPos(to);
-    place(bar, { top: a.top, bottom: z.bottom, left: a.left, right: z.top === a.top ? z.right : a.left }, true);
+    const box = { top: a.top, bottom: z.bottom, left: a.left, right: z.top === a.top ? z.right : a.left };
+    place(bar, box, true);
+    if (!s.byTouch?.()) return;
+    /* after a touch selection it goes below, clear of the system's own controls, or above when
+       there is no room: never over the selection */
+    const height = bar.offsetHeight, bottom = window.visualViewport ? window.visualViewport.offsetTop + window.visualViewport.height : window.innerHeight;
+    bar.style.top = (box.bottom + CLEAR + height <= bottom - 8 ? box.bottom + CLEAR : Math.max(0, box.top - height - 8)) + 'px';
   }
+  /* the touch keyboard takes part of the window: the line being edited stays in sight */
+  const keyboard = () => {
+    if (s.dead || !s.byTouch?.() || !view().hasFocus()) return;
+    const shown = window.visualViewport;
+    const caret = view().coordsAtPos(view().state.selection.head);
+    if (caret.bottom > shown.offsetTop + shown.height - 8) {
+      const at = view().domAtPos(view().state.selection.head).node;
+      (at.nodeType === 3 ? at.parentElement : at).scrollIntoView({ block: 'center' });
+    }
+    scrolled();
+  };
 
   /* ---------- the link card ---------- */
   function showCard(range, message) {
@@ -326,6 +344,7 @@ export function inlineTools(s) {
     view() {
       window.addEventListener('scroll', scrolled, true);
       window.addEventListener('resize', scrolled);
+      window.visualViewport?.addEventListener('resize', keyboard);
       document.addEventListener('pointerdown', pressed, true);
       s.root.addEventListener('focusout', left);
       return {
@@ -333,6 +352,7 @@ export function inlineTools(s) {
         destroy() {
           window.removeEventListener('scroll', scrolled, true);
           window.removeEventListener('resize', scrolled);
+          window.visualViewport?.removeEventListener('resize', keyboard);
           document.removeEventListener('pointerdown', pressed, true);
           s.root.removeEventListener('focusout', left);
           close();

@@ -9,9 +9,15 @@ module.exports = defineConfig({
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [['list'], ['github']] : 'list',
   timeout: 30000,
-  projects: [
-    // Chromium is the engine behind the Windows app, WebKit the one behind the Mac app
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
-  ],
+  // Chromium is the engine behind the Windows app, WebKit the one behind the Mac app. The touch
+  // projects are desktop browsers on a computer with a touch screen, never a phone or tablet.
+  projects: ['chromium', 'webkit'].flatMap((engine) => {
+    const desktop = devices[engine === 'chromium' ? 'Desktop Chrome' : 'Desktop Safari'];
+    const touch = (name, viewport) => ({ name, testMatch: '**/touch.spec.js', use: { ...desktop, hasTouch: true, viewport } });
+    return [
+      { name: engine, testIgnore: '**/touch.spec.js', use: { ...desktop } },
+      touch('touch-' + engine, { width: 1366, height: 768 }),
+      touch('touch-' + engine + '-narrow', { width: 340, height: 700 }),
+    ];
+  }),
 });
