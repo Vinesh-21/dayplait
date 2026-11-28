@@ -74,6 +74,20 @@ test('the card and its field are put away by Escape or a press elsewhere, changi
   expect(stored(app, 'n1').body).toBe(BODY + '\nlast line\n');
 });
 
+test('a card put away straight after the click does not come back', async ({ app, page }) => {
+  await openNotes(app, page, one());
+  await link(page).click();
+  await expect(card(page)).toBeVisible();
+  await pause(page);
+  /* the click and the key arrive together, before anything the click put off has happened */
+  await link(page).evaluate((element) => {
+    element.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+    element.closest('.nt').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  });
+  await pause(page);
+  await expect(card(page)).toHaveCount(0);
+});
+
 test('Cmd or Ctrl + click opens at once and changes nothing (scenario 8)', async ({ app, page }) => {
   await openNotes(app, page, one());
   await link(page).click({ modifiers: [MOD] });

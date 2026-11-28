@@ -133,7 +133,7 @@ export function linkCard(options, address, { onEdit, onRemove, readOnly, message
 }
 
 export function inlineTools(s) {
-  let bar = null, card = null, shownFor = '', dismissed = '', editing = null;
+  let bar = null, card = null, shownFor = '', dismissed = '', editing = null, putAway = 0;
   const view = () => s.editor.view;
   const writable = () => !s.dead && s.editor.isEditable;
   const inside = (node) => !!node && ((bar && bar.contains(node)) || (card && card.contains(node)));
@@ -213,7 +213,7 @@ export function inlineTools(s) {
     card.addEventListener('keydown', (e) => {
       e.stopPropagation();
       if (stepThrough(own, e)) return;
-      if (e.key === 'Escape') { e.preventDefault(); dismissed = shownFor; dropCard(); backToText(); }
+      if (e.key === 'Escape') { e.preventDefault(); putAway++; dismissed = shownFor; dropCard(); backToText(); }
     });
   }
   /* a field for the address of a new link, or of the one being changed */
@@ -300,12 +300,14 @@ export function inlineTools(s) {
   /* a press anywhere else puts away a field being filled in, and the card of a note that cannot be
      focused; in the text, the card follows the cursor */
   const pressed = (event) => {
-    if (card && !card.contains(event.target) && (editing || !writable() || !view().dom.contains(event.target))) dropCard();
+    if (card && !card.contains(event.target) && (editing || !writable() || !view().dom.contains(event.target))) { putAway++; dropCard(); }
   };
 
   s.tools = {
     close,
     link: openLinkTool,
+    /** How often the person has put a card away: a card asked for before the latest time is not shown. */
+    putAway: () => putAway,
     /** A click on a link, or an attempt to open it that could not be done. */
     showAt(pos, message) {
       const found = linkAt(view().state, pos);
@@ -341,6 +343,7 @@ export function inlineTools(s) {
       handleDOMEvents: { focus: () => { setTimeout(update, 0); return false; } },
       handleKeyDown(v, event) {
         if (event.key !== 'Escape' || !card) return false;
+        putAway++;
         dismissed = shownFor;
         dropCard();
         return true;

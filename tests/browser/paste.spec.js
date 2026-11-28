@@ -170,8 +170,10 @@ test.describe('never formatted (scenarios 3 and 4)', () => {
 
   test('with Ctrl or Cmd + Shift + V', async ({ app, page }) => {
     await open(app, page);
-    await page.keyboard.press('ControlOrMeta+Shift+v');
-    await paste(page, GIVEN);
+    /* the keys are made inside the page: pressed for real, some systems also paste whatever the
+       computer's clipboard happens to hold */
+    await editor(page).evaluate((element) => element.dispatchEvent(new KeyboardEvent('keydown', { key: 'V', code: 'KeyV', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true })));
+    await f.paste(editor(page), GIVEN);
     await expect(blocks(page).first()).toHaveText('# not **this**');
     await expect(blocks(page).nth(1)).toHaveText('  two  spaces');
     await expect(editor(page).locator('h1, strong, [role=heading]')).toHaveCount(0);

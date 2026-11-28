@@ -129,7 +129,11 @@ function build(options) {
             const at = view.posAtDOM(link, 0);
             if (opensAtOnce(event)) {
               openAddress(s.options, link.dataset.href).then((message) => { if (message && !s.dead) s.tools?.showAt(at, message); });
-            } else setTimeout(() => { if (!s.dead) s.tools?.showAt(view.state.selection.from, ''); }, 0);
+            } else {
+              /* the cursor settles a moment after the click; Escape in that moment still counts */
+              const before = s.tools?.putAway();
+              setTimeout(() => { if (!s.dead && s.tools?.putAway() === before) s.tools.showAt(view.state.selection.from, ''); }, 0);
+            }
             return true;
           }
           const reference = event.target.closest?.('.nt-ref');
