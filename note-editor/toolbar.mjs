@@ -331,6 +331,9 @@ export function inlineTools(s) {
       const found = linkAt(view().state, pos);
       if (!found) return;
       dismissed = '';
+      /* the card already shown for this link is left as it is: drawn again, it would blink and lose
+         the focus */
+      if (card && !message && !editing && shownFor === found.from + ':' + found.mark.attrs.href) return;
       showCard(found, message);
     },
     toolbar() {

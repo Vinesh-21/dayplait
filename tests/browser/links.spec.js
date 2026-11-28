@@ -88,6 +88,18 @@ test('a card put away straight after the click does not come back', async ({ app
   await expect(card(page)).toHaveCount(0);
 });
 
+test('one click draws one card, which then stays', async ({ app, page }) => {
+  await openNotes(app, page, one());
+  await page.evaluate(() => {
+    window.__cards = 0;
+    new MutationObserver((changes) => changes.forEach((c) => c.addedNodes.forEach((n) => { if (n.classList?.contains('nt-linkcard')) window.__cards++; }))).observe(document.body, { childList: true, subtree: true });
+  });
+  await link(page).click();
+  await expect(card(page)).toBeVisible();
+  await pause(page);
+  expect(await page.evaluate(() => window.__cards)).toBe(1);
+});
+
 test('Cmd or Ctrl + click opens at once and changes nothing (scenario 8)', async ({ app, page }) => {
   await openNotes(app, page, one());
   await link(page).click({ modifiers: [MOD] });

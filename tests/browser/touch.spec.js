@@ -221,11 +221,17 @@ test.describe('table row and column buttons (T097)', () => {
     const column = page.getByRole('button', { name: 'Add column at the end' });
     const row = page.getByRole('button', { name: 'Add row at the end' });
     await expect(column).toBeHidden();
-    await page.mouse.move(table.x + table.width - 3, table.y + 10);
+    /* moved again if the page was still settling, so that the button has the movement it answers to */
+    const by = async (button, x, y) => expect(async () => {
+      await page.mouse.move(x - 2, y);
+      await page.mouse.move(x, y);
+      await expect(button).toBeVisible({ timeout: 1000 });
+    }).toPass();
+    await by(column, table.x + table.width - 3, table.y + 10);
     await column.click();
     await expect(editor(page).locator('th')).toHaveCount(3);
     const now = await editor(page).locator('table').boundingBox();
-    await page.mouse.move(now.x + 20, now.y + now.height - 3);
+    await by(row, now.x + 20, now.y + now.height - 3);
     await row.click();
     await expect(editor(page).locator('tr')).toHaveCount(3);
   });
