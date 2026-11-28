@@ -91,6 +91,7 @@
 
   function repair(d) {
     var now = new Date().toISOString(), tk = todayKey();
+    if (d.noteEditor !== 1) delete d.noteEditor;
     if (!isObj(d.dayLogs)) d.dayLogs = {};
     Object.keys(d.dayLogs).forEach(function (k) { d.dayLogs[k] = str(d.dayLogs[k]); });
     /* numbers mentioned anywhere (a deleted task's number must not be handed out again) */
@@ -359,6 +360,33 @@
     });
     try { window.localStorage.setItem('dayplait-backup-v1', JSON.stringify(data)); } catch (e) {}
     return Promise.resolve('');
+  }
+
+  /* Before the note editor changes a note for the first time, a copy of everything is kept. Every page
+     calls this before any note change: it resolves once the copy exists, and rejects when it cannot be
+     made, in which case notes stay read-only. In a browser there is no backup folder, so only the mark
+     is set. */
+  var editorReady = null;
+  function noteEditorReady() {
+    if (editorReady) return editorReady;
+    function attempt() {
+      load();
+      var B = desktopB();
+      return (B ? flush() : Promise.resolve()).then(function () {
+        if (B && !ready) throw new Error(problem ? problem.message : 'The data file is not available.');
+        var d = load();
+        if (d.noteEditor === 1) return;
+        return Promise.resolve(B ? B.saveBackup('before-new-editor-' + stamp(), JSON.stringify(d)) : '').then(function () {
+          /* another version of the data arrived while it was being copied: copy that one too */
+          if (load() !== d) return attempt();
+          d.noteEditor = 1;
+          save();
+        });
+      });
+    }
+    var job = attempt().then(function () { editorReady = null; }, function (error) { editorReady = null; throw error; });
+    editorReady = job;
+    return job;
   }
   function replaceAll(obj) {
     if (!isBackup(obj)) return Promise.reject(new Error('That is not a Dayplait backup.'));
@@ -1146,7 +1174,7 @@
     dayKey: dayKey, todayKey: todayKey, addDays: addDays, keyToDate: keyToDate, fmtDay: fmtDay, fmtLong: fmtLong, fmtDateTime: fmtDateTime,
     ageDays: ageDays, ageLabel: ageLabel, weekStart: weekStart, clone: clone,
     setFocus: setFocus, takeFocus: takeFocus, navCollapsed: navCollapsed, setNavCollapsed: setNavCollapsed, people: people, setTaskStatus: setTaskStatus, removeTask: removeTask, weekStats: weekStats,
-    isBackup: isBackup, images: images, confirm: confirmDialog, flush: flush, status: status, recover: recover, snapshot: snapshot, segs: segs, mdBlocks: mdBlocks, standup: standup,
+    isBackup: isBackup, images: images, confirm: confirmDialog, flush: flush, status: status, recover: recover, snapshot: snapshot, noteEditorReady: noteEditorReady, segs: segs, mdBlocks: mdBlocks, standup: standup,
     exportMarkdown: exportMarkdown, download: download, taskDates: taskDates, TAG_BG: TAG_BG, askReason: askReason, libs: libs, toast: toast, reloadFromStorage: reloadFromStorage, resetAll: resetAll, copyText: copyText, captureVals: captureVals, replaceAll: replaceAll,
     exportNotesToFolder: function () {
       if (typeof window !== 'undefined' && window.TauriBridge && typeof window.TauriBridge.exportNotesToMarkdownFolder === 'function') {

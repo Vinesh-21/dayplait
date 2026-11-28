@@ -51,7 +51,7 @@ built before release.*
 | II. Local and private | Everything bundled; web pictures are never fetched; links open only when asked | Pass |
 | III. Imported content is untrusted | Strict schema; raw markup is text; pasted HTML parsed detached; SVG cleaned; link check in Rust; policy unchanged | Pass |
 | IV. Verified before shipped | Preservation tests first; browser tests move into the repository; untested platforms stated | Pass |
-| V. Free to use and share | Shipped additions are MIT or MIT/Apache-2.0; notices list every shipped package; licence check on every pull request (to be built) | Pass; development-only exception recorded |
+| V. Free to use and share | Shipped additions are MIT or MIT/Apache-2.0; notices list every shipped package; licence check on every pull request and before release | Pass; development-only exception recorded |
 | VI. Small and usable | Dependencies justified below; keyboard path for every action; narrow-window tests | Pass |
 
 ## Build or reuse
@@ -120,7 +120,8 @@ Measured bundle: 501 KB minified, 159 KB gzip, built for Safari 13.
 | open | 5.4.5 | MIT | both |
 | tracing-attributes | 0.1.31 | MIT | Windows |
 
-Compared with the current dependency tree (257 crates); no other crate is added or changed.
+Compared with the earlier dependency tree (257 crates); no other crate compiled into the macOS or
+Windows apps is added or changed. The lock file also gains entries used only on Linux.
 
 ### Development only, never shipped
 
@@ -135,10 +136,13 @@ Compared with the current dependency tree (257 crates); no other crate is added 
 - **Accepted** (maintainer, 2026-11-28), the recorded development-only exception under
   constitution V: the test browsers Playwright downloads contain LGPL parts. They are never
   distributed or linked.
-- `scripts/third_party_notices.py` names only two npm packages today. It must list every shipped
-  package, direct and indirect, with version and licence text, and the release must fail if one is
-  missing.
-- A licence check must run on every pull request and fail on a licence outside constitution V.
+- `scripts/third_party_notices.py` lists every shipped package, direct and indirect, with version
+  and licence text. It stops when a text is missing, and the release checks that the committed file
+  is current.
+- `scripts/check-licences.py` runs on every pull request and before a release, and fails on a
+  licence outside constitution V.
+- Five MPL-2.0 crates that Tauri already brings (cssparser, cssparser-macros, dtoa-short,
+  option-ext, selectors) are flagged by name in that script; it also fails if one is ever patched.
 
 ## Design
 
@@ -264,6 +268,7 @@ tests/notes-markdown.test.js NEW
 tests/note-links.test.js     NEW
 tests/fixtures/              NEW  invented notes, paste samples, link table, old preview parser
 tests/browser/               NEW  Playwright
+playwright.config.js         NEW
 .github/workflows/test.yml        run browser tests on macOS and Windows, and the licence check
 .github/workflows/release.yml     stop a release on a licence or notices failure
 docs/USAGE.md, README.md, CHANGELOG.md, CONTRIBUTING.md

@@ -1,0 +1,152 @@
+[
+ {
+  "name": "headings",
+  "body": "# One\n## Two\n### Three\n",
+  "blocks": [
+   "h1| One",
+   "h2| Two",
+   "h3| Three"
+  ]
+ },
+ {
+  "name": "empty heading",
+  "body": "# \nx",
+  "blocks": [
+   "h1| ",
+   "p| x"
+  ]
+ },
+ {
+  "name": "four or more hashes and lone hash",
+  "body": "#### four\n##### five\n#nospace\n",
+  "blocks": [
+   "plain| #### four",
+   "plain| ##### five",
+   "p| #nospace"
+  ]
+ },
+ {
+  "name": "lists",
+  "body": "- one\n* two\n3. three\n10. ten\n",
+  "blocks": [
+   "bullet1| one",
+   "bullet1| two",
+   "ordered1 3.| three",
+   "ordered1 10.| ten"
+  ]
+ },
+ {
+  "name": "to-dos",
+  "body": "- [ ] open\n- [x] done\n* [X] also\n- [] no\n- [ ]\n",
+  "blocks": [
+   "todo1[ ]| open",
+   "todo1[x]| done",
+   "todo1[x]| also",
+   "bullet1| [] no",
+   "bullet1| [ ]"
+  ]
+ },
+ {
+  "name": "nested to four levels and beyond",
+  "body": "- a\n  - b\n    - c\n      - d\n        - e\n- f\n",
+  "blocks": [
+   "bullet1| a",
+   "bullet2| b",
+   "bullet3| c",
+   "bullet4| d",
+   "bullet4| e",
+   "bullet1| f"
+  ]
+ },
+ {
+  "name": "uneven and tab indents",
+  "body": "- a\n    - b\n  - c\n\t- d\n",
+  "blocks": [
+   "bullet1| a",
+   "bullet2| b",
+   "bullet2| c",
+   "bullet3| d"
+  ]
+ },
+ {
+  "name": "first item indented, list restarts after text",
+  "body": "   - a\ntext\n  - b\n",
+  "blocks": [
+   "bullet1| a",
+   "p| text",
+   "bullet1| b"
+  ]
+ },
+ {
+  "name": "quotes",
+  "body": "> said\n>tight\n>\n> > nested\n>> too\n",
+  "blocks": [
+   "quote| said",
+   "quote| tight",
+   "quote| ",
+   "plain| > > nested",
+   "plain| >> too"
+  ]
+ },
+ {
+  "name": "dividers",
+  "body": "---\n***\n-----\n- - -\n* * *\n",
+  "blocks": [
+   "hr",
+   "hr",
+   "hr",
+   "bullet1| - -",
+   "bullet1| * *"
+  ]
+ },
+ {
+  "name": "markup and footnotes",
+  "body": "<b>x</b>\n<!-- c -->\n</div>\n<br/>\n[^1]: note\n<https://example.com>\n<a@example.com>\n",
+  "blocks": [
+   "plain| <b>x</b>",
+   "plain| <!-- c -->",
+   "plain| </div>",
+   "plain| <br/>",
+   "plain| [^1]: note",
+   "p| {a https://example.com:https://example.com}",
+   "p| {a mailto:a@example.com:a@example.com}"
+  ]
+ },
+ {
+  "name": "table",
+  "body": "| a | b |\n|:--|--:|\n| 1 | 2 |\n| | x\\|y |\nend\n",
+  "blocks": [
+   "table(left,right)| a ¦ b / 1 ¦ 2 /  ¦ x|y",
+   "p| end"
+  ]
+ },
+ {
+  "name": "pipe lines without a rule",
+  "body": "| a |\n| b |\na | b\n",
+  "blocks": [
+   "p| | a |",
+   "p| | b |",
+   "p| a | b"
+  ]
+ },
+ {
+  "name": "pictures",
+  "body": "![cat](Images/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png)\n![](Images/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png \"width=480\")\n![x](http://x.test/y.png)\n![bad](Images/y.png)\n",
+  "blocks": [
+   "picture aaaaaa \"cat\"",
+   "picture aaaaaa \"\" w=480",
+   "p| ![x](http://x.test/y.png)",
+   "p| ![bad](Images/y.png)"
+  ]
+ },
+ {
+  "name": "anything else",
+  "body": "just text\n1.no\n-no\n+ plus\n",
+  "blocks": [
+   "p| just text",
+   "p| 1.no",
+   "p| -no",
+   "p| + plus"
+  ]
+ }
+]

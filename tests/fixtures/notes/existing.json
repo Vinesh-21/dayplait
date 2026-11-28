@@ -1,0 +1,27 @@
+[
+ {
+  "name": "a working note",
+  "body": "# Beds\n\nPlan for **spring**.\n\n- tomatoes\n- [ ] order `seeds`\n1. dig\n> ask [[Sam]]\n\n```\nwater 2x\n```\n\nSee [[Seed list]] and #TASK-101.\n",
+  "blocks": [
+   "h1| Beds",
+   "p| Plan for {b:spring}.",
+   "bullet1| tomatoes",
+   "todo1[ ]| order {c:seeds}",
+   "ordered1 1.| dig",
+   "quote| ask [[Sam]]",
+   "code()| water 2x",
+   "p| See [[Seed list]] and #TASK-101."
+  ]
+ },
+ {
+  "name": "typed quickly",
+  "body": "## Call\n-no space\n*  two spaces\n3.  gap\n   indented text\n",
+  "blocks": [
+   "h2| Call",
+   "p| -no space",
+   "bullet1|  two spaces",
+   "ordered1 3.|  gap",
+   "p|    indented text"
+  ]
+ }
+]

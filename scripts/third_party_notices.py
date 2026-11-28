@@ -2,8 +2,10 @@
 """Writes THIRD-PARTY-NOTICES.md. Run after adding or upgrading a dependency, font or library:
 
     npm install && python3 scripts/third_party_notices.py
+
+It stops without writing anything if a shipped npm package has no licence text.
 """
-import json, os, glob, re, subprocess, collections
+import json, os, glob, re, subprocess, collections, sys
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 read = lambda p: open(p, encoding='utf-8', errors='replace').read().replace('\r\n', '\n').strip('\n')
 env = dict(os.environ, PATH=os.path.expanduser('~/.cargo/bin') + ':' + os.environ['PATH'])
@@ -33,10 +35,32 @@ for (name, ver), p in sorted(crates.items()):
     files = license_files(d)
     if files: add_texts('%s %s' % (name, ver), files)
     else: nofile.append((name, ver, lic, p.get('authors') or []))
-npm = []
-for name in ['@tauri-apps/api', '@tauri-apps/plugin-dialog']:
-    j = json.load(open('node_modules/%s/package.json' % name))
-    npm.append((name, j['version'], j.get('license', 'MIT OR Apache-2.0'), 'https://www.npmjs.com/package/%s/v/%s' % (name, j['version'])))
+# ---- npm packages the app is built from, direct and indirect (development-only packages are not shipped)
+# A package that carries no licence text is listed here with the package of the same project whose text applies.
+SAME_PROJECT_TEXT = {'@tauri-apps/plugin-dialog': '@tauri-apps/api'}
+def npm_license_files(folder):
+    return [f for f in license_files(folder) if not f.endswith('.spdx')]
+lock = json.load(open('package-lock.json', encoding='utf-8'))['packages']
+npm, npm_texts, missing = [], collections.OrderedDict(), []
+for path, entry in sorted(lock.items()):
+    if not path or entry.get('dev') or entry.get('link'): continue
+    name = path.split('node_modules/')[-1]
+    if not os.path.isfile(path + '/package.json'):
+        missing.append('%s is not installed (run npm ci)' % name); continue
+    j = json.load(open(path + '/package.json', encoding='utf-8'))
+    if j['version'] != entry['version']:
+        missing.append('%s %s is installed, %s is locked (run npm ci)' % (name, j['version'], entry['version'])); continue
+    files = npm_license_files(path)
+    if not files and name in SAME_PROJECT_TEXT:
+        files = npm_license_files('node_modules/' + SAME_PROJECT_TEXT[name])
+    texts_here = [t for t in (read(f) for f in files) if t]
+    if not texts_here or not j.get('license'):
+        missing.append('%s %s has no licence or no licence text' % (name, j['version'])); continue
+    npm.append((name, j['version'], j['license'], 'https://www.npmjs.com/package/%s/v/%s' % (name, j['version'])))
+    for t in texts_here:
+        npm_texts.setdefault(t, []).append('%s %s' % (name, j['version']))
+if missing:
+    sys.exit('Cannot write the notices:\n  ' + '\n  '.join(missing))
 lic = 'licenses/'
 block = lambda t: '````text\n' + t + '\n````'
 out = ['# Third-party notices', '',
@@ -56,9 +80,10 @@ out += ['', block(read(lic + 'excalidraw-libraries.txt')), '',
  '## Development tooling (not part of the app)', '', 'The files in `.specify/` and `.claude/skills/speckit-*` come from [GitHub Spec Kit](https://github.com/github/spec-kit).', '', block(read(lic + 'spec-kit.txt')), '',
  '## JavaScript packages compiled into the app', '', '| Package | Version | Licence |', '|---|---|---|']
 out += ['| [%s](%s) | %s | %s |' % (n, u, v, l) for n, v, l, u in npm]
-api = 'node_modules/@tauri-apps/api/'
-out += ['', 'These are part of the Tauri project. Its licence files:', '', block(read(api + 'LICENSE-MIT')), '',
- '## Rust crates compiled into the app', '',
+out += ['', 'Where a package offers a choice of licences, any one of them applies.', '', '### JavaScript licence texts', '']
+for t, who in npm_texts.items():
+    out += ['#### ' + ', '.join(sorted(set(who))), '', block(t), '']
+out += ['## Rust crates compiled into the app', '',
  'Where a crate offers a choice of licences, any one of them applies. Crates under the Mozilla Public License 2.0 are used unmodified; their source code is available at the linked page.', '',
  '| Crate | Version | Licence |', '|---|---|---|']
 out += ['| [%s](%s) | %s | %s |' % (n, u, v, l) for n, v, l, u in rows]
@@ -70,6 +95,7 @@ for t, who in texts.items():
     out += ['#### ' + ', '.join(sorted(set(who))), '', block(t), '']
 open('THIRD-PARTY-NOTICES.md', 'w').write('\n'.join(out).rstrip() + '\n')
 have = '\n'.join(texts)
+print('npm packages:', len(npm), '| distinct npm licence texts:', len(npm_texts))
 print('crates:', len(rows), '| distinct licence texts:', len(texts), '| without licence file:', [(n, l) for n, v, l, a in nofile])
 print('licence ids:', collections.Counter(r[2] for r in rows).most_common())
 print('standard texts present: apache', 'Apache License' in have, '| mpl', 'Mozilla Public License Version 2.0' in have, '| mit', 'Permission is hereby granted' in have, '| unicode', 'UNICODE LICENSE' in have.upper())

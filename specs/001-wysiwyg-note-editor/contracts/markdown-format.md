@@ -8,9 +8,13 @@ Implemented in `note-editor/markdown.mjs`: pure functions with no DOM, testable 
 |---|---|
 | `split(body)` | `{ segments, tail }` |
 | `read(body)` | block descriptions for the editor, one per segment, plus empty paragraphs |
-| `write(blocks, original)` | the new body |
+| `write(blocks, original)` | `{ body, fellBack }`: the new body, and the positions of blocks stored as plain text (rule 7) |
+| `replace(body, sid, typed)` | the body with one block's text replaced by Markdown view text (rules 8 and 9) |
+| `inline(line)` | the formatted pieces of one line |
+| `plainLinks(text)` | where the note links and task references are in a plain text block |
+| `same(a, b)`, `isEmpty(block)` | whether two blocks look the same; whether a block is an empty line |
 | `plain(body)` | visible text without formatting symbols |
-| `exportBody(body, prefix)` | body with picture paths rewritten |
+| `exportBody(body, to)` | body with picture paths rewritten by a prefix or a function of the name |
 
 ## Block grammar
 
@@ -21,7 +25,7 @@ One line is one block, as the current preview treats it. First match wins.
 | A line starting with three backticks, to the next such line or the end | code block |
 | Three or more tildes directly followed by a letter, digit or `{`, to the next line of exactly as many tildes and nothing else, or the end | code block; what follows the tildes is the language, and the word `text` means none |
 | `####` or more and a space, a nested quote (`> >`), a line starting with a markup tag or comment (`<name`, `</name`, `<!--`), or a footnote definition (`[^name]:`) | plain text block: shown exactly, with no formatting; its note links and task references, found as under Inline, can be opened |
-| `#`, `##`, `###` + space + text | heading 1-3 |
+| `#`, `##`, `###` + space, then text, which may be empty | heading 1-3 |
 | optional indent, `-` or `*`, space, `[ ]`, `[x]` or `[X]`, space | to-do item |
 | optional indent, `-` or `*`, space | bulleted item |
 | optional indent, digits, `.`, space | numbered item (the stored number is kept) |
@@ -31,6 +35,13 @@ One line is one block, as the current preview treats it. First match wins.
 | `![alt](Images/<name>)` or with `"width=N"`, alone on the line | picture |
 | blank lines | between two blocks the first separates and each further one is an empty paragraph; at the start or end of a note each is an empty paragraph. The line ending of the last line is not a blank line |
 | anything else | paragraph |
+
+## List depth
+An item indented further than the item above it in the same list is one level deeper, however many
+spaces that takes; a tab reaches the next multiple of four. A list ends at the next block that is
+not an item; empty lines do not end it. A changed or moved item keeps its indent when it still reads
+at its depth. Otherwise it takes the indent of its neighbours at that depth, or its parent's indent
+plus the width of the parent's marker, and none at the first level.
 
 ## Inline
 `**bold**`, `*italic*` or `_italic_`, `~~strike~~`, `` `code` ``, `[text](address)`, bare web
@@ -50,6 +61,11 @@ Inside inline code and note links everything is literal; the text inside bold is
 matches must not break a web link or italic text around them, and one inside a web address is part
 of the address. A backslash escaping the opening mark keeps it literal. Everything else follows
 standard Markdown.
+
+Writing uses `**` and `*` where they read back correctly, and otherwise `__`, `_` or a different
+nesting around a link. A link's title is kept. Markdown cannot express some combinations, mainly
+italic or strikethrough that starts or ends with punctuation touching a letter; such a block falls
+under rule 7.
 
 Pictures: `![alt](Images/<name> "width=480")`. The size sits in the standard title position, so
 other Markdown readers show the picture and ignore it (FR-041). An unsized picture has no title.
@@ -80,7 +96,8 @@ Only `Images/<valid name>` is drawn; any other image address is shown as text an
 7. **Verify before saving**: the whole new body is read and compared with the editor's blocks. A
    block that does not match is written as fully escaped plain text, which may lose its formatting;
    the person is told and the editor keeps what they typed. Text is never dropped (FR-044). A plain
-   text block that reads as another type (rule 6) is not a mismatch.
+   text block that reads as another type (rule 6) is not a mismatch. Before a block is given up as
+   plain text, it is first kept apart from its neighbours with a blank line.
 8. **Markdown view**: the view's text is stored exactly as typed, as it is typed, apart from rule 9.
    Applying splits it into new segments. Escape or Cancel puts back the text stored when the view
    opened.

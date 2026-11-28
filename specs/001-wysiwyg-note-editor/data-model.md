@@ -80,7 +80,7 @@ Validation:
 - A table cell holds one line, and so does a picture description (FR-005, FR-028).
 
 ### Inline marks
-`bold`, `italic`, `strike`, `code`, `link` (`href`). Two inline atoms: `noteLink` (`title`) and
+`bold`, `italic`, `strike`, `code`, `link` (`href`, with its title kept as `linkTitle`). Two inline atoms: `noteLink` (`title`) and
 `taskRef` (`id`). Raw HTML is never a node; it is text.
 
 ### Editor session

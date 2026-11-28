@@ -1,0 +1,116 @@
+[
+ {
+  "name": "empty note",
+  "body": "",
+  "blocks": []
+ },
+ {
+  "name": "only a line ending",
+  "body": "\n",
+  "blocks": [
+   "empty"
+  ]
+ },
+ {
+  "name": "only blank lines",
+  "body": "\n\n\n",
+  "blocks": [
+   "empty",
+   "empty",
+   "empty"
+  ]
+ },
+ {
+  "name": "no final line ending",
+  "body": "a",
+  "blocks": [
+   "p| a"
+  ]
+ },
+ {
+  "name": "final line ending",
+  "body": "a\n",
+  "blocks": [
+   "p| a"
+  ]
+ },
+ {
+  "name": "one blank separates",
+  "body": "a\n\nb\n",
+  "blocks": [
+   "p| a",
+   "p| b"
+  ]
+ },
+ {
+  "name": "two blanks show one empty line",
+  "body": "a\n\n\nb",
+  "blocks": [
+   "p| a",
+   "empty",
+   "p| b"
+  ]
+ },
+ {
+  "name": "blank at the start and end",
+  "body": "\na\n\n",
+  "blocks": [
+   "empty",
+   "p| a",
+   "empty"
+  ]
+ },
+ {
+  "name": "between list items",
+  "body": "- a\n\n- b\n\n\n- c",
+  "blocks": [
+   "bullet1| a",
+   "bullet1| b",
+   "empty",
+   "bullet1| c"
+  ]
+ },
+ {
+  "name": "adjacent lines stay separate",
+  "body": "line a\nline b\nend",
+  "blocks": [
+   "p| line a",
+   "p| line b",
+   "p| end"
+  ]
+ },
+ {
+  "name": "windows line endings",
+  "body": "# H\r\n\r\n- [x] a\r\n```\r\ncode\r\n```\r\n",
+  "blocks": [
+   "h1| H",
+   "todo1[x]| a",
+   "code()| code"
+  ]
+ },
+ {
+  "name": "mixed line endings",
+  "body": "a\r\nb\nc\r\n",
+  "blocks": [
+   "p| a",
+   "p| b",
+   "p| c"
+  ]
+ },
+ {
+  "name": "trailing spaces and whitespace lines",
+  "body": "a  \n   \n\t\nb ",
+  "blocks": [
+   "p| a  ",
+   "empty",
+   "p| b "
+  ]
+ },
+ {
+  "name": "lone carriage return",
+  "body": "a\rb",
+  "blocks": [
+   "p| a\rb"
+  ]
+ }
+]

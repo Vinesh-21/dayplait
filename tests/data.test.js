@@ -138,3 +138,71 @@ test('the Markdown export includes the day logs, oldest first', () => {
   assert.equal((part.match(/^### /gm) || []).length, 2);
   assert.doesNotMatch(WD.exportMarkdown(data()), /## Day logs/);
 });
+
+/* ---------- before the note editor changes anything for the first time (FR-023) ---------- */
+const note = (body) => ({ id: 'n1', title: 'A note', tags: [], task: '', pinned: false, body, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' });
+const firstUse = (disk) => Object.keys(disk.backups).filter((name) => name.startsWith('before-new-editor-'));
+
+test('a copy of everything is kept once, before the note editor is first used', async () => {
+  const disk = backend({ file: JSON.stringify(data({ notes: [note('# kept')] })) });
+  const p = page({ disk });
+  await p.settle();
+  await Promise.all([p.WD.noteEditorReady(), p.WD.noteEditorReady()]);
+  await p.WD.noteEditorReady();
+  assert.equal(firstUse(disk).length, 1);
+  const copy = JSON.parse(disk.backups[firstUse(disk)[0]]);
+  assert.equal(copy.notes[0].body, '# kept');
+  assert.equal(copy.noteEditor, undefined);
+  await p.WD.flush();
+  assert.equal(JSON.parse(disk.file).noteEditor, 1);
+  const again = page({ disk, cache: p.cache });
+  await again.settle();
+  await again.WD.noteEditorReady();
+  assert.equal(firstUse(disk).length, 1);
+});
+
+test('the copy holds the data file, even when asked for while the page is still reading it', async () => {
+  const disk = backend({ file: JSON.stringify(data({ rev: 'new', savedAt: 2000, notes: [note('from the file')] })) });
+  const cache = storage({ 'dayplait-store-v1': JSON.stringify(data({ rev: 'old', savedAt: 1000, notes: [note('old page copy')] })), 'dayplait-sync-v1': JSON.stringify({ base: 'old', sent: [], pending: false }) });
+  const p = page({ disk, cache });
+  await p.WD.noteEditorReady();
+  assert.equal(JSON.parse(disk.backups[firstUse(disk)[0]]).notes[0].body, 'from the file');
+  await p.WD.flush();
+  assert.equal(JSON.parse(disk.file).notes[0].body, 'from the file');
+});
+
+test('if the copy cannot be made, the note editor is not ready and nothing changes', async () => {
+  const disk = backend({ file: JSON.stringify(data({ notes: [note('x')] })) });
+  disk.failBackups = 'The disk is full';
+  const p = page({ disk });
+  await p.settle();
+  await assert.rejects(p.WD.noteEditorReady(), /disk is full/);
+  await p.WD.flush();
+  assert.equal(p.WD.load().noteEditor, undefined);
+  assert.equal(disk.writes, 0);
+  disk.failBackups = null;
+  await p.WD.noteEditorReady();
+  assert.equal(firstUse(disk).length, 1);
+});
+
+test('a data file that cannot be read keeps the note editor from being ready', async () => {
+  const disk = backend({ readError: 'The folder is not available' });
+  const p = page({ disk });
+  await assert.rejects(p.WD.noteEditorReady());
+  assert.equal(firstUse(disk).length, 0);
+  assert.equal(disk.writes, 0);
+});
+
+test('in a browser only the mark is set', async () => {
+  const { WD, cache } = open({ notes: [note('b')] });
+  await WD.noteEditorReady();
+  assert.equal(WD.load().noteEditor, 1);
+  assert.equal(page({ cache }).WD.load().noteEditor, 1);
+});
+
+test('the mark survives loading, and anything else in its place is dropped', () => {
+  assert.equal(open({ noteEditor: 1 }).d.noteEditor, 1);
+  assert.equal('noteEditor' in open({ noteEditor: 'yes' }).d, false);
+  assert.equal('noteEditor' in open({}).d, false);
+});
+

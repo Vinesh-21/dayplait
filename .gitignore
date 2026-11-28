@@ -4,3 +4,8 @@ src-tauri/target/
 src-tauri/gen/
 .DS_Store
 *.log
+.env*
+__pycache__/
+test-results/
+playwright-report/
+blob-report/
