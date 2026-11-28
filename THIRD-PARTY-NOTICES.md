@@ -247,7 +247,6 @@ SOFTWARE.
 | [@tiptap/extension-horizontal-rule](https://www.npmjs.com/package/@tiptap/extension-horizontal-rule/v/3.35.1) | 3.35.1 | MIT |
 | [@tiptap/extension-image](https://www.npmjs.com/package/@tiptap/extension-image/v/3.35.1) | 3.35.1 | MIT |
 | [@tiptap/extension-italic](https://www.npmjs.com/package/@tiptap/extension-italic/v/3.35.1) | 3.35.1 | MIT |
-| [@tiptap/extension-link](https://www.npmjs.com/package/@tiptap/extension-link/v/3.35.1) | 3.35.1 | MIT |
 | [@tiptap/extension-paragraph](https://www.npmjs.com/package/@tiptap/extension-paragraph/v/3.35.1) | 3.35.1 | MIT |
 | [@tiptap/extension-strike](https://www.npmjs.com/package/@tiptap/extension-strike/v/3.35.1) | 3.35.1 | MIT |
 | [@tiptap/extension-table](https://www.npmjs.com/package/@tiptap/extension-table/v/3.35.1) | 3.35.1 | MIT |
@@ -255,7 +254,6 @@ SOFTWARE.
 | [@tiptap/extensions](https://www.npmjs.com/package/@tiptap/extensions/v/3.35.1) | 3.35.1 | MIT |
 | [@tiptap/pm](https://www.npmjs.com/package/@tiptap/pm/v/3.35.1) | 3.35.1 | MIT |
 | [@tiptap/suggestion](https://www.npmjs.com/package/@tiptap/suggestion/v/3.35.1) | 3.35.1 | MIT |
-| [linkifyjs](https://www.npmjs.com/package/linkifyjs/v/4.4.0) | 4.4.0 | MIT |
 | [marked](https://www.npmjs.com/package/marked/v/18.3.0) | 18.3.0 | MIT |
 | [orderedmap](https://www.npmjs.com/package/orderedmap/v/2.1.1) | 2.1.1 | MIT |
 | [prosemirror-changeset](https://www.npmjs.com/package/prosemirror-changeset/v/2.4.6) | 2.4.6 | MIT |
@@ -510,7 +508,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ````
 
-#### @tiptap/core 3.35.1, @tiptap/extension-bold 3.35.1, @tiptap/extension-code 3.35.1, @tiptap/extension-code-block 3.35.1, @tiptap/extension-document 3.35.1, @tiptap/extension-heading 3.35.1, @tiptap/extension-horizontal-rule 3.35.1, @tiptap/extension-image 3.35.1, @tiptap/extension-italic 3.35.1, @tiptap/extension-link 3.35.1, @tiptap/extension-paragraph 3.35.1, @tiptap/extension-strike 3.35.1, @tiptap/extension-table 3.35.1, @tiptap/extension-text 3.35.1, @tiptap/extensions 3.35.1, @tiptap/pm 3.35.1, @tiptap/suggestion 3.35.1
+#### @tiptap/core 3.35.1, @tiptap/extension-bold 3.35.1, @tiptap/extension-code 3.35.1, @tiptap/extension-code-block 3.35.1, @tiptap/extension-document 3.35.1, @tiptap/extension-heading 3.35.1, @tiptap/extension-horizontal-rule 3.35.1, @tiptap/extension-image 3.35.1, @tiptap/extension-italic 3.35.1, @tiptap/extension-paragraph 3.35.1, @tiptap/extension-strike 3.35.1, @tiptap/extension-table 3.35.1, @tiptap/extension-text 3.35.1, @tiptap/extensions 3.35.1, @tiptap/pm 3.35.1, @tiptap/suggestion 3.35.1
 
 ````text
 MIT License
@@ -534,30 +532,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-````
-
-#### linkifyjs 4.4.0
-
-````text
-Copyright (c) 2024 Nick Frasser
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
 ````
 
 #### marked 18.3.0

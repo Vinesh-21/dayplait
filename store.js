@@ -689,36 +689,6 @@
     return out;
   }
 
-  function mdBlocks(text) {
-    var lines = (text || '').split('\n');
-    var out = [];
-    var i = 0;
-    while (i < lines.length) {
-      var ln = lines[i];
-      if (/^```/.test(ln)) {
-        var buf = [];
-        i++;
-        while (i < lines.length && !/^```/.test(lines[i])) { buf.push(lines[i]); i++; }
-        i++;
-        out.push({ kind: 'code', text: buf.join('\n') });
-        continue;
-      }
-      var h = /^(#{1,3}) (.+)$/.exec(ln);
-      var c = /^\s*[-*] \[( |x|X)\] (.*)$/.exec(ln);
-      var b = /^\s*[-*] (.*)$/.exec(ln);
-      var o = /^\s*(\d+)\. (.*)$/.exec(ln);
-      var q = /^> ?(.*)$/.exec(ln);
-      if (h) out.push({ kind: 'h' + h[1].length, segs: segs(h[2]) });
-      else if (c) out.push({ kind: 'check', checked: c[1] !== ' ', segs: segs(c[2]), line: i });
-      else if (b) out.push({ kind: 'li', segs: segs(b[1]) });
-      else if (o) out.push({ kind: 'oli', num: o[1], segs: segs(o[2]) });
-      else if (q) out.push({ kind: 'quote', segs: segs(q[1]) });
-      else if (ln.trim() !== '') out.push({ kind: 'p', segs: segs(ln) });
-      i++;
-    }
-    return out;
-  }
-
   function standup(d) {
     var tk = todayKey();
     var prevKeys = {};
@@ -839,6 +809,18 @@
     tip.style.top = box.top + box.height / 2 + 'px';
   }
 
+  /* a note's words as a person sees them, without formatting symbols (note-editor/markdown.mjs) */
+  function noteText(body) { return typeof window !== 'undefined' && window.WDNotes ? window.WDNotes.plain(body) : String(body || ''); }
+  /* opens a link from a note outside the app; resolves to { ok, reason } */
+  function openLink(address) {
+    var B = typeof window !== 'undefined' && window.TauriBridge;
+    return B ? B.openLink(address) : Promise.resolve({ ok: false, reason: 'failed' });
+  }
+  /* the theme's colours, for the element that holds a note */
+  function noteVars(t) {
+    return '--nt-ink:' + t.ink + ';--nt-body:' + t.body + ';--nt-muted:' + t.muted + ';--nt-line:' + t.line + ';--nt-hair:' + t.hair + ';--nt-chip:' + t.chip + ';--nt-card:' + t.cardBg + ';--nt-soft:' + t.soft + ';';
+  }
+
   /* values every page needs: the sidebar, and the quick capture and search dialog */
   function captureVals(self, d, t) {
     var cap = self.state.cap || { open: false, tab: 'capture', kind: 'doubt', text: '', to: '', task: '', learning: false, msg: '', q: '' };
@@ -861,7 +843,7 @@
         if ((x.text + ' ' + (x.answer || '') + ' ' + x.askedTo.join(' ')).toLowerCase().indexOf(q) >= 0) push('Doubt', x.text, (x.askedTo.join(', ') || 'Not asked yet') + ', ' + ageLabel(x.askedAt), x.task ? 'task' : 'doubts', x.task ? 'Task.dc.html' : 'Doubts.dc.html', x.task || x.id);
       });
       d.notes.forEach(function (n) {
-        if ((n.title + ' ' + n.body + ' ' + n.tags.join(' ')).toLowerCase().indexOf(q) >= 0) push('Note', n.title, n.tags.join(', '), 'notes', 'Notes.dc.html', n.id);
+        if ((n.title + ' ' + noteText(n.body) + ' ' + n.tags.join(' ')).toLowerCase().indexOf(q) >= 0) push('Note', n.title, n.tags.join(', '), 'notes', 'Notes.dc.html', n.id);
       });
       d.boards.forEach(function (b) {
         if ((b.name + ' ' + b.els.map(function (e) { return e.text; }).join(' ')).toLowerCase().indexOf(q) >= 0) push('Board', b.name, 'Canvas', 'canvas', 'Canvas.dc.html', b.id);
@@ -1152,10 +1134,17 @@
     } catch (e) {}
   }
   function hasFiles(e) { return !!(e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0); }
+  /* a web address dropped anywhere but into something being typed in would open it in place of the app */
+  function strayAddress(e) {
+    var types = (e.dataTransfer && e.dataTransfer.types) || [];
+    if (hasFiles(e) || Array.prototype.indexOf.call(types, 'text/uri-list') < 0) return false;
+    return !(e.target && e.target.closest && e.target.closest('input, textarea, [contenteditable="true"]'));
+  }
   /* Never let a dropped file navigate the app away. On pages other than the canvas, a dropped library is just stored. */
   try {
-    window.addEventListener('dragover', function (e) { if (hasFiles(e)) e.preventDefault(); });
+    window.addEventListener('dragover', function (e) { if (hasFiles(e) || strayAddress(e)) e.preventDefault(); });
     window.addEventListener('drop', function (e) {
+      if (strayAddress(e)) { e.preventDefault(); return; }
       if (!hasFiles(e)) return;
       e.preventDefault();
       if (e._wdHandled) return;
@@ -1174,7 +1163,7 @@
     dayKey: dayKey, todayKey: todayKey, addDays: addDays, keyToDate: keyToDate, fmtDay: fmtDay, fmtLong: fmtLong, fmtDateTime: fmtDateTime,
     ageDays: ageDays, ageLabel: ageLabel, weekStart: weekStart, clone: clone,
     setFocus: setFocus, takeFocus: takeFocus, navCollapsed: navCollapsed, setNavCollapsed: setNavCollapsed, people: people, setTaskStatus: setTaskStatus, removeTask: removeTask, weekStats: weekStats,
-    isBackup: isBackup, images: images, confirm: confirmDialog, flush: flush, status: status, recover: recover, snapshot: snapshot, noteEditorReady: noteEditorReady, segs: segs, mdBlocks: mdBlocks, standup: standup,
+    isBackup: isBackup, images: images, confirm: confirmDialog, flush: flush, status: status, recover: recover, snapshot: snapshot, noteEditorReady: noteEditorReady, noteText: noteText, noteVars: noteVars, openLink: openLink, segs: segs, standup: standup,
     exportMarkdown: exportMarkdown, download: download, taskDates: taskDates, TAG_BG: TAG_BG, askReason: askReason, libs: libs, toast: toast, reloadFromStorage: reloadFromStorage, resetAll: resetAll, copyText: copyText, captureVals: captureVals, replaceAll: replaceAll,
     exportNotesToFolder: function () {
       if (typeof window !== 'undefined' && window.TauriBridge && typeof window.TauriBridge.exportNotesToMarkdownFolder === 'function') {

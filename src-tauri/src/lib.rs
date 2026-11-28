@@ -4,6 +4,7 @@ use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 use tauri::{AppHandle, Manager};
+use tauri_plugin_opener::OpenerExt;
 
 const DATA_FILE: &str = "dayplait-data.json";
 const CONFIG_FILE: &str = "settings.json";
@@ -572,13 +573,147 @@ fn delete_library(app: AppHandle, name: String) -> Result<(), String> {
   Ok(())
 }
 
+/* ---------- links in notes ----------
+   Which addresses may be opened (specs/001-wysiwyg-note-editor/contracts/open-link.md). The page has
+   the same rule in note-editor/links.mjs; both are tested with tests/fixtures/links.json. */
+const LONGEST_LINK: usize = 2048;
+const MAIL_SETTINGS: [&str; 5] = ["to", "cc", "bcc", "subject", "body"];
+
+/// Spaces, control characters and characters that hide themselves or change the direction of text.
+fn is_hidden(c: char) -> bool {
+  matches!(c as u32,
+    0x0000..=0x0020 | 0x007f..=0x00a0 | 0x00ad | 0x034f | 0x0600..=0x0605 | 0x061c | 0x06dd | 0x070f | 0x0890 | 0x0891 | 0x08e2
+    | 0x115f | 0x1160 | 0x1680 | 0x180e | 0x2000..=0x200f | 0x2028..=0x202f | 0x205f..=0x2064 | 0x2066..=0x206f | 0x3000 | 0x3164
+    | 0xfeff | 0xffa0 | 0xfff9..=0xfffb | 0x110bd | 0x110cd | 0x13430..=0x1343f | 0x1bca0..=0x1bca3 | 0x1d173..=0x1d17a | 0xe0001 | 0xe0020..=0xe007f)
+}
+
+fn hex(b: u8) -> Option<u8> {
+  (b as char).to_digit(16).map(|d| d as u8)
+}
+
+/// Percent-decoding; None when a "%" is not followed by two hex digits or the result is not text.
+fn percent_decoded(text: &str) -> Option<String> {
+  let bytes = text.as_bytes();
+  let (mut out, mut i) = (Vec::with_capacity(bytes.len()), 0);
+  while i < bytes.len() {
+    if bytes[i] == b'%' {
+      let (a, b) = (hex(*bytes.get(i + 1)?)?, hex(*bytes.get(i + 2)?)?);
+      out.push(a * 16 + b);
+      i += 3;
+    } else {
+      out.push(bytes[i]);
+      i += 1;
+    }
+  }
+  String::from_utf8(out).ok()
+}
+
+/// No encoded control characters, apart from line breaks where they are allowed.
+fn no_encoded_controls(text: &str, line_breaks: bool) -> bool {
+  text.as_bytes().windows(3).all(|w| {
+    if w[0] != b'%' {
+      return true;
+    }
+    match (hex(w[1]), hex(w[2])) {
+      (Some(a), Some(b)) => {
+        let code = a * 16 + b;
+        !(code < 0x20 || code == 0x7f) || (line_breaks && (code == 0x0a || code == 0x0d))
+      }
+      _ => true,
+    }
+  })
+}
+
+fn mail_allowed(rest: &str) -> bool {
+  if rest.is_empty() {
+    return false;
+  }
+  let (to, query) = rest.split_once('?').unwrap_or((rest, ""));
+  no_encoded_controls(to, false)
+    && query.split('&').filter(|pair| !pair.is_empty()).all(|pair| {
+      let (name, value) = pair.split_once('=').unwrap_or((pair, ""));
+      match percent_decoded(name).map(|n| n.to_lowercase()) {
+        Some(n) => MAIL_SETTINGS.contains(&n.as_str()) && no_encoded_controls(value, n == "body"),
+        None => false,
+      }
+    })
+}
+
+fn web_allowed(rest: &str) -> bool {
+  let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+  // no user name or password, and nothing a browser would read differently from how it looks
+  if authority.is_empty() || authority.contains(['@', '\\', '%', '<', '>', '"', '{', '}', '|', '^', '`']) {
+    return false;
+  }
+  let (host, port) = if let Some(inside) = authority.strip_prefix('[') {
+    match inside.split_once(']') {
+      Some((address, after)) if !address.is_empty() && address.chars().all(|c| c.is_ascii_hexdigit() || c == ':' || c == '.') => {
+        match after.strip_prefix(':') {
+          Some(port) => (address, port),
+          None if after.is_empty() => (address, ""),
+          None => return false,
+        }
+      }
+      _ => return false,
+    }
+  } else {
+    let (host, port) = authority.split_once(':').unwrap_or((authority, ""));
+    if host.contains(['[', ']']) {
+      return false;
+    }
+    (host, port)
+  };
+  !host.is_empty() && (port.is_empty() || (port.chars().all(|c| c.is_ascii_digit()) && port.parse::<u32>().is_ok_and(|p| p <= 65535)))
+}
+
+/// Whether a link with this address may be opened.
+fn link_allowed(url: &str) -> bool {
+  if url.chars().count() > LONGEST_LINK || url.chars().any(is_hidden) {
+    return false;
+  }
+  let starts = |prefix: &str| url.get(..prefix.len()).is_some_and(|s| s.eq_ignore_ascii_case(prefix));
+  for prefix in ["http://", "https://"] {
+    if starts(prefix) {
+      return web_allowed(&url[prefix.len()..]);
+    }
+  }
+  starts("mailto:") && mail_allowed(&url["mailto:".len()..])
+}
+
+/// Opens a link from a note in the person's usual browser or mail application.
+#[tauri::command]
+fn open_link(app: AppHandle, url: String) -> Result<(), String> {
+  if !link_allowed(&url) {
+    return Err("refused".into());
+  }
+  app.opener().open_url(url, None::<&str>).map_err(|_| "failed".to_string())
+}
+
+/// Whether the window may show this address: only the app's own pages (the local server while developing).
+fn is_app_page(url: &tauri::Url, developing: bool) -> bool {
+  match (url.scheme(), url.host_str()) {
+    ("tauri", Some("localhost")) => true,
+    ("http" | "https", Some("tauri.localhost")) => true,
+    ("http", Some("localhost")) => developing && url.port() == Some(5173),
+    _ => false,
+  }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   tauri::Builder::default()
     .plugin(tauri_plugin_dialog::init())
+    // the page opens links only through open_link; the plugin adds no script and the page gets no permission
+    .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
+    // whatever is clicked or dropped, the window stays on the app's own pages
+    .plugin(
+      tauri::plugin::Builder::<tauri::Wry, ()>::new("stay-on-app-pages")
+        .on_navigation(|_, url| is_app_page(url, cfg!(debug_assertions)))
+        .build(),
+    )
     .invoke_handler(tauri::generate_handler![
       storage_info, read_data, write_data, set_storage_dir, save_text, save_base64, save_backup, list_backups, read_backup,
-      set_aside_data, save_image, read_image, list_libraries, save_library, delete_library
+      set_aside_data, save_image, read_image, list_libraries, save_library, delete_library, open_link
     ])
     .setup(|app| {
       if cfg!(debug_assertions) {
@@ -597,6 +732,36 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  /// The same table the browser version is tested with (tests/note-links.test.js).
+  #[test]
+  fn links_open_only_as_the_shared_table_says() {
+    let cases: Vec<serde_json::Value> = serde_json::from_str(include_str!("../../tests/fixtures/links.json")).unwrap();
+    assert!(cases.len() > 60);
+    for case in cases {
+      let mut url = case["url"].as_str().unwrap().to_string();
+      if let Some(length) = case["pad"].as_u64() {
+        url.push_str(&"a".repeat(length as usize - url.chars().count()));
+      }
+      assert_eq!(link_allowed(&url), case["opens"].as_bool().unwrap(), "{url:?}");
+    }
+  }
+
+  #[test]
+  fn the_window_only_goes_to_the_apps_own_pages() {
+    let ok = |u: &str, dev: bool| is_app_page(&tauri::Url::parse(u).unwrap(), dev);
+    assert!(ok("tauri://localhost/Notes.dc.html", false));
+    assert!(ok("http://tauri.localhost/Task.dc.html", false));
+    assert!(ok("https://tauri.localhost/index.html", false));
+    assert!(ok("http://localhost:5173/Notes.dc.html", true));
+    assert!(!ok("http://localhost:5173/Notes.dc.html", false));
+    assert!(!ok("https://example.com/", false));
+    assert!(!ok("http://tauri.localhost.example.com/", false));
+    assert!(!ok("http://localhost:8000/", true));
+    assert!(!ok("file:///etc/passwd", false));
+    assert!(!ok("data:text/html,x", false));
+    assert!(!ok("mailto:a@example.com", false));
+  }
 
   fn temp_dir(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("dayplait-test-{}-{name}", std::process::id()));

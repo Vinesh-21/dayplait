@@ -7,6 +7,7 @@
 ```text
 WDNotes.create(host, options) -> controller
 WDNotes.view(host, options)           static, formatted, used for notes not being edited
+WDNotes.forget(id)                    drops a note's editor and its history
 WDNotes.plain(body) -> text
 ```
 
@@ -24,13 +25,15 @@ WDNotes.plain(body) -> text
 
 | Controller | Behaviour |
 |---|---|
-| `setBody(body)` | if it differs from the last body saved by this editor, reload at once and close any Markdown view; nothing from before the reload is delivered afterwards |
+| `setBody(body)` | if it differs from the last body saved by this editor, reload at once, close any Markdown view and leave the editor without focus, so that keys still being typed write nothing; nothing from before the reload is delivered afterwards |
+| `setReadOnly(flag)` | stops or allows changes; an open Markdown view is applied before changes stop |
+| `body` | the stored text the editor last held |
 | `addFiles(files)` | add dropped pictures |
-| `focus()`, `destroy(forget)` | `destroy` closes an open Markdown view, keeping its text; with `forget` it also discards the history |
+| `focus(at)`, `destroy(forget)` | `destroy` closes an open Markdown view, keeping its text; with `forget` it also discards the history |
 
-`view` uses `id`, `body`, `onChange` (for ticking a to-do), `openNote`, `openTask`, `images`,
-`readOnly`, `notice` and `activate(files)`, which asks the page to make this note the editor and pass
-it the files.
+`view` uses `id`, `body`, `onChange` (for ticking a to-do), `openNote`, `openTask`, `openLink`,
+`images`, `readOnly`, `notice` and `activate(files)`, which asks the page to make this note the
+editor and pass it the files.
 
 History: the module keeps each note's undo history under `id` while the page stays open. `create`
 restores it when `body` is what that history last produced and otherwise starts afresh, so an
@@ -38,12 +41,13 @@ outside change discards it. A tick in a static note goes through that history, s
 once the note is being edited.
 
 The new-note box: its `onChange` keeps the text in the page, not in the data, until **Add note**.
-Whenever the page clears this draft, after **Add note** or on switching task, it calls
-`destroy(true)` and mounts a new editor.
+Whenever the page clears this draft, after **Add note** or on switching task, it forgets the
+draft's editor (`destroy(true)` or `WDNotes.forget`) and mounts a new one.
 
 Rules for hosts: a host element carries `data-note="<id>"`. Page templates reuse elements by
 position, so the page must remount when the id on a host changes. The page must not re-render
-anything inside a host.
+anything inside a host. A page passes a change made elsewhere to `setBody` as soon as it hears of
+it, before drawing itself again.
 
 ## Dropped files
 The app imports canvas libraries from any file dropped on a page unless the drop is marked as
@@ -61,7 +65,9 @@ the page opens Quick capture on any Ctrl/Cmd + K that reaches it.
 | Ctrl/Cmd + B, I | bold, italic |
 | Ctrl/Cmd + Shift + X | strikethrough |
 | Ctrl/Cmd + E | inline code |
-| Ctrl/Cmd + K | link card if text is selected or the cursor is in a link, and the event is stopped; otherwise left for Quick capture |
+| Ctrl/Cmd + K | if text is selected or the cursor is in a link, the link card or a field for a new link, and the event is stopped (selected text that cannot hold a link: nothing happens); otherwise left for Quick capture |
+| Alt + F10 | move to the selection toolbar; arrows, Home and End move along it, Escape or Tab return to the text |
+| Tab, Shift + Tab, arrows in the link card | move between its field and buttons |
 | Ctrl/Cmd + Z, Ctrl/Cmd + Shift + Z | undo, redo |
 | Ctrl/Cmd + Shift + V | paste as plain text |
 | Alt + Up, Alt + Down | move the block |
@@ -71,7 +77,7 @@ the page opens Quick capture on any Ctrl/Cmd + K that reaches it.
 | `/` | insert menu |
 | Menu key or Shift + F10 | block actions menu |
 | Ctrl/Cmd + Enter | in a Markdown view, apply it; with a note link or task reference selected, or the cursor in one inside a plain text block, open it; otherwise on a to-do item, tick or untick it, and in a code block or table, leave it for a new paragraph after it |
-| Escape | close the open menu, or leave the Markdown view and put back the earlier text |
+| Escape | close the open menu or link card, or leave the Markdown view and put back the earlier text |
 
 Tab leaves the editor when the cursor is not in a list or table, and so do Tab from the last table
 cell and Shift + Tab from the first, so keyboard users are not held.

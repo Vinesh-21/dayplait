@@ -206,3 +206,24 @@ test('the mark survives loading, and anything else in its place is dropped', () 
   assert.equal('noteEditor' in open({}).d, false);
 });
 
+/* ---------- search finds what a person sees (FR-025) ---------- */
+const searchNotes = async (body, q) => {
+  const { WD, window, d } = open({ notes: [note(body)] });
+  window.WDNotes = { plain: (await import('../note-editor/markdown.mjs')).plain };
+  const self = { state: { cap: { open: true, tab: 'search', kind: 'doubt', text: '', to: '', task: '', learning: false, msg: '', q } }, setState() {} };
+  return WD.captureVals(self, d, WD.theme(false)).results.filter((r) => r.kind === 'Note').length;
+};
+
+test('search finds a phrase with formatting inside it', async () => {
+  assert.equal(await searchNotes('the **quick** `brown` [fox](https://example.com) jumps', 'quick brown fox jumps'), 1);
+  assert.equal(await searchNotes('- [ ] water [[Seed list]] today', 'water seed list today'), 1);
+  assert.equal(await searchNotes('| a | **big** deal |\n|---|---|', 'big deal'), 1);
+});
+
+test('search does not match formatting symbols', async () => {
+  assert.equal(await searchNotes('# Title\n- [x] done **now**', '**'), 0);
+  assert.equal(await searchNotes('# Title\n- [x] done', '[x]'), 0);
+  assert.equal(await searchNotes('[page](https://example.com/zebra)', 'zebra'), 0);
+  assert.equal(await searchNotes('a literal \\*star\\* here', 'literal *star* here'), 1);
+});
+

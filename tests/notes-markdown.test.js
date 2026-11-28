@@ -327,6 +327,107 @@ test('bold holding an asterisk, and code holding a backtick, survive saving', ()
   }
 });
 
+/* the Markdown view as the editor uses it: open, type, apply, then Undo */
+function viewOnce(memory, blocks, index, typed) {
+  const view = md.openBlock(blocks, memory, index);
+  const body = md.replace(view.base, view.sid, typed, view.count);
+  return { view, body, next: md.applyBlock(memory, blocks, view, body) };
+}
+
+test('after a Markdown view is applied the typed text is kept exactly, and Undo restores the old text', () => {
+  const body = '# Title\n\n*  keep   spacing\n- [ ] task\n\nlast\n';
+  const memory = md.remember(body), blocks = md.read(body);
+  const { view, body: typedBody, next } = viewOnce(memory, blocks, 1, '## Now a heading\n-   and an item');
+  assert.equal(view.text, '*  keep   spacing');
+  assert.equal(typedBody, '# Title\n\n## Now a heading\n-   and an item\n- [ ] task\n\nlast\n');
+  assert.equal(md.write(next, memory).body, typedBody);
+  assert.equal(md.write(blocks, memory).body, body); // Undo puts the earlier blocks back
+  assert.equal(md.write(next, memory).body, typedBody); // and Redo the later ones
+});
+
+test('Markdown view: a block changed since loading shows its stored form, and Undo steps back through both', () => {
+  const body = 'one\n*  two\n', memory = md.remember(body), loaded = md.read(body);
+  const edited = loaded.slice(); setText(edited, 1, 'TWO');
+  const { view, body: typedBody, next } = viewOnce(memory, edited, 0, 'ONE  ');
+  assert.equal(view.base, 'one\n* TWO\n');
+  assert.equal(md.write(next, memory).body, typedBody);
+  assert.equal(md.write(edited, memory).body, 'one\n* TWO\n');
+  assert.equal(md.write(loaded, memory).body, body);
+});
+
+test('Markdown view: random blocks, random typing', () => {
+  let runs = 0, afresh = 0;
+  for (let i = 0; i < 6000; i++) {
+    const body = randomBody(), memory = md.remember(body);
+    let blocks = md.read(body);
+    if (rnd(2)) { const f = newBlock(); blocks = blocks.slice(); blocks.splice(rnd(blocks.length + 1), 0, f); }
+    const solid = blocks.map((b, k) => md.isEmpty(b) ? -1 : k).filter((k) => k >= 0);
+    if (!solid.length) continue;
+    const index = pick(solid), current = md.write(blocks, memory).body;
+    const typed = rnd(6) ? Array.from({ length: 1 + rnd(3) }, () => pick(LINES)).join('\n') : '';
+    const { view, body: after, next } = viewOnce(memory, blocks, index, typed);
+    runs++;
+    assert.equal(view.base, current);
+    if (!next) { afresh++; continue; }
+    const why = JSON.stringify({ body, index, typed, after, blocks: blocks.map(show) });
+    const saved = md.write(next, memory).body;
+    // only text that joins its neighbours into another block, such as a table, may be written differently
+    if (!(typed + body).includes('|')) assert.equal(saved, after, why);
+    assert.equal(md.write(blocks, memory).body, current, why);
+  }
+  assert.ok(afresh < runs / 100, `${afresh} of ${runs} views had to load the note afresh`);
+});
+
+test('no line with characters in it reads as empty, or is dropped when saved', () => {
+  const lines = ['[](https://x.test)', '[]()', '[ ](/)', '** **', '` `', '~~ ~~', '- [](/)', '# [](/)', '> []()', '| [](/) |'];
+  for (const line of lines) {
+    const blocks = md.read(line);
+    assert.ok(blocks.length === 1 && !md.isEmpty(blocks[0]), line);
+    const again = blocks.map((b) => { const c = Object.assign({}, b); delete c.sid; return c; });
+    const out = md.write(again, '');
+    assert.ok(md.same(blocks[0], md.read(out.body)[0]), `${line} -> ${out.body}`);
+    assert.equal(edit(line + '\nend', (b) => setText(b, b.length - 1, 'x')).body, line + (line.startsWith('|') ? '\nx' : '\nx'));
+  }
+});
+
+test('a link with no words stays visible inside a longer line', () => {
+  assert.deepEqual(shown('see [](https://x.test) here'), ['p| see [](https://x.test) here']);
+});
+
+/* One memory, many changes: every earlier state must still be saved as it was, so Undo is exact. */
+test('after any run of edits and Markdown views, every earlier state saves as it did', () => {
+  for (let i = 0; i < 2500; i++) {
+    const body = randomBody(), memory = md.remember(body);
+    let blocks = md.read(body);
+    const states = [[blocks, md.write(blocks, memory).body]];
+    for (let step = 0; step < 7; step++) {
+      const solid = blocks.map((b, k) => md.isEmpty(b) ? -1 : k).filter((k) => k >= 0);
+      const op = solid.length ? pick(['view', 'view', 'view', 'delete', 'insert', 'move', 'change']) : 'insert';
+      let next = blocks.slice();
+      if (op === 'view') {
+        const typed = rnd(4) ? Array.from({ length: 1 + rnd(3) }, () => pick(LINES)).join('\n') : '';
+        const done = viewOnce(memory, blocks, pick(solid), typed);
+        if (!done.next) break;
+        next = done.next;
+      } else if (op === 'delete') next.splice(pick(solid), 1);
+      else if (op === 'insert') next.splice(rnd(next.length + 1), 0, newBlock());
+      else if (op === 'move') { const [m] = next.splice(pick(solid), 1); next.splice(rnd(next.length + 1), 0, m); }
+      else { const at = pick(solid); next[at] = Object.assign(newBlock(), { sid: next[at].sid }); }
+      blocks = next;
+      states.push([blocks, md.write(blocks, memory).body]);
+    }
+    states.forEach(([state, was], k) => assert.equal(md.write(state, memory).body, was, JSON.stringify({ body, step: k, blocks: state.map(show) })));
+  }
+});
+
+test('ticking a to-do changes only its mark', () => {
+  const tick = (body, i, checked) => edit(body, (b) => { b[i] = Object.assign({}, b[i], { checked }); });
+  assert.equal(tick('* [ ] water  __now__ <b>  \nend', 0, true).body, '* [x] water  __now__ <b>  \nend');
+  assert.equal(tick('  - [X] a\r\nb', 0, false).body, '  - [ ] a\r\nb');
+  assert.equal(tick('- [ ] [ ] twice', 0, true).body, '- [x] [ ] twice');
+  assert.deepEqual(tick('- [ ] a', 0, true).fellBack, []);
+});
+
 test('links inside plain text lines can be found', () => {
   assert.deepEqual(md.plainLinks('#### see [[Plan]] and #TASK-101, `[[no]]` **[[yes]]** http://x.test/#TASK-2'), [
     { from: 9, to: 17, noteLink: 'Plan' }, { from: 22, to: 31, taskRef: 'TASK-101' }, { from: 44, to: 51, noteLink: 'yes' }]);

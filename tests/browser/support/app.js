@@ -32,7 +32,12 @@ function pagePolicy(html) {
 }
 
 /* the desktop commands the shared stand-in does not cover */
-function otherCommand(command) {
+function otherCommand(command, args, app) {
+  if (command === 'open_link') {
+    app.opened.push(args.url);
+    if (app.failOpen) throw new Error('failed');
+    return null;
+  }
   if (command === 'list_libraries' || command === 'list_backups') return [];
   if (command === 'save_library' || command === 'delete_library') return null;
   if (command === 'save_text' || command === 'save_base64') return '/data/Exports/file';
@@ -44,6 +49,8 @@ class App {
     this.page = page;
     this.disk = null;
     this.problems = [];
+    this.opened = [];
+    this.failOpen = false;
   }
 
   async prepare() {
@@ -76,7 +83,7 @@ class App {
     this.disk = backend({ file: file ? JSON.stringify(file) : null });
     await this.page.exposeFunction('__wdCommand', async (command, args) => {
       try {
-        const other = otherCommand(command);
+        const other = otherCommand(command, args, this);
         if (other !== undefined) return { value: other };
         const value = await this.disk.invoke(command, args || {});
         if (command === 'read_image') return { bytes: Buffer.from(value).toString('base64') };

@@ -8,7 +8,10 @@ Implemented in `note-editor/markdown.mjs`: pure functions with no DOM, testable 
 |---|---|
 | `split(body)` | `{ segments, tail }` |
 | `read(body)` | block descriptions for the editor, one per segment, plus empty paragraphs |
-| `write(blocks, original)` | `{ body, fellBack }`: the new body, and the positions of blocks stored as plain text (rule 7) |
+| `remember(body)` | what an editor keeps about stored text: each block's own text and the spacing seen between blocks |
+| `write(blocks, original)` | `{ body, fellBack }`: the new body, and the positions of blocks stored as plain text (rule 7). `original` is a body or what `remember` returned |
+| `openBlock(blocks, memory, index)` | the Markdown view of one block: the body as stored now, and that block's text |
+| `applyBlock(memory, blocks, view, body)` | the blocks after a view is applied, remembering the typed text and changing nothing remembered earlier |
 | `replace(body, sid, typed)` | the body with one block's text replaced by Markdown view text (rules 8 and 9) |
 | `inline(line)` | the formatted pieces of one line |
 | `plainLinks(text)` | where the note links and task references are in a plain text block |
@@ -60,7 +63,8 @@ them, even where standard Markdown would not: reading left to right, the earlies
 Inside inline code and note links everything is literal; the text inside bold is read again. These
 matches must not break a web link or italic text around them, and one inside a web address is part
 of the address. A backslash escaping the opening mark keeps it literal. Everything else follows
-standard Markdown.
+standard Markdown. A link with no words or no address stays as written, and a line with characters
+in it never reads as an empty line.
 
 Writing uses `**` and `*` where they read back correctly, and otherwise `__`, `_` or a different
 nesting around a link. A link's title is kept. Markdown cannot express some combinations, mainly

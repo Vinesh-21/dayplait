@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test tests/storage.test.js tests/data.test.js tests/canvas.test.js tests/runtime.test.js tests/images.test.js tests/arrows.test.js tests/notes-markdown.test.js",
+    "test": "node --test tests/storage.test.js tests/data.test.js tests/canvas.test.js tests/runtime.test.js tests/images.test.js tests/arrows.test.js tests/notes-markdown.test.js tests/notes-schema.test.js tests/note-links.test.js",
     "test:browser": "playwright test",
     "tauri": "tauri",
     "tauri:build": "PATH=\"$HOME/.cargo/bin:$PATH\" tauri build && mkdir -p src-tauri/target/release/bundle/dmg && hdiutil create -volname Dayplait -srcfolder src-tauri/target/release/bundle/macos/Dayplait.app -ov -format UDZO \"src-tauri/target/release/bundle/dmg/Dayplait_${npm_package_version}_$(uname -m).dmg\""
@@ -28,7 +28,6 @@
     "@tiptap/extension-horizontal-rule": "3.35.1",
     "@tiptap/extension-image": "3.35.1",
     "@tiptap/extension-italic": "3.35.1",
-    "@tiptap/extension-link": "3.35.1",
     "@tiptap/extension-paragraph": "3.35.1",
     "@tiptap/extension-strike": "3.35.1",
     "@tiptap/extension-table": "3.35.1",

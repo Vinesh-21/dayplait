@@ -81,7 +81,7 @@ events only, and it requires collaboration packages), any TipTap Pro or paid pac
 
 Resolved on 2026-11-28 in a clean folder. Versions are pinned exactly.
 
-### Shipped in the app: JavaScript (38 packages, all MIT)
+### Shipped in the app: JavaScript (36 packages, all MIT)
 
 | Package | Version | Licence | Why |
 |---|---|---|---|
@@ -89,7 +89,7 @@ Resolved on 2026-11-28 in a clean folder. Versions are pinned exactly.
 | @tiptap/pm | 3.35.1 | MIT | ProseMirror bundle |
 | @tiptap/extension-document, -paragraph, -text, -heading | 3.35.1 | MIT | blocks |
 | @tiptap/extension-code-block, -horizontal-rule, -table, -image | 3.35.1 | MIT | blocks |
-| @tiptap/extension-bold, -italic, -strike, -code, -link | 3.35.1 | MIT | text formats |
+| @tiptap/extension-bold, -italic, -strike, -code | 3.35.1 | MIT | text formats |
 | @tiptap/extensions | 3.35.1 | MIT | undo, placeholder, cursors |
 | @tiptap/suggestion | 3.35.1 | MIT | `/` menu and link pickers |
 | marked | 18.3.0 | MIT | inline Markdown reading |
@@ -101,16 +101,18 @@ Transitive, all MIT:
 |---|---|---|---|
 | @floating-ui/core | 1.8.0 | prosemirror-keymap | 1.2.3 |
 | @floating-ui/utils | 0.2.12 | prosemirror-model | 1.25.13 |
-| linkifyjs | 4.4.0 | prosemirror-schema-list | 1.6.1 |
-| orderedmap | 2.1.1 | prosemirror-state | 1.4.4 |
-| prosemirror-changeset | 2.4.6 | prosemirror-tables | 1.8.5 |
-| prosemirror-commands | 1.7.2 | prosemirror-transform | 1.12.7 |
-| prosemirror-dropcursor | 1.8.4 | prosemirror-view | 1.44.0 |
-| prosemirror-gapcursor | 1.4.1 | rope-sequence | 1.3.4 |
-| prosemirror-history | 1.5.2 | w3c-keyname | 2.2.8 |
-| prosemirror-inputrules | 1.7.0 | | |
+| orderedmap | 2.1.1 | prosemirror-schema-list | 1.6.1 |
+| prosemirror-changeset | 2.4.6 | prosemirror-state | 1.4.4 |
+| prosemirror-commands | 1.7.2 | prosemirror-tables | 1.8.5 |
+| prosemirror-dropcursor | 1.8.4 | prosemirror-transform | 1.12.7 |
+| prosemirror-gapcursor | 1.4.1 | prosemirror-view | 1.44.0 |
+| prosemirror-history | 1.5.2 | rope-sequence | 1.3.4 |
+| prosemirror-inputrules | 1.7.0 | w3c-keyname | 2.2.8 |
 
 Measured bundle: 501 KB minified, 159 KB gzip, built for Safari 13.
+
+Web links use the editor's own mark, so that they are drawn without an address a click could
+follow (see [contracts/open-link.md](contracts/open-link.md)); Tiptap's link extension is not used.
 
 ### Shipped in the app: Rust (3 new crates for macOS and Windows)
 
@@ -243,7 +245,8 @@ note-editor/                 NEW  ES modules, bundled by Vite
 ├── markdown.mjs                  conversion and plain text; no DOM
 ├── index.mjs                     window.WDNotes: create, view
 ├── schema.mjs                    blocks, marks, keymaps, typing shortcuts
-├── menus.mjs                     insert menu, toolbar, actions menu, link card
+├── menus.mjs                     insert menu, actions menu
+├── toolbar.mjs                   selection toolbar, link card
 ├── blocks.mjs                    handle, dragging, picture resizing, Markdown view
 ├── clipboard.mjs                 paste and copy
 ├── links.mjs                     which web and email addresses may open
@@ -265,6 +268,7 @@ scripts/third_party_notices.py    list all shipped packages; fail if one is miss
 scripts/check-licences.py    NEW  fail on a licence outside constitution V
 scripts/check-notes.mjs      NEW  local, read-only round-trip check of a data file
 tests/notes-markdown.test.js NEW
+tests/notes-schema.test.js   NEW  notes pass through the editor's document unchanged
 tests/note-links.test.js     NEW
 tests/fixtures/              NEW  invented notes, paste samples, link table, old preview parser
 tests/browser/               NEW  Playwright

@@ -88,7 +88,7 @@ Validation:
 |---|---|
 | Live editor | at most one per page |
 | History per note | while the page stays open; discarded when an outside change reloads the note (FR-032) |
-| Segments of the loaded body | until reload |
+| Segments of the loaded body | and of applied Markdown views, until reload; never overwritten, so that Undo is exact |
 | Last saved body | to tell the app's own save from an outside change |
 | Text before the Markdown view | until the view closes; Escape or Cancel puts it back |
 

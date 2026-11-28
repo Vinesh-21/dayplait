@@ -269,6 +269,8 @@ function readInline(source, marks) {
         if (t.raw.startsWith('~~')) walk(t.tokens, Object.assign({}, m, { strike: true }));
         else { literal('~', m); walk(t.tokens, m); literal('~', m); }
       } else if (t.type === 'codespan') literal(original(t.text), Object.assign({}, m, { code: true }));
+      /* a link with nothing to show, or nowhere to lead, stays as written */
+      else if (t.type === 'link' && (!(t.text || '').trim() || !original(t.href).trim())) emit(t.raw, m);
       else if (t.type === 'link') {
         const bare = !t.raw.startsWith('[') && !t.raw.startsWith('<');
         if (bare && /^mailto:/i.test(t.href)) { emit(t.raw, m); continue; }
@@ -300,6 +302,8 @@ export function inline(source) {
   let nodes = cache.get(source);
   if (!nodes) {
     nodes = readInline(source, {});
+    /* a line with characters in it never reads as nothing: it shows them as they are */
+    if (source.trim() && !nodes.some((n) => !isText(n) || n.text.trim())) nodes = [{ text: source }];
     if (cache.size > 4000) cache.clear();
     cache.set(source, nodes);
   }
@@ -512,6 +516,29 @@ function standardForm(b, eol) {
   return null;
 }
 
+/* ---------- what is remembered about stored text ---------- */
+const START = '^', END = '$';
+const between = (a, b) => a + '>' + b;
+
+/**
+ * Remembers a body: the stored text of each block by its number, and the spacing seen between two
+ * blocks. An editor keeps this for as long as a note is open, so that Undo finds the old text again.
+ */
+export function remember(body) {
+  const text = String(body || '');
+  const memory = { body: text, pieces: new Map(), gaps: new Map(), tails: new Map(), eol: commonEnding(text), ends: text.endsWith('\n'), next: 1 };
+  const { segments, tail } = split(text);
+  segments.forEach((s, i) => {
+    memory.pieces.set(s.sid, { raw: s.raw, node: s.node });
+    memory.gaps.set(between(i ? segments[i - 1].sid : START, s.sid), s.gap);
+  });
+  if (segments.length) memory.tails.set(between(segments[segments.length - 1].sid, END), { tail, ends: memory.ends });
+  memory.tail = tail;
+  memory.count = segments.length;
+  memory.next = segments.length + 1;
+  return memory;
+}
+
 /* ---------- writing a note ---------- */
 function commonEnding(body) {
   const crlf = (body.match(/\r\n/g) || []).length;
@@ -537,25 +564,22 @@ function indentFor(depth, above) {
   return parent.indent + (parent.indent.includes('\t') ? '\t' : ' '.repeat(parent.markerWidth));
 }
 
-function assemble(blocks, original, plainly, spaced) {
-  const body = String(original || '');
-  const { segments, tail } = split(body);
-  const eol = commonEnding(body);
-  const bySid = new Map(segments.map((s, index) => [s.sid, Object.assign({ index }, s)]));
+function assemble(blocks, memory, plainly, spaced) {
+  const { eol, tail } = memory;
   const used = new Set();
 
   const items = [];
   let empties = 0;
   blocks.forEach((block, at) => {
     if (isEmpty(block)) { empties++; return; }
-    const segment = block.sid !== undefined && !used.has(block.sid) ? bySid.get(block.sid) : undefined;
+    const segment = block.sid !== undefined && !used.has(block.sid) ? memory.pieces.get(block.sid) : undefined;
     if (segment) used.add(block.sid);
-    items.push({ block, at, before: empties, segment, kept: !!segment && !plainly.has(at) && untouched(block, bySid.get(block.sid).node) });
+    items.push({ block, at, before: empties, segment, sid: segment ? block.sid : null, kept: !!segment && !plainly.has(at) && untouched(block, segment.node) });
     empties = 0;
   });
 
   if (!items.length) {
-    if (!segments.length && (empties === countLines(tail) || (!tail && empties <= 1))) return { out: body, pieces: [], trailing: empties };
+    if (!memory.count && (empties === countLines(tail) || (!tail && empties <= 1))) return { out: memory.body, pieces: [], trailing: empties };
     return { out: empties > 1 ? eol.repeat(empties) : '', pieces: [], trailing: empties };
   }
 
@@ -568,7 +592,9 @@ function assemble(blocks, original, plainly, spaced) {
     let block = item.block;
     const previous = items[i - 1];
     const followed = i < items.length - 1 || empties > 0;
-    const stayed = !!segment && (i === 0 ? segment.index === 0 : !!previous.segment && segment.index === previous.segment.index + 1);
+    /* the spacing seen before between these two, if they have been neighbours */
+    const seenGap = item.sid && (i === 0 || previous.sid) ? memory.gaps.get(between(i === 0 ? START : previous.sid, item.sid)) : undefined;
+    const stayed = seenGap !== undefined;
     const own = segment && /\r?\n$/.exec(segment.raw);
     const ending = own ? own[0] : eol;
 
@@ -590,9 +616,15 @@ function assemble(blocks, original, plainly, spaced) {
       if (!reads || orphan) block.indent = indentFor(depth, list);
     }
 
+    /* a to-do that was only ticked or unticked changes only its mark, as the old preview did */
+    const ticked = !item.kept && !plainly.has(item.at) && !!segment && block.type === 'item' && block.kind === 'todo' && segment.node.kind === 'todo'
+      && untouched(Object.assign({}, item.block, { checked: segment.node.checked }), segment.node);
+    if (ticked) item.kept = true;
+
     let text;
     if (item.kept) {
       text = segment.raw.replace(/\r?\n$/, '');
+      if (ticked) text = text.replace(/^(\s*[-*] )\[[ xX]\]/, (all, start) => `${start}[${block.checked ? 'x' : ' '}]`);
       if (block.type === 'item' && block.indent !== item.block.indent) text = block.indent + text.replace(/^\s*/, '');
     } else {
       /* a changed code block keeps its own line endings */
@@ -603,20 +635,22 @@ function assemble(blocks, original, plainly, spaced) {
 
     /* the space before it */
     let gap;
-    if (i === 0) gap = stayed && item.before === countLines(segment.gap) ? segment.gap : eol.repeat(item.before);
-    else if (stayed && item.before === emptiesBetween(segment.gap)) {
-      gap = segment.gap;
-      const touched = !item.kept || !previous.kept;
-      if (touched && !gap && block.type === 'divider') gap = eol;
+    if (i === 0) gap = stayed && item.before === countLines(seenGap) ? seenGap : eol.repeat(item.before);
+    else if (stayed && item.before === emptiesBetween(seenGap)) {
+      gap = seenGap;
+      /* a block that became another kind is set apart, so other Markdown readers keep it so */
+      const retyped = (x, b) => x.segment && x.segment.node.type !== 'plain' && x.segment.node.type !== b.type;
+      if (!countLines(gap) && !(block.type === 'item' && previous.block.type === 'item') && (retyped(item, block) || retyped(previous, previous.block))) gap = eol;
     } else if (item.before === 0) gap = block.type === 'item' && previous.block.type === 'item' ? '' : eol;
     else gap = eol.repeat(item.before + 1);
 
     if (i && spaced.has(item.at) && isBlank(gap) && !countLines(gap)) gap = eol;
 
     if (followed) { const fence = missingFence(text); if (fence) text += eol + fence; }
-    const terminator = followed || body.endsWith('\n') ? ending : '';
+    const known = item.sid ? memory.tails.get(between(item.sid, END)) : undefined;
+    const terminator = followed || (known ? known.ends : memory.ends) ? ending : '';
     out += gap + text + terminator;
-    pieces.push({ item, block, text, tight: i > 0 && !countLines(gap) });
+    pieces.push({ item, block, text, start: out.length - terminator.length - text.length, tight: i > 0 && !countLines(gap) });
 
     if (block.type === 'item' && !plainly.has(item.at)) {
       const indent = /^\s*/.exec(text)[0];
@@ -626,8 +660,8 @@ function assemble(blocks, original, plainly, spaced) {
   });
 
   const last = items[items.length - 1];
-  const atEnd = last.segment && last.segment.index === segments.length - 1;
-  out += atEnd && empties === countLines(tail) ? tail : eol.repeat(empties);
+  const known = last.sid ? memory.tails.get(between(last.sid, END)) : undefined;
+  out += known && empties === countLines(known.tail) ? known.tail : eol.repeat(empties);
   return { out, pieces, trailing: empties };
 }
 
@@ -652,19 +686,21 @@ function firstDifference(out, pieces) {
 }
 
 /**
- * The new stored text for the editor's blocks. Blocks that did not change keep their stored text.
+ * The new stored text for the editor's blocks. `original` is the loaded body, or what `remember`
+ * returned for it. Blocks that did not change keep their stored text.
  * Returns { body, fellBack }: `fellBack` lists the positions of blocks that could not be stored as
  * shown and were stored as plain characters instead.
  */
 export function write(blocks, original) {
-  const body = String(original || '');
+  const memory = original && typeof original === 'object' ? original : remember(original);
   const plainly = new Set(), spaced = new Set();
   for (let attempt = 0; ; attempt++) {
-    const { out, pieces } = assemble(blocks, body, plainly, spaced);
-    if (out === body) return { body: out, fellBack: [...plainly].sort((a, b) => a - b) };
+    const { out, pieces } = assemble(blocks, memory, plainly, spaced);
+    const result = () => ({ body: out, fellBack: [...plainly].sort((a, b) => a - b), pieces });
+    if (out === memory.body) return result();
     pieces.forEach((p) => { p.written = plainly.has(p.item.at); });
     const at = firstDifference(out, pieces);
-    if (at < 0) return { body: out, fellBack: [...plainly].sort((a, b) => a - b) };
+    if (at < 0) return result();
     /* first try keeping the block apart from its neighbours */
     const k = pieces.findIndex((p) => p.item.at === at);
     const close = [pieces[k], pieces[k + 1]].filter((p) => p && p.tight && !spaced.has(p.item.at));
@@ -672,25 +708,32 @@ export function write(blocks, original) {
     if (!plainly.has(at)) { plainly.add(at); continue; }
     /* already plain and still not as expected: store every changed block as characters */
     const rest = pieces.filter((p) => !p.item.kept && p.block.type !== 'plain' && !plainly.has(p.item.at));
-    if (!rest.length || attempt > blocks.length * 3) return { body: out, fellBack: [...plainly].sort((a, b) => a - b) };
+    if (!rest.length || attempt > blocks.length * 3) return result();
     rest.forEach((p) => plainly.add(p.item.at));
   }
 }
 
-/** The body with one block's text replaced by what was typed in its Markdown view. */
-export function replace(body, sid, typed) {
+/** The body with one block's text replaced by what was typed in its Markdown view. `count` is the
+    number of stored blocks the text stands for, normally one. */
+export function replace(body, sid, typed, count = 1) {
   const { segments, tail } = split(body);
   const index = segments.findIndex((s) => s.sid === sid);
   if (index < 0) return String(body || '');
   const eol = commonEnding(String(body || ''));
   const parts = segments.map((s) => ({ gap: s.gap, raw: s.raw }));
+  if (count > 1) {
+    const run = parts.splice(index, count);
+    parts.splice(index, 0, { gap: run[0].gap, raw: run.map((p, i) => (i ? p.gap : '') + p.raw).join('') });
+    segments.splice(index + 1, count - 1);
+    segments[index] = { sid, raw: parts[index].raw };
+  }
   let text = String(typed || '').replace(/\r?\n/g, eol);
-  if (!text) {
+  if (!text.trim()) {
     /* an emptied block is removed, along with one of the blank lines that set it apart */
     const [gone] = parts.splice(index, 1);
     if (index < parts.length) parts[index].gap = index ? parts[index].gap || gone.gap : gone.gap;
-    else if (!parts.length) return tail;
-    else if (!tail && !parts[parts.length - 1].raw.length) return '';
+    /* nothing left: a single empty line and an empty note are the same */
+    else if (!parts.length) return countLines(tail) > 1 ? eol.repeat(countLines(tail)) : '';
     let out = parts.map((p) => p.gap + p.raw).join('') + tail;
     if (index === parts.length && !String(body).endsWith('\n')) out = out.replace(/\r?\n$/, '');
     return out;
@@ -705,6 +748,83 @@ export function replace(body, sid, typed) {
   if (!text.endsWith(eol) && (followed || ownEnding)) text += ownEnding ? ownEnding[0] : eol;
   parts[index].raw = text;
   return parts.map((p) => p.gap + p.raw).join('') + tail;
+}
+
+/**
+ * Opens the Markdown view of the block at `index`: the whole body as it is stored now, which of its
+ * stored blocks stand for that block, and their text. Null for an empty line.
+ */
+export function openBlock(blocks, memory, index) {
+  const { body, pieces } = write(blocks, memory);
+  const piece = pieces.find((p) => p.item.at === index);
+  if (!piece) return null;
+  const { segments } = split(body);
+  let offset = 0, first = -1, count = 0;
+  segments.forEach((s, i) => {
+    offset += s.gap.length;
+    if (offset >= piece.start && offset < piece.start + piece.text.length) { if (first < 0) first = i; count++; }
+    offset += s.raw.length;
+  });
+  if (first < 0) return null;
+  return { base: body, sid: segments[first].sid, count, index, text: piece.text.replace(/\r\n/g, '\n') };
+}
+
+/**
+ * The editor's blocks after a Markdown view is applied: the block it showed is replaced by what the
+ * new body holds in its place. Every block is remembered as it is now stored, so the typed text is
+ * kept exactly, while what was remembered before stays for Undo. Returns null when the two cannot be
+ * matched up, in which case the editor loads the new body afresh.
+ */
+export function applyBlock(memory, blocks, view, body) {
+  const before = split(view.base).segments.length, after = split(body).segments;
+  const first = view.sid - 1, added = after.length - (before - view.count);
+  const others = blocks.map((b, i) => ({ b, i })).filter((x) => x.i !== view.index && !isEmpty(x.b));
+  const above = others.filter((x) => x.i < view.index), below = others.filter((x) => x.i > view.index);
+  if (added < 0 || above.length !== first || above.length + below.length + added !== after.length) return null;
+  const result = [];
+  const numbers = [];
+  const started = memory.next; /* numbers from here on are new, so nothing was remembered about them */
+  const empties = (n) => { for (let i = 0; i < n; i++) result.push(emptyParagraph()); };
+  after.forEach((segment, i) => {
+    empties(i ? emptiesBetween(segment.gap) : countLines(segment.gap));
+    const kept = i < first ? above[i].b : i >= first + added ? below[i - first - added].b : null;
+    /* what is stored wins: typed text may change how a neighbour reads, such as a list item's depth */
+    const unchanged = kept && same(kept, segment.node);
+    let block = unchanged ? kept : segment.node;
+    const old = unchanged && kept.sid !== undefined && !numbers.includes(kept.sid) ? memory.pieces.get(kept.sid) : undefined;
+    let sid = old && untouched(kept, old.node) && old.raw.replace(/\r?\n$/, '') === segment.raw.replace(/\r?\n$/, '') ? kept.sid : null;
+    if (sid === null) {
+      sid = memory.next++;
+      block = Object.assign({}, block, { sid });
+      memory.pieces.set(sid, { raw: segment.raw, node: block });
+    }
+    numbers.push(sid);
+    result.push(block);
+  });
+  const { tail } = split(body);
+  empties(countLines(tail));
+  /* nothing is changed or added about blocks that had a number already, or Undo could not return to
+     an earlier state exactly: wherever something new has to be remembered, the block gets a new number */
+  const renumber = (i) => {
+    const k = result.findIndex((b) => b.sid === numbers[i]);
+    const sid = memory.next++;
+    result[k] = Object.assign({}, result[k], { sid });
+    memory.pieces.set(sid, { raw: after[i].raw, node: result[k] });
+    numbers[i] = sid;
+  };
+  const ending = { tail, ends: body.endsWith('\n') };
+  after.forEach((segment, i) => {
+    const previous = i ? numbers[i - 1] : START;
+    const isNew = () => numbers[i] >= started || previous >= started;
+    if (!isNew() && memory.gaps.get(between(previous, numbers[i])) !== segment.gap) renumber(i);
+    if (i === after.length - 1 && numbers[i] < started) {
+      const known = memory.tails.get(between(numbers[i], END));
+      if (!known || known.tail !== ending.tail || known.ends !== ending.ends) renumber(i);
+    }
+    if (isNew()) memory.gaps.set(between(previous, numbers[i]), segment.gap);
+  });
+  if (after.length && numbers[numbers.length - 1] >= started) memory.tails.set(between(numbers[numbers.length - 1], END), ending);
+  return result;
 }
 
 /* ---------- derived values ---------- */

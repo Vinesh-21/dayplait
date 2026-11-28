@@ -7,6 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" type="image/svg+xml" href="./app-icon.svg">
 <link rel="stylesheet" href="./responsive.css">
+<link rel="stylesheet" href="./note-editor.css">
 <title>Dayplait: Notes</title>
 <script src="./_runtime/react.js"></script>
 <script src="./_runtime/react-dom.js"></script>
@@ -14,6 +15,7 @@
 <script type="module" src="./tauri-bridge.js"></script>
 <script src="./store.js"></script>
 <script type="module" src="./note-editor/markdown.mjs"></script>
+<script type="module" src="./note-editor/index.mjs"></script>
 <link rel="stylesheet" href="./fonts/ui/ui.css">
 <style>
 body{margin:0}
@@ -89,87 +91,8 @@ a{color:inherit;text-decoration:none}
 <sc-for list="{{taskOpts}}" as="o" hint-placeholder-count="3"><option value="{{o.id}}">{{o.label}}</option></sc-for>
 </select>
 </div>
-<div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center">
-<sc-for list="{{tools}}" as="b" hint-placeholder-count="8"><button type="button" aria-label="{{b.aria}}" onClick="{{b.add}}" style="{{t.btnO}}height: 34px; padding: 0 12px; font-size: 14px;">{{b.label}}</button></sc-for>
-<span style="flex-grow: 1"></span>
-<sc-for list="{{modeTabs}}" as="m" hint-placeholder-count="3"><button type="button" aria-pressed="{{m.on}}" onClick="{{m.pick}}" style="{{m.style}}">{{m.label}}</button></sc-for>
-</div>
-<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: stretch">
-<sc-if value="{{showEdit}}" hint-placeholder-val="{{ true }}">
-<div style="flex: 1 1 320px; min-width: 0; display: flex">
-<label for="nbody" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Note text</label>
-<textarea id="nbody" value="{{body}}" onChange="{{onBody}}" placeholder="Write in markdown. Use [[Note title]] to link notes and #TASK-123 to link tasks." style="{{t.input}}height: auto; min-height: 340px; width: 100%; line-height: 1.55; resize: vertical; font-family: ui-monospace, Menlo, monospace; font-size: 14px;"></textarea>
-</div>
-</sc-if>
-<sc-if value="{{showPreview}}" hint-placeholder-val="{{ true }}">
-<div aria-label="Preview" style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 4px 4px">
-<sc-for list="{{blocks}}" as="b" hint-placeholder-count="4">
-<div style="line-height: 1.6; font-size: 16px; color: {{t.body}}">
-<sc-if value="{{b.isH1}}" hint-placeholder-val="{{ false }}"><div style="{{t.h2}}"><sc-for list="{{b.segs}}" as="s" hint-placeholder-count="2">
-<sc-if value="{{s.isText}}" hint-placeholder-val="{{ true }}"><span>{{s.text}}</span></sc-if>
-<sc-if value="{{s.isBold}}" hint-placeholder-val="{{ false }}"><strong style="color: {{t.ink}}">{{s.text}}</strong></sc-if>
-<sc-if value="{{s.isCode}}" hint-placeholder-val="{{ false }}"><code style="font-family: ui-monospace, Menlo, monospace; font-size: 0.9em; padding: 1px 6px; border-radius: 6px; background: {{t.chip}}">{{s.text}}</code></sc-if>
-<sc-if value="{{s.isNote}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{s.go}}" style="background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer">{{s.text}}</button></sc-if>
-<sc-if value="{{s.isTask}}" hint-placeholder-val="{{ false }}"><a href="Task.dc.html" onClick="{{s.go}}" style="color: inherit; text-decoration: underline">{{s.text}}</a></sc-if>
-</sc-for></div></sc-if>
-<sc-if value="{{b.isH2}}" hint-placeholder-val="{{ false }}"><div style="{{t.h3}}"><sc-for list="{{b.segs}}" as="s" hint-placeholder-count="2">
-<sc-if value="{{s.isText}}" hint-placeholder-val="{{ true }}"><span>{{s.text}}</span></sc-if>
-<sc-if value="{{s.isBold}}" hint-placeholder-val="{{ false }}"><strong style="color: {{t.ink}}">{{s.text}}</strong></sc-if>
-<sc-if value="{{s.isCode}}" hint-placeholder-val="{{ false }}"><code style="font-family: ui-monospace, Menlo, monospace; font-size: 0.9em; padding: 1px 6px; border-radius: 6px; background: {{t.chip}}">{{s.text}}</code></sc-if>
-<sc-if value="{{s.isNote}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{s.go}}" style="background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer">{{s.text}}</button></sc-if>
-<sc-if value="{{s.isTask}}" hint-placeholder-val="{{ false }}"><a href="Task.dc.html" onClick="{{s.go}}" style="color: inherit; text-decoration: underline">{{s.text}}</a></sc-if>
-</sc-for></div></sc-if>
-<sc-if value="{{b.isH3}}" hint-placeholder-val="{{ false }}"><div style="font-size: 17px; font-weight: 600; color: {{t.ink}}"><sc-for list="{{b.segs}}" as="s" hint-placeholder-count="2">
-<sc-if value="{{s.isText}}" hint-placeholder-val="{{ true }}"><span>{{s.text}}</span></sc-if>
-<sc-if value="{{s.isBold}}" hint-placeholder-val="{{ false }}"><strong style="color: {{t.ink}}">{{s.text}}</strong></sc-if>
-<sc-if value="{{s.isCode}}" hint-placeholder-val="{{ false }}"><code style="font-family: ui-monospace, Menlo, monospace; font-size: 0.9em; padding: 1px 6px; border-radius: 6px; background: {{t.chip}}">{{s.text}}</code></sc-if>
-<sc-if value="{{s.isNote}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{s.go}}" style="background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer">{{s.text}}</button></sc-if>
-<sc-if value="{{s.isTask}}" hint-placeholder-val="{{ false }}"><a href="Task.dc.html" onClick="{{s.go}}" style="color: inherit; text-decoration: underline">{{s.text}}</a></sc-if>
-</sc-for></div></sc-if>
-<sc-if value="{{b.isP}}" hint-placeholder-val="{{ true }}">
-<div><sc-for list="{{b.segs}}" as="s" hint-placeholder-count="2">
-<sc-if value="{{s.isText}}" hint-placeholder-val="{{ true }}"><span>{{s.text}}</span></sc-if>
-<sc-if value="{{s.isBold}}" hint-placeholder-val="{{ false }}"><strong style="color: {{t.ink}}">{{s.text}}</strong></sc-if>
-<sc-if value="{{s.isCode}}" hint-placeholder-val="{{ false }}"><code style="font-family: ui-monospace, Menlo, monospace; font-size: 0.9em; padding: 1px 6px; border-radius: 6px; background: {{t.chip}}">{{s.text}}</code></sc-if>
-<sc-if value="{{s.isNote}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{s.go}}" style="background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer">{{s.text}}</button></sc-if>
-<sc-if value="{{s.isTask}}" hint-placeholder-val="{{ false }}"><a href="Task.dc.html" onClick="{{s.go}}" style="color: inherit; text-decoration: underline">{{s.text}}</a></sc-if>
-</sc-for></div>
-</sc-if>
-<sc-if value="{{b.isLi}}" hint-placeholder-val="{{ false }}"><div style="display: flex; gap: 10px"><span aria-hidden="true">•</span><span><sc-for list="{{b.segs}}" as="s" hint-placeholder-count="2">
-<sc-if value="{{s.isText}}" hint-placeholder-val="{{ true }}"><span>{{s.text}}</span></sc-if>
-<sc-if value="{{s.isBold}}" hint-placeholder-val="{{ false }}"><strong>{{s.text}}</strong></sc-if>
-<sc-if value="{{s.isCode}}" hint-placeholder-val="{{ false }}"><code>{{s.text}}</code></sc-if>
-<sc-if value="{{s.isNote}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{s.go}}" style="background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer">{{s.text}}</button></sc-if>
-<sc-if value="{{s.isTask}}" hint-placeholder-val="{{ false }}"><a href="Task.dc.html" onClick="{{s.go}}" style="color: inherit; text-decoration: underline">{{s.text}}</a></sc-if>
-</sc-for></span></div></sc-if>
-<sc-if value="{{b.isOli}}" hint-placeholder-val="{{ false }}"><div style="display: flex; gap: 10px"><span>{{b.num}}.</span><span><sc-for list="{{b.segs}}" as="s" hint-placeholder-count="2">
-<sc-if value="{{s.isText}}" hint-placeholder-val="{{ true }}"><span>{{s.text}}</span></sc-if>
-<sc-if value="{{s.isBold}}" hint-placeholder-val="{{ false }}"><strong>{{s.text}}</strong></sc-if>
-<sc-if value="{{s.isCode}}" hint-placeholder-val="{{ false }}"><code>{{s.text}}</code></sc-if>
-<sc-if value="{{s.isNote}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{s.go}}" style="background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer">{{s.text}}</button></sc-if>
-<sc-if value="{{s.isTask}}" hint-placeholder-val="{{ false }}"><a href="Task.dc.html" onClick="{{s.go}}" style="color: inherit; text-decoration: underline">{{s.text}}</a></sc-if>
-</sc-for></span></div></sc-if>
-<sc-if value="{{b.isQuote}}" hint-placeholder-val="{{ false }}"><div style="border-left: 3px solid {{t.line}}; padding-left: 14px; color: {{t.muted}}"><sc-for list="{{b.segs}}" as="s" hint-placeholder-count="2">
-<sc-if value="{{s.isText}}" hint-placeholder-val="{{ true }}"><span>{{s.text}}</span></sc-if>
-<sc-if value="{{s.isBold}}" hint-placeholder-val="{{ false }}"><strong style="color: {{t.ink}}">{{s.text}}</strong></sc-if>
-<sc-if value="{{s.isCode}}" hint-placeholder-val="{{ false }}"><code style="font-family: ui-monospace, Menlo, monospace; font-size: 0.9em; padding: 1px 6px; border-radius: 6px; background: {{t.chip}}">{{s.text}}</code></sc-if>
-<sc-if value="{{s.isNote}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{s.go}}" style="background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer">{{s.text}}</button></sc-if>
-<sc-if value="{{s.isTask}}" hint-placeholder-val="{{ false }}"><a href="Task.dc.html" onClick="{{s.go}}" style="color: inherit; text-decoration: underline">{{s.text}}</a></sc-if>
-</sc-for></div></sc-if>
-<sc-if value="{{b.isCheck}}" hint-placeholder-val="{{ false }}"><div style="display: flex; gap: 10px; align-items: flex-start"><input type="checkbox" aria-label="Toggle item" checked="{{b.checked}}" onChange="{{b.toggle}}" style="width: 18px; height: 18px; margin: 3px 0 0; accent-color: {{t.btn}}"><span style="{{b.textStyle}}"><sc-for list="{{b.segs}}" as="s" hint-placeholder-count="2">
-<sc-if value="{{s.isText}}" hint-placeholder-val="{{ true }}"><span>{{s.text}}</span></sc-if>
-<sc-if value="{{s.isBold}}" hint-placeholder-val="{{ false }}"><strong style="color: {{t.ink}}">{{s.text}}</strong></sc-if>
-<sc-if value="{{s.isCode}}" hint-placeholder-val="{{ false }}"><code style="font-family: ui-monospace, Menlo, monospace; font-size: 0.9em; padding: 1px 6px; border-radius: 6px; background: {{t.chip}}">{{s.text}}</code></sc-if>
-<sc-if value="{{s.isNote}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{s.go}}" style="background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer">{{s.text}}</button></sc-if>
-<sc-if value="{{s.isTask}}" hint-placeholder-val="{{ false }}"><a href="Task.dc.html" onClick="{{s.go}}" style="color: inherit; text-decoration: underline">{{s.text}}</a></sc-if>
-</sc-for></span></div></sc-if>
-<sc-if value="{{b.isCodeBlock}}" hint-placeholder-val="{{ false }}"><pre style="margin: 0; padding: 12px 14px; border-radius: 8px; background: {{t.chip}}; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.5; overflow-x: auto; white-space: pre-wrap">{{b.text}}</pre></sc-if>
-</div>
-</sc-for>
-<sc-if value="{{emptyBody}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; color: {{t.muted}}">Nothing to preview yet.</p></sc-if>
-</div>
-</sc-if>
-</div>
+<sc-if value="{{locked}}" hint-placeholder-val="{{ false }}"><p role="status" class="nt-message" style="color: {{t.muted}}">{{locked}}</p></sc-if>
+<div class="nt-host nt-page" data-note="{{noteId}}" style="{{noteVars}}"></div>
 <div style="font-size: 13px; color: {{t.muted}}">{{stamp}}</div>
 </div>
 
@@ -233,12 +156,80 @@ a{color:inherit;text-decoration:none}
 class Component extends DCLogic {
 constructor(props) {
 super(props);
-this.state = { selId: '', q: '', tag: '', mode: 'split', tagFor: '', tagText: '' };
+this.state = { selId: '', q: '', tag: '', tagFor: '', tagText: '', locked: '' };
 }
 componentDidMount() {
 const f = WD.takeFocus('notes');
 if (f) this.setState({ selId: f.id });
-WD.onChange(() => this.forceUpdate());
+/* a change from elsewhere reaches the editor first, before anything more can be typed */
+WD.onChange(() => { this.syncEditor(); this.forceUpdate(); if (!this.ready) this.prepare(); });
+this.prepare();
+this.syncEditor();
+}
+componentDidUpdate() {
+this.syncEditor();
+}
+componentWillUnmount() {
+this.closeEditor();
+}
+/* nothing is changed until a copy of the data has been kept */
+prepare() {
+WD.noteEditorReady().then(() => {
+this.ready = true;
+if (this.state.locked) this.setState({ locked: '' });
+this.syncEditor();
+}, (error) => this.setState({ locked: 'Notes are read-only: ' + String((error && error.message) || error) }));
+}
+closeEditor() {
+if (this.editor) { this.editor.destroy(); this.editor = null; }
+}
+/* keeps the editor in step with the page: one editor, for the note that is shown */
+syncEditor() {
+const host = document.querySelector('.nt-host');
+if (!host || !window.WDNotes) { this.closeEditor(); if (this.noteId) setTimeout(() => this.syncEditor(), 50); return; }
+const id = host.getAttribute('data-note');
+const note = WD.load().notes.find((n) => n.id === id);
+if (!note) { this.closeEditor(); return; }
+if (this.editor && (this.editorId !== id || this.editorHost !== host)) this.closeEditor();
+if (this.editor) {
+this.editor.setReadOnly(!this.ready);
+this.editor.setBody(note.body);
+return;
+}
+this.editorId = id;
+this.editorHost = host;
+this.editor = WDNotes.create(host, this.editorOptions(id, note.body));
+}
+editorOptions(id, body) {
+return {
+id, body,
+readOnly: !this.ready,
+placeholder: 'Write here',
+notes: () => WD.load().notes,
+tasks: () => WD.load().tasks,
+openNote: (title) => this.openByTitle(title),
+openTask: (task) => { WD.setFocus('task', task); window.location.href = 'Task.dc.html'; },
+images: WD.images,
+openLink: WD.openLink,
+notice: (text) => WD.toast(text),
+onChange: (text) => {
+const note = WD.load().notes.find((n) => n.id === id);
+if (!note) return;
+note.body = text;
+note.updatedAt = new Date().toISOString();
+this.commit();
+}
+};
+}
+openByTitle(title) {
+const notes = WD.load().notes;
+const hit = notes.find((n) => (n.title || '').toLowerCase() === title.toLowerCase());
+if (hit) { this.setState({ selId: hit.id }); return; }
+const nowIso = new Date().toISOString();
+const nn = { id: WD.uid('n'), title: title, tags: [], task: '', pinned: false, body: '', createdAt: nowIso, updatedAt: nowIso };
+notes.unshift(nn);
+WD.save();
+this.setState({ selId: nn.id });
 }
 commit() {
 WD.save();
@@ -269,7 +260,7 @@ const ql = this.state.q.trim().toLowerCase();
 const shown = notes.filter((n) => {
 if (activeTag && (n.tags || []).indexOf(activeTag) < 0) return false;
 if (!ql) return true;
-return (n.title + ' ' + n.body + ' ' + (n.tags || []).join(' ')).toLowerCase().indexOf(ql) >= 0;
+return (n.title + ' ' + WD.noteText(n.body) + ' ' + (n.tags || []).join(' ')).toLowerCase().indexOf(ql) >= 0;
 }).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.updatedAt || '').localeCompare(a.updatedAt || ''));
 const list = shown.map((n) => ({
 title: (n.pinned ? 'Pinned: ' : '') + (n.title || 'Untitled'),
@@ -278,52 +269,6 @@ on: !!cur && cur.id === n.id,
 bg: cur && cur.id === n.id ? t.chip : 'transparent',
 pick: () => self.setState({ selId: n.id })
 }));
-
-const openByTitle = (title) => {
-const hit = notes.find((n) => (n.title || '').toLowerCase() === title.toLowerCase());
-if (hit) { self.setState({ selId: hit.id }); return; }
-const nowIso = new Date().toISOString();
-const nn = { id: WD.uid('n'), title: title, tags: [], task: '', pinned: false, body: '', createdAt: nowIso, updatedAt: nowIso };
-notes.unshift(nn);
-WD.save();
-self.setState({ selId: nn.id });
-};
-const mkSegs = (arr) => arr.map((s) => ({
-text: s.kind === 'task' ? '#' + s.text : s.kind === 'note' ? s.text : s.text,
-isText: s.kind === 'text', isBold: s.kind === 'bold', isCode: s.kind === 'code', isNote: s.kind === 'note', isTask: s.kind === 'task',
-go: s.kind === 'note' ? () => openByTitle(s.ref) : () => WD.setFocus('task', s.ref)
-}));
-
-const body = cur ? (cur.body || '') : '';
-const blocks = WD.mdBlocks(body).map((b) => ({
-isH1: b.kind === 'h1', isH2: b.kind === 'h2', isH3: b.kind === 'h3',
-isP: b.kind === 'p', isLi: b.kind === 'li', isOli: b.kind === 'oli', isQuote: b.kind === 'quote', isCheck: b.kind === 'check', isCodeBlock: b.kind === 'code',
-segs: b.segs ? mkSegs(b.segs) : [],
-num: b.num, text: b.text, checked: !!b.checked,
-textStyle: b.checked ? 'text-decoration: line-through; color: ' + t.muted + ';' : '',
-toggle: () => {
-const lines = body.split('\n');
-lines[b.line] = b.checked ? lines[b.line].replace(/\[(x|X)\]/, '[ ]') : lines[b.line].replace('[ ]', '[x]');
-cur.body = lines.join('\n');
-touch();
-self.commit();
-}
-}));
-
-const append = (txt) => () => { if (!cur) return; cur.body = (cur.body ? cur.body + (cur.body.slice(-1) === '\n' ? '' : '\n') : '') + txt; touch(); self.commit(); };
-const tools = [
-{ label: 'H1', aria: 'Add heading', add: append('# Heading') },
-{ label: 'H2', aria: 'Add subheading', add: append('## Subheading') },
-{ label: 'Bold', aria: 'Add bold text', add: append('**bold**') },
-{ label: 'Code', aria: 'Add inline code', add: append('`code`') },
-{ label: 'Block', aria: 'Add code block', add: append('```\ncode\n```') },
-{ label: 'List', aria: 'Add bullet', add: append('- item') },
-{ label: 'Check', aria: 'Add checklist item', add: append('- [ ] to do') },
-{ label: 'Quote', aria: 'Add quote', add: append('> quote') },
-{ label: '[[ ]]', aria: 'Add note link', add: append('[[Note title]]') }
-];
-
-const modeTabs = [['edit', 'Edit'], ['split', 'Split'], ['preview', 'Preview']].map((m) => ({ label: m[1], on: this.state.mode === m[0], style: this.state.mode === m[0] ? on : off, pick: () => self.setState({ mode: m[0] }) }));
 
 const backlinks = cur ? notes.filter((n) => n.id !== cur.id && (n.body || '').toLowerCase().indexOf('[[' + (cur.title || '').toLowerCase() + ']]') >= 0).map((n) => ({ title: n.title || 'Untitled', pick: () => self.setState({ selId: n.id }) })) : [];
 
@@ -340,28 +285,24 @@ const nowIso = new Date().toISOString();
 const nn = { id: WD.uid('n'), title: 'Untitled note', tags: [], task: '', pinned: false, body: '', createdAt: nowIso, updatedAt: nowIso };
 notes.unshift(nn);
 WD.save();
-self.setState({ selId: nn.id, q: '', tag: '', mode: 'split' });
+self.setState({ selId: nn.id, q: '', tag: '' });
 },
 hasNote: !!cur, noNote: !cur,
 title: cur ? cur.title : '',
 tags: cur ? (this.state.tagFor === cur.id ? this.state.tagText : (cur.tags || []).join(', ')) : '',
 task: cur ? (cur.task || '') : '',
-body,
+noteId: (this.noteId = cur ? cur.id : ''),
+noteVars: WD.noteVars(t),
+locked: this.state.locked,
 taskOpts: d.tasks.map((x) => ({ id: x.id, label: x.id + ' ' + x.title })),
 onTitle: (e) => { if (!cur) return; cur.title = e.target.value; touch(); self.commit(); },
 onTags: (e) => { if (!cur) return; self.setState({ tagFor: cur.id, tagText: e.target.value }); cur.tags = e.target.value.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean); touch(); self.commit(); },
 onTask: (e) => { if (!cur) return; cur.task = e.target.value; touch(); self.commit(); },
-onBody: (e) => { if (!cur) return; cur.body = e.target.value; touch(); self.commit(); },
 pinned: cur ? !!cur.pinned : false,
 pinLabel: cur && cur.pinned ? 'Unpin' : 'Pin',
 pinStyle: cur && cur.pinned ? t.btnP + t.btnS : t.btnO + t.btnS,
 togglePin: () => { if (!cur) return; cur.pinned = !cur.pinned; self.commit(); },
 removeNote: () => { if (!cur) return; const id = cur.id; WD.confirm({ title: 'Delete this note?', message: cur.title || 'Untitled note' }).then((yes) => { if (!yes) return; const now = WD.load(); now.notes = now.notes.filter((n) => n.id !== id); self.setState({ selId: '' }); self.commit(); }); },
-tools, modeTabs,
-showEdit: this.state.mode !== 'preview',
-showPreview: this.state.mode !== 'edit',
-blocks,
-emptyBody: blocks.length === 0,
 stamp: cur ? 'Created ' + WD.fmtDateTime(cur.createdAt) + ' · Updated ' + WD.ageLabel(cur.updatedAt) : '',
 backlinks, hasBacklinks: backlinks.length > 0
 };
