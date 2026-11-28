@@ -281,7 +281,10 @@ export function inlineTools(s) {
     const { state } = view();
     const { from, to, empty } = state.selection;
     const found = linkAt(state, from);
-    if (found && to <= found.to) {
+    /* a cursor just before or after a link is not in it, as typing there shows; it counts when the
+       link's card is already open */
+    const key = found && found.from + ':' + found.mark.attrs.href;
+    if (found && (empty ? (from > found.from && from < found.to) || (card && shownFor === key) : to <= found.to)) {
       dismissed = '';
       if (!card || shownFor !== found.from + ':' + found.mark.attrs.href) showCard(found);
       card.querySelector('button')?.focus();
