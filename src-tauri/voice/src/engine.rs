@@ -76,6 +76,13 @@ pub fn computer_is_supported() -> bool {
     }
 }
 
+/// How many threads to give the engine on a computer with this many logical processors: half of
+/// them, from 1 to 4. The engine's threads wait for each other by spinning, so when they have to
+/// share processors a transcription can take hundreds of times longer.
+fn thread_count(logical: usize) -> c_int {
+    (logical / 2).clamp(1, 4) as c_int
+}
+
 /// A loaded speech model. Freed when dropped.
 pub struct Engine {
     raw: NonNull<Raw>,
@@ -111,9 +118,7 @@ impl Engine {
             return Ok(String::new());
         }
         let count = c_int::try_from(samples.len()).map_err(|_| EngineError::AudioTooLong)?;
-        let threads = std::thread::available_parallelism()
-            .map_or(1, |n| n.get())
-            .min(4) as c_int;
+        let threads = thread_count(std::thread::available_parallelism().map_or(1, |n| n.get()));
         // SAFETY: the engine is live and used by nothing else, and `samples` holds `count` values.
         let status =
             unsafe { dp_engine_transcribe(self.raw.as_ptr(), samples.as_ptr(), count, threads) };
@@ -140,5 +145,22 @@ impl Drop for Engine {
     fn drop(&mut self) {
         // SAFETY: the pointer came from `dp_engine_load` and is freed only here.
         unsafe { dp_engine_free(self.raw.as_ptr()) }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::thread_count;
+
+    #[test]
+    fn threads_leave_processors_free() {
+        let expected = [(1, 1), (2, 1), (4, 2), (6, 3), (8, 4), (10, 4), (32, 4)];
+        for (logical, threads) in expected {
+            assert_eq!(
+                thread_count(logical),
+                threads,
+                "{logical} logical processors"
+            );
+        }
     }
 }
