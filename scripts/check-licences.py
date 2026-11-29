@@ -6,13 +6,20 @@ The rules are Principle V of .specify/memory/constitution.md. Run from anywhere:
     npm ci && python3 scripts/check-licences.py
 
 Checked: the npm packages the app is built from (package-lock.json, without development-only
-packages) and the Rust crates compiled into the macOS and Windows apps.
+packages), the Rust crates compiled into the macOS and Windows apps, the source kept in the
+repository and the speech model (both listed in shipped_extras.py). Kept source must also be exactly
+the reviewed files; after replacing it with a newer version, review the files and run
+
+    python3 scripts/check-licences.py --update-manifest
 
 Development-only tools are never shipped, so they are not checked here. One of them has an
 exception recorded by the maintainer on 2026-11-28: the test browsers that Playwright downloads
 contain LGPL parts. They are not distributed or linked.
 """
 import json, os, re, subprocess, sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import shipped_extras
 
 ALLOWED = {'MIT', 'BSD-2-Clause', 'BSD-3-Clause', 'Apache-2.0', 'ISC', 'Zlib', 'Unicode-3.0'}
 
@@ -134,7 +141,8 @@ def rust_crates(root='.'):
             for dep in nodes[current]['deps']:
                 if any(kind['kind'] is None for kind in dep['dep_kinds']):
                     todo.append(dep['pkg'])
-        for crate in seen - {meta['resolve']['root']}:
+        # the project's own crates are not third-party packages
+        for crate in seen - set(meta['workspace_members']):
             p = packages[crate]
             found[(p['name'], p['version'])] = p
     return [(name, version, p.get('license'), p) for (name, version), p in sorted(found.items())]
@@ -142,7 +150,22 @@ def rust_crates(root='.'):
 
 def main():
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+    if '--update-manifest' in sys.argv[1:]:
+        for entry in shipped_extras.VENDORED:
+            shipped_extras.write_manifest(root, entry)
+            print('Wrote %s' % entry['manifest'])
     bad, flagged = [], []
+    for entry in shipped_extras.VENDORED:
+        reason = verdict(entry['name'], entry['licence'])
+        if reason:
+            bad.append('kept source %s: %s' % (entry['name'], reason))
+        bad += shipped_extras.problems(root, entry)
+    model = shipped_extras.SPEECH_MODEL
+    reason = verdict(model['name'], model['licence'])
+    if reason:
+        bad.append('%s: %s' % (model['name'], reason))
+    if not os.path.isfile(os.path.join(root, model['licence_file'])):
+        bad.append('%s: licence text missing (%s)' % (model['name'], model['licence_file']))
     npm = npm_packages(root)
     crates = rust_crates(root)
     for kind, packages in (('npm', npm), ('crate', crates)):
@@ -154,7 +177,8 @@ def main():
                 bad.append('%s %s %s: %s' % (kind, name, version, reason))
             elif licence and 'MPL-2.0' in licence and name in FLAGGED_MPL:
                 flagged.append('%s %s' % (name, version))
-    print('Checked %d npm packages and %d Rust crates that ship with the app.' % (len(npm), len(crates)))
+    print('Checked %d npm packages and %d Rust crates that ship with the app, %d kept source folder(s) '
+          'and the speech model.' % (len(npm), len(crates), len(shipped_extras.VENDORED)))
     if flagged:
         print('MPL-2.0, used unmodified (flagged): ' + ', '.join(flagged))
     if bad:

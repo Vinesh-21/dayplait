@@ -57,7 +57,7 @@ npm run dev            # web preview at http://localhost:5173 (data kept in the 
 npm run tauri -- dev   # desktop app with live reload (needs Rust)
 npm run tauri -- build --bundles dmg   # build an installer (Windows: --bundles nsis)
 npm test               # data, note format, canvas and page runtime tests
-cargo test --manifest-path src-tauri/Cargo.toml   # desktop code tests (run npm run build first)
+cargo test --workspace --manifest-path src-tauri/Cargo.toml   # desktop code tests (run npm run build first; needs CMake)
 npx playwright install chromium webkit            # once per computer
 npm run build && npm run test:browser             # the built app in real browser engines
 python3 scripts/check-licences.py                 # every shipped licence is allowed

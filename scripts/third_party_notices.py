@@ -6,6 +6,8 @@
 It stops without writing anything if a shipped npm package has no licence text.
 """
 import json, os, glob, re, subprocess, collections, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import shipped_extras
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 read = lambda p: open(p, encoding='utf-8', errors='replace').read().replace('\r\n', '\n').strip('\n')
 env = dict(os.environ, PATH=os.path.expanduser('~/.cargo/bin') + ':' + os.environ['PATH'])
@@ -21,7 +23,8 @@ for target in ['aarch64-apple-darwin', 'x86_64-apple-darwin', 'x86_64-pc-windows
         seen.add(i)
         for d in nodes[i]['deps']:
             if any(k['kind'] is None for k in d['dep_kinds']): todo.append(d['pkg'])
-    for i in seen - {m['resolve']['root']}: crates[(pk[i]['name'], pk[i]['version'])] = pk[i]
+    # the project's own crates are not third-party packages
+    for i in seen - set(m['workspace_members']): crates[(pk[i]['name'], pk[i]['version'])] = pk[i]
 def license_files(d):
     return sorted(f for f in glob.glob(d + '/*') if os.path.isfile(f) and re.match(r'(?i)(licen[cs]e|copying|notice|unlicense|copyright)', os.path.basename(f)))
 rows, texts, nofile = [], collections.OrderedDict(), []
@@ -83,6 +86,21 @@ out += ['| [%s](%s) | %s | %s |' % (n, u, v, l) for n, v, l, u in npm]
 out += ['', 'Where a package offers a choice of licences, any one of them applies.', '', '### JavaScript licence texts', '']
 for t, who in npm_texts.items():
     out += ['#### ' + ', '.join(sorted(set(who))), '', block(t), '']
+for entry in shipped_extras.VENDORED:
+    out += ['## Source compiled into the app: %s' % entry['name'], '',
+     '%s, kept unmodified in `%s`. %s License.' % (shipped_extras.version_of('.', entry), entry['folder'], entry['licence']), '',
+     block(read(entry['folder'] + '/' + entry['licence_file'])), '']
+    holders = shipped_extras.other_holders('.', entry)
+    if holders:
+        out += ['Parts of it name other copyright holders, under the same licence:', '']
+        out += ['- %s (%s)' % (line, ', '.join('`%s`' % f for f in files)) for line, files in sorted(holders.items())]
+        out += ['']
+model = shipped_extras.SPEECH_MODEL
+out += ['## Speech model (downloaded only after you agree)', '',
+ '%s, from [%s](%s/tree/%s). %s License. It is not part of the installers. Dayplait offers one of these files and accepts it only if it matches.' % (model['name'], model['source'].split('//')[1], model['source'], model['revision'], model['licence']), '',
+ '| File | Bytes | SHA-256 |', '|---|---|---|']
+out += ['| `%s` | %d | `%s` |' % f for f in model['files']]
+out += ['', block(read(model['licence_file'])), '']
 out += ['## Rust crates compiled into the app', '',
  'Where a crate offers a choice of licences, any one of them applies. Crates under the Mozilla Public License 2.0 are used unmodified; their source code is available at the linked page.', '',
  '| Crate | Version | Licence |', '|---|---|---|']

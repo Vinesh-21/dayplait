@@ -1,0 +1,13 @@
+whisper.cpp v1.9.6
+commit 96ec4d9823e9d0211944172da35f9f29134af990
+source https://github.com/ggml-org/whisper.cpp
+
+Kept, unmodified: LICENSE; include/whisper.h; src/whisper.cpp, src/whisper-arch.h,
+src/whisper-logging.h, src/aneforge/whisper-aneforge.h; ggml/CMakeLists.txt, ggml/cmake/,
+ggml/include/, the files directly in ggml/src/, and ggml/src/ggml-cpu/, ggml-metal/ and ggml-blas/.
+Left out: everything else, including ggml-cpu/spacemit/ and ggml-cpu/kleidiai/.
+
+How Dayplait builds it: ../../engine/CMakeLists.txt.
+
+To update: replace these files from a newer release tag, update this note, then run
+python3 scripts/check-licences.py --update-manifest and review the difference.

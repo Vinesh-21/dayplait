@@ -35,7 +35,8 @@ discovery is switched off: Dayplait chooses the proxy itself (R15).
 scratch copy of the project for the three release targets; every shipped crate passed
 `scripts/check-licences.py` rules (`ring` is "Apache-2.0 AND ISC"). Crates compiled go from 223 to
 263 on Apple Silicon and from 228 to 262 on Windows. The test-only crates are MIT or Apache-2.0. The
-check is repeated when the crates are really added.
+check was repeated when the crates were added (2026-11-29): 306 shipped crates pass, 46 of them new,
+and no existing version changed.
 
 **Alternatives**: `native-tls` (uses the system library, but on macOS that has no TLS 1.3); the
 default `aws-lc-rs` provider (licence expression allowed, but builds a large C library).
@@ -357,14 +358,18 @@ figures, labelled as such: about 2 GB to download and 8 GB of memory for a 3B mo
 
 ## R19. Voice: speech into text on the computer
 
-**Engine**: `whisper.cpp` with `ggml`, its source kept in the repository at a fixed version (the
-latest release seen was `v1.9.6`; confirm when adding it) and compiled by the voice crate's build
-script. Only what the build needs is kept: `include/`, `src/`, `ggml/include/`, `ggml/src/`, the
-build files and `LICENSE`; no examples or bundled third-party tools, which may carry other licences.
-For tests, the repository's own `models/for-tests-ggml-tiny.en.bin` (about 590 KB, to check that the
-engine runs, not its accuracy) and `samples/jfk.wav` are kept under `src-tauri/voice/tests/data/`.
-It is called through a few declarations of our own (load a model, transcribe, read the text, free).
-**Checked**: both licences are MIT.
+**Engine**: `whisper.cpp` with `ggml`, version `v1.9.6` (commit `96ec4d98`), kept unmodified in
+`src-tauri/voice/vendor/whisper.cpp/` and compiled with CMake by the voice crate's build script
+through our own `engine/CMakeLists.txt`. Only what the build needs is kept (`VERSION` there lists
+it); no examples or bundled third-party tools. `scripts/check-licences.py` fails if a kept file
+changes, appears or names another licence. For tests, the repository's own
+`models/for-tests-ggml-tiny.en.bin` (586,836 bytes, to check that the engine runs, not its
+accuracy) and `samples/jfk.wav` are kept under `src-tauri/voice/tests/data/`.
+Rust calls five functions of a small C++ interface (`engine/shim.cpp`: load, transcribe, count and
+read the text, free), so the engine's large parameter structures never cross into Rust. Engine
+messages are silenced, since they can contain recognised words, and its debug mode, which writes
+data made from the recording to a file, is off. **Checked**: both licences are MIT; some files name
+further MIT copyright holders, listed in the notices.
 
 **Alternatives**: the `whisper-rs` library (licence "Unlicense", not allowed by constitution V; the
 maintainer chose not to allow it); a pure-Rust engine such as `candle` (allowed licences; not
@@ -397,11 +402,42 @@ proposed changes can be compared with those for the typed samples
 (`tests/fixtures/assistant/spoken.json` holds the texts and expected changes; **no audio is
 committed**). Comparing uses a cloud model and costs money.
 
-**Verify**: the engine builds for Apple Silicon, Intel and Windows in CI; the oldest macOS it runs on
-(the app declares 10.13); speed with each model on an older laptop; the SHA-256 values; whether the
-download host redirects through other hosts that companies block; microphone permission and any
-entitlement in an app without a developer identity; that the licence check and notices include the
-kept source and the model; an 8 GB laptop to measure on.
+### Findings from building it (2026-11-29, tasks T004 to T008)
+
+| Question | Result |
+|---|---|
+| Apple Silicon | builds and passes its tests; graphics processor used, shaders built in |
+| Intel Mac | builds; tests pass under Rosetta with `ROSETTA_ADVERTISE_AVX=1`; processor only. Not run or timed on an Intel Mac |
+| Windows | **not yet built**; it needs a CI run |
+| Oldest macOS | **10.15**. With 10.13 the build fails: the engine uses the C++ file system library. No other newer-system calls at 10.15 (Intel) or 11.0 (Apple Silicon) with them treated as errors. Not run on a 10.15 computer. **The app declares 10.13: the maintainer must decide** |
+| Intel and Windows processors | AVX2, FMA, F16C and BMI2 are required (about 2013 or newer on mainstream processors; some budget ones lack them). The engine checks first and refuses, so the app can say that speech is unavailable |
+| Engine's own outside loading | whisper.cpp can load a library named in environment variables ("ANEForge"); that part is replaced by an empty one |
+| Build prerequisite | CMake (built here with 4.5.1) |
+| Build time and size | about 11 s from nothing on the M5; a stripped test program with the engine is 6.8 MB and uses only system libraries |
+
+Time to turn 30 seconds of audio into text, Apple M5 with 16 GB, 4 threads, repeating an 11-second
+sample; **not** the 8 GB laptop of SC-021:
+
+| Model | Load | Graphics processor | Processor only | Peak memory |
+|---|---|---|---|---|
+| `base.en` | 0.1 s (4.4 s the first time on the graphics processor) | 0.15 s (0.37 s first run) | 0.32 s | about 350 MB |
+| `small.en` | 0.1 to 0.3 s | 0.39 s (0.57 s first run) | 0.94 s | about 730 MB |
+
+Both wrote the sample's words; `base.en` heard "ask" as "asked". Accuracy is judged later (SC-020).
+
+Speech model files at revision `5359861c739e955e79d9a303bcbc70fb988958b1`:
+
+| File | Bytes | SHA-256 (computed after download; equals the host's) |
+|---|---|---|
+| `ggml-base.en.bin` | 147,964,211 | `a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002` |
+| `ggml-small.en.bin` | 487,614,201 | `c6138d6d58ecc8322097e0f987c32f1be8bb0a18532a3f88f734d1bbf9c41e5d` |
+
+The download host answers with a redirect to another of its servers (seen: `us.aws.cdn.hf.co`),
+which a company may block separately.
+
+**Verify**: the engine builds for Windows in CI; speed on an 8 GB laptop and an older one; that an app
+containing the engine still starts on a processor without AVX2 (nothing of the engine must run before
+the check); microphone permission and any entitlement in an app without a developer identity.
 
 ## R20. Releasing a beta, then a stable version
 

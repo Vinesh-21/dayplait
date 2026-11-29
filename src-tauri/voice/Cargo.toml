@@ -1,0 +1,13 @@
+[package]
+name = "dayplait-voice"
+version = "0.5.0"
+description = "Turns speech into text on the user's computer, for Dayplait"
+authors = ["Vinesh_SR"]
+license = "MIT"
+edition = "2021"
+publish = false
+
+[dependencies]
+
+[build-dependencies]
+cmake = "0.1"

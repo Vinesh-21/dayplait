@@ -1,2 +1,5 @@
 # the same line endings on every system: the tests compare file text
 * text=auto eol=lf
+# kept source and test files are stored byte for byte: the licence check compares them
+src-tauri/voice/vendor/** -text
+src-tauri/voice/tests/data/** binary

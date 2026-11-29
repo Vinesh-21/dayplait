@@ -3,7 +3,7 @@
 Thank you for helping. For anything larger than a small fix, please open an issue first so we can agree on the approach.
 
 ## Set up
-You need Node.js 20 or newer. The desktop app also needs Rust and the [Tauri prerequisites](https://tauri.app/start/prerequisites/).
+You need Node.js 20 or newer. The desktop app also needs Rust and the [Tauri prerequisites](https://tauri.app/start/prerequisites/). Testing all the Rust code also needs [CMake](https://cmake.org/download/) and a C++ compiler, to build the speech engine (on a Mac: `brew install cmake`).
 
 ```
 npm install
@@ -17,7 +17,7 @@ The desktop app uses your real Dayplait data. Choose a throwaway folder in Setti
 ```
 npm test
 npm run build
-cargo test --manifest-path src-tauri/Cargo.toml
+cargo test --workspace --manifest-path src-tauri/Cargo.toml
 npm run test:browser          # after npm run build
 python3 scripts/check-licences.py
 ```
@@ -32,6 +32,8 @@ Browser tests need `npx playwright install chromium webkit` once. They run the b
 | `canvas-editor.js` | The whiteboard |
 | `note-editor/`, `note-editor.css` | The note editor. `markdown.mjs` converts stored notes and needs no browser |
 | `tauri-bridge.js`, `src-tauri/` | Desktop storage |
+| `src-tauri/assistant/` | The assistant's rules, key storage and networking (being built) |
+| `src-tauri/voice/` | Speech to text on the computer; `vendor/` holds the engine's source, unmodified |
 | `tests/` | JavaScript tests; `tests/browser/` holds the browser tests |
 | `scripts/` | Licence check, third-party notices, a local check of your own notes |
 | `specs/` | Specifications and plans |
