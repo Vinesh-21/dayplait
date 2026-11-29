@@ -839,7 +839,7 @@ dependencies = [
 
 [[package]]
 name = "dayplait-assistant"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "apple-native-keyring-store",
  "futures-util",
@@ -863,7 +863,7 @@ dependencies = [
 
 [[package]]
 name = "dayplait-voice"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "cmake",
 ]

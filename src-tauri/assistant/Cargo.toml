@@ -1,6 +1,6 @@
 [package]
 name = "dayplait-assistant"
-version = "0.5.0"
+version = "0.5.1"
 description = "The rules, key storage and networking of Dayplait's assistant"
 authors = ["Vinesh_SR"]
 license = "MIT"

@@ -39,6 +39,13 @@ jobs:
       - run: npm run build
       # needs CMake and a C++ compiler for the speech engine; both runners have them
       - run: cargo test --workspace --locked --manifest-path src-tauri/Cargo.toml
+      # the speech engine on the other Mac processor, for the oldest macOS the app supports
+      - if: runner.os == 'macOS'
+        run: |
+          rustup target add x86_64-apple-darwin
+          cargo build --locked -p dayplait-voice --target x86_64-apple-darwin --manifest-path src-tauri/Cargo.toml
+        env:
+          MACOSX_DEPLOYMENT_TARGET: '10.15'
 
   # the built app in real browser engines: Chromium is behind the Windows app, WebKit behind the Mac app
   browser:

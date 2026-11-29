@@ -25,7 +25,7 @@ Get the latest installer from the [Releases](../../releases/latest) page.
 
 | System | File | Needs |
 |---|---|---|
-| macOS (Apple Silicon and Intel) | `Dayplait_<version>_universal.dmg` | macOS 10.13 or later |
+| macOS (Apple Silicon and Intel) | `Dayplait_<version>_universal.dmg` | macOS 10.15 or later (up to version 0.5.1: 10.13) |
 | Windows | `Dayplait_<version>_x64-setup.exe` | 64-bit Windows 10 or 11 |
 
 **macOS:** open the disk image and drag Dayplait onto Applications. The app is not notarised by Apple, so the first launch is blocked. Open **System Settings → Privacy & Security**, scroll down and choose **Open Anyway** (on older versions, right-click the app and choose Open).

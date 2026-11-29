@@ -51,7 +51,7 @@ Audio is held in memory only.
 replaceable key store), `npm test`, Playwright with the real rules behind a scripted model, manual
 checks with real services.
 
-**Target Platform**: macOS (Apple Silicon and Intel) and 64-bit Windows desktop app. The browser
+**Target Platform**: macOS 10.15 or later (Apple Silicon and Intel) and 64-bit Windows desktop app. The browser
 preview shows that the assistant needs the desktop app.
 
 **Project Type**: desktop app.
@@ -273,7 +273,7 @@ detail after the beta.
 |---|---|
 | Neither speech model meets both accuracy (SC-020) and speed (SC-021) on an 8 GB laptop | measure first; the beta waits until the maintainer changes a target or the model |
 | The 20 spoken samples contain a person's voice | recordings stay on the maintainer's computer and are never committed; the repository holds only their texts and expected changes |
-| The engine may not build, or run well, on all supported systems; the app allows macOS 10.13 | step 1; raise the minimum for voice or for the app only with the maintainer's agreement |
+| The engine may not build, or run well, on all supported systems | step 1; on macOS the app's minimum was raised to 10.15 with the maintainer's agreement; Windows is proven in CI |
 | Our own engine interface is unsafe code and must follow engine updates | keep it very small, fixed engine version, tests with a recorded file |
 | The kept engine adds build time and size to both installers | measure in step 1 |
 | macOS microphone permission in an app without a developer identity | try early in a test build |

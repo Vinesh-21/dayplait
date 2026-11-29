@@ -145,6 +145,8 @@ may choose a cloud provider. This specification takes the later statement as the
   when a key cannot be saved and read back, other than because it is locked; a question is asked
   whenever several entries could be meant; where a login forwarder cannot be installed, setup suggests
   asking IT for an exception or a company gateway.
+- Q: The speech engine does not build for macOS 10.13, which Dayplait supported. What changes? → A:
+  Dayplait needs macOS 10.15 or later from the first stage.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -891,6 +893,8 @@ explained or turned into tasks.
 - The Assistant page of the desktop app is where this happens. It replaces today's mock. The browser preview
   does not connect to models.
 - Phones and tablets are not supported.
+- From the first stage, Dayplait needs macOS 10.15 or later, because the speech engine does (decided
+  2026-11-29). Version 0.5.1 is the last to run on macOS 10.13 and 10.14; the release notes say so.
 - Stages 1 and 2 never delete data and do not edit the day log.
 - Requests, typed or spoken, are in English in stages 1 and 2. Other languages are not promised until
   translation in stage 5.

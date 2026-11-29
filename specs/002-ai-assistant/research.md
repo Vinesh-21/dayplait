@@ -409,7 +409,7 @@ committed**). Comparing uses a cloud model and costs money.
 | Apple Silicon | builds and passes its tests; graphics processor used, shaders built in |
 | Intel Mac | builds; tests pass under Rosetta with `ROSETTA_ADVERTISE_AVX=1`; processor only. Not run or timed on an Intel Mac |
 | Windows | **not yet built**; it needs a CI run |
-| Oldest macOS | **10.15**. With 10.13 the build fails: the engine uses the C++ file system library. No other newer-system calls at 10.15 (Intel) or 11.0 (Apple Silicon) with them treated as errors. Not run on a 10.15 computer. **The app declares 10.13: the maintainer must decide** |
+| Oldest macOS | **10.15**. With 10.13 the build fails: the engine uses the C++ file system library. No other newer-system calls at 10.15 (Intel) or 11.0 (Apple Silicon) with them treated as errors. Not run on a 10.15 computer. The app declared 10.13; **the maintainer chose to raise its minimum to 10.15** (2026-11-29) |
 | Intel and Windows processors | AVX2, FMA, F16C and BMI2 are required (about 2013 or newer on mainstream processors; some budget ones lack them). The engine checks first and refuses, so the app can say that speech is unavailable |
 | Engine's own outside loading | whisper.cpp can load a library named in environment variables ("ANEForge"); that part is replaced by an empty one |
 | Build prerequisite | CMake (built here with 4.5.1) |

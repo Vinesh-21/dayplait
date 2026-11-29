@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- The next release needs macOS 10.15 or later. Version 0.5.1 is the last to run on 10.13 and 10.14.
+
 ## 0.5.1 - 2026-11-29
 
 ### Fixed

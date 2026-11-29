@@ -37,7 +37,7 @@
     "homepage": "https://github.com/Vinesh-21/dayplait",
     "category": "Productivity",
     "shortDescription": "Plan your day: tasks, questions, notes and a whiteboard, kept on your computer.",
-    "macOS": { "signingIdentity": "-" },
+    "macOS": { "signingIdentity": "-", "minimumSystemVersion": "10.15" },
     "resources": {
       "../LICENSE": "LICENSE",
       "../THIRD-PARTY-NOTICES.md": "THIRD-PARTY-NOTICES.md"
