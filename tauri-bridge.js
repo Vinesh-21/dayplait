@@ -56,6 +56,25 @@ export const TauriBridge = {
   /** Resolves to an ArrayBuffer. */
   async readImage(name) { return invoke('read_image', { name }); },
 
+  /** The assistant's settings and models. Rejects with { code, message, next }. Contacts nothing. */
+  async assistantState() { return invoke('assistant_state'); },
+  /** Turn the assistant on or off. Off cancels anything it is doing. */
+  async assistantSetEnabled(enabled) { return invoke('assistant_set_enabled', { enabled: !!enabled }); },
+  async assistantNewSession() { return invoke('assistant_new_session'); },
+  /** Add or change a model. The entry may hold a key, which is passed on once and never comes back. */
+  async modelAdd(entry) { return invoke('model_add', { entry }); },
+  async modelUpdate(id, entry) { return invoke('model_update', { id, entry }); },
+  /** Remove a model and delete its key. */
+  async modelRemove(id) { return invoke('model_remove', { id }); },
+  async modelSelect(id, carryOver) { return invoke('model_select', { id, carryOver: !!carryOver }); },
+  /** What agreeing to a model would allow; giving the agreement and taking it back. */
+  async consentDescribe(id) { return invoke('consent_describe', { id }); },
+  async consentGive(id) { return invoke('consent_give', { id }); },
+  async consentWithdraw(id) { return invoke('consent_withdraw', { id }); },
+  /** These two contact an agreed model's service, and send nothing of the workspace. */
+  async modelListRemote(id) { return invoke('model_list_remote', { id }); },
+  async modelTest(id) { return invoke('model_test', { id }); },
+
   async storageInfo() {
     if (!isTauriEnv) return null;
     return invoke('storage_info');

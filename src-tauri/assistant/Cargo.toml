@@ -7,6 +7,11 @@ license = "MIT"
 edition = "2021"
 publish = false
 
+[features]
+# lets the tests and the browser tests' program send a fixed provider's requests to a server on this
+# computer; the app is built without it
+test-endpoints = []
+
 [dependencies]
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
@@ -23,6 +28,8 @@ keyring-core = "1"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 apple-native-keyring-store = { version = "1", features = ["keychain"] }
+# to tell a locked keychain from a blocked one
+security-framework = "3"
 system-configuration = "0.7"
 
 [target.'cfg(target_os = "windows")'.dependencies]
@@ -30,6 +37,6 @@ windows-native-keyring-store = "1"
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_Networking_WinHttp"] }
 
 [dev-dependencies]
-wiremock = "0.6"
+dayplait-assistant = { path = ".", features = ["test-endpoints"] }
 rcgen = "0.14"
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }

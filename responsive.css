@@ -440,38 +440,33 @@ html.wd-dark .wd-ask-ok { background: #fafaf9; color: #0c0a09; }
 
 
 /* ==========================================================================
-   Assistant page (mock): microphone, waveform, typing dots, layout
+   Assistant page: layout and the About window
    ========================================================================== */
 .app-main.assistant-main { padding: 0 !important; gap: 0 !important; max-width: none !important; height: 100vh; min-height: 0; overflow: hidden; }
 @media (max-width: 859px) { .app-main.assistant-main { height: calc(100vh - 104px); } }
 .as-scroll { overflow-y: auto; min-height: 0; flex: 1 1 auto; }
-.as-mic { position: relative; border: 0; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; flex: 0 0 auto; transition: transform .15s ease, width .25s ease, height .25s ease; }
-.as-mic:hover { transform: scale(1.04); }
-.as-mic:focus-visible { outline: 3px solid #6965db; outline-offset: 4px; }
-.as-mic.on::before, .as-mic.on::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #6965db; animation: as-pulse 1.8s ease-out infinite; pointer-events: none; }
-.as-mic.on::after { animation-delay: .9s; }
-@keyframes as-pulse { 0% { transform: scale(1); opacity: .75; } 100% { transform: scale(1.85); opacity: 0; } }
-.as-bars { display: flex; gap: 4px; align-items: center; height: 30px; }
-.as-bars span { width: 4px; height: 8px; border-radius: 2px; background: currentColor; animation: as-bar 1s ease-in-out infinite; }
-.as-bars span:nth-child(2) { animation-delay: .1s; } .as-bars span:nth-child(3) { animation-delay: .2s; } .as-bars span:nth-child(4) { animation-delay: .3s; } .as-bars span:nth-child(5) { animation-delay: .4s; }
-@keyframes as-bar { 0%, 100% { height: 6px; } 50% { height: 28px; } }
-.as-dots { display: inline-flex; gap: 4px; align-items: center; height: 20px; }
-.as-dots span { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .35; animation: as-blink 1.2s infinite; }
-.as-dots span:nth-child(2) { animation-delay: .2s; } .as-dots span:nth-child(3) { animation-delay: .4s; }
-@keyframes as-blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .as-mic.on::before, .as-mic.on::after, .as-bars span, .as-dots span { animation: none; } .as-mic { transition: none; } }
-.as-opt { transition: background .12s ease, border-color .12s ease; }
-.as-opt:hover { border-color: #6965db !important; }
-.as-opt:focus-visible, .as-chip:focus-visible, .as-send:focus-visible { outline: 2px solid #6965db; outline-offset: 2px; }
+.as-work { max-width: 640px; margin: 0 auto; padding: 24px clamp(16px, 3vw, 32px) 48px; display: flex; flex-direction: column; gap: 14px; box-sizing: border-box; }
+.as-card { display: flex; flex-direction: column; gap: 10px; }
+.as-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.as-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.as-field > label, .as-selector > label, .as-headers > legend { font-size: 14px; font-weight: 500; }
+.as-field > input, .as-field > select { width: 100%; }
+.as-note { margin: 0; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.as-note:empty { display: none; }
+.as-text { margin: 0; font-size: 16px; line-height: 1.55; }
+ul.as-text { padding-left: 22px; }
+.as-headers { border-width: 1px; border-style: solid; border-radius: 10px; margin: 0; padding: 12px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.as-header-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.as-header-row > .as-field { flex: 1 1 160px; }
+.as-selector { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.as-selector > select { max-width: min(320px, 60vw); text-overflow: ellipsis; }
+.as-alert { max-width: 640px; margin: 16px auto 0; padding: 0 clamp(16px, 3vw, 32px); font-size: 16px; line-height: 1.55; box-sizing: border-box; }
+.assistant-main button:focus-visible, .assistant-main input:focus-visible, .assistant-main select:focus-visible { outline: 2px solid #6965db; outline-offset: 2px; }
+.assistant-main button:disabled { opacity: .55; cursor: default; }
 .as-readme { position: fixed; inset: 0; z-index: 3000; display: flex; align-items: center; justify-content: center; padding: clamp(12px, 3vw, 40px); background: rgba(12, 10, 9, .55); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
 .as-readme-card { width: min(980px, 100%); max-height: 100%; display: flex; flex-direction: column; overflow: hidden; }
 .as-readme-body { overflow-y: auto; min-height: 0; }
-.as-readme-body h3 { margin: 28px 0 8px; }
-.as-readme-body h3:first-child { margin-top: 0; }
-.as-readme-body p, .as-readme-body li { line-height: 1.6; }
-.as-readme-body table { width: 100%; border-collapse: collapse; font-size: 14px; }
-.as-readme-body th, .as-readme-body td { text-align: left; padding: 8px 10px; vertical-align: top; border-top: 1px solid rgba(120, 113, 108, .25); }
-.as-readme-body th { font-size: 12px; letter-spacing: .6px; text-transform: uppercase; opacity: .7; border-top: 0; }
+.as-readme-body p { line-height: 1.6; }
 
 /* messages about saving, and the choices on the "cannot open your data" screen */
 .wd-banners { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 4500; width: min(720px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 8px; font-family: Inter, sans-serif; }

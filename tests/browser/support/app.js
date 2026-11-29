@@ -1,6 +1,7 @@
 // Opens the built app (dist/) in a test browser, under the same rules as the desktop app:
 //  - every file is served from dist/ with the desktop app's Content Security Policy
-//  - in desktop mode the Rust commands are replaced by the stand-in from tests/helpers.js
+//  - in desktop mode the Rust commands are replaced by the stand-in from tests/helpers.js, and the
+//    assistant's commands go to the real Rust code in a test program (harness.js)
 //  - nothing outside the app may be requested
 // A test fails if the policy was violated, a script failed, or anything outside was requested.
 const base = require('@playwright/test');
@@ -8,6 +9,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { backend, data, task, day } = require('../../helpers');
+const { Harness, ASSISTANT } = require('./harness');
 
 const root = path.join(__dirname, '..', '..', '..');
 const dist = path.join(root, 'dist');
@@ -52,6 +54,13 @@ class App {
     this.problems = [];
     this.opened = [];
     this.failOpen = false;
+    this.assistantProgram = null;
+  }
+
+  /** Runs a command of the assistant, or one that sets its scene (harness_…). Started when first used. */
+  assistant(command, args) {
+    if (!this.assistantProgram) this.assistantProgram = new Harness();
+    return this.assistantProgram.send(command, args);
   }
 
   async prepare() {
@@ -84,6 +93,7 @@ class App {
     this.disk = backend({ file: file ? JSON.stringify(file) : null });
     await this.page.exposeFunction('__wdCommand', async (command, args) => {
       try {
+        if (ASSISTANT.test(command)) return await this.assistant(command, args);
         const other = otherCommand(command, args, this);
         if (other !== undefined) return { value: other };
         const value = await this.disk.invoke(command, args || {});
@@ -131,6 +141,7 @@ const test = base.test.extend({
     const app = new App(page);
     await app.prepare();
     await use(app);
+    app.assistantProgram?.stop();
     base.expect(app.problems, 'no policy violation, script error or outside request').toEqual([]);
   },
 });

@@ -56,7 +56,8 @@ default `aws-lc-rs` provider (licence expression allowed, but builds a large C l
   characters or more mixing letters and digits (FR-047) is accepted after a warning, kept as a
   secret, and shown only as the server's name; errors are stripped of addresses. The rule may also
   flag a harmless account number; the only effect is the warning and hiding.
-- Extra headers (compatible and gateway entries only): at most 10; ordinary header names; values
+- Extra headers (compatible and gateway entries only): at most 10; ordinary header names of up
+  to 100 characters; values
   without line breaks; `Host`, `Content-Length`, `Content-Type`, `Transfer-Encoding`, `Connection`,
   `Proxy-Authorization` and the header that carries the key are refused.
 - No automatic retries on provider errors. The only retry is the one for an unusable reply (R8).
@@ -100,7 +101,8 @@ usage guide says that "This computer" means Ollama on this computer.
 `text_delta` events, ignore thinking deltas, and treat `stop_reason` `refusal` or `max_tokens` as
 unusable. Models come from `GET /v1/models` (paged); only those whose capabilities report
 structured outputs are offered. `output_config.effort: "low"` is sent only to models that report
-effort support.
+effort support, learned from `GET /v1/models/{model}` before the first request with a model in a run
+of the app. A model is tested with that same call, which costs nothing.
 
 **Not used**: server-side refusal fallbacks. They answer with a different model, which FR-006 and
 constitution II forbid. A refusal is reported to the user.
@@ -110,6 +112,18 @@ constitution II forbid. A refusal is reported to the user.
 
 **Schema limits**: no numeric or string length rules and `additionalProperties: false` on every
 object, so those rules are checked in Rust.
+
+**Confirmed** (2026-11-29, official documentation: structured outputs, streaming, list models, errors;
+not tried with a real key):
+- Request: `{"model", "max_tokens", "system", "messages", "stream", "output_config": {"format":
+  {"type": "json_schema", "schema"}, "effort"?}}` with `anthropic-version: 2026-10-21`. No beta header.
+- Stream: `content_block_delta` with `delta.type` `text_delta` carries text; `message_delta` carries
+  `delta.stop_reason`; `message_stop` ends it; `ping` is ignored; `event: error` carries
+  `{"type":"error","error":{"type","message"}}`.
+- Stop reasons: `end_turn`, `stop_sequence` complete; `refusal` refused; any other is cut off.
+- Models: `data[]` with `id`, `display_name`, `max_input_tokens`,
+  `capabilities.structured_outputs.supported`, `capabilities.effort.low.supported`; paged with
+  `limit`, `has_more`, `last_id`, `after_id`.
 
 ## R6. OpenAI, OpenAI-compatible, company gateways and Azure OpenAI
 
@@ -133,9 +147,23 @@ with a work account is not supported; the setup screen says so.
 use Chat Completions); Azure's v1 address, which needs no `api-version` (the specification asks for
 resource address, deployment and API version).
 
-**Verify**: the Chat Completions request and stream shapes against the official reference and a real
-key; the suggested Azure `api-version` (`2024-10-21`) with structured output on a real deployment;
-whether Azure's v1 address works as a compatible service.
+A compatible service counts as rejecting the reply format when it answers 400 or 422 with an error
+that names it (`response_format`, `json_schema`, `json_object`, "structured output" or "guided").
+Other refusals are reported, not tried again.
+
+**Confirmed** (2026-11-29, official documentation; not tried with a real key):
+- Request: `{"model", "messages": [{"role": "system"|"user", "content"}], "stream",
+  "response_format": {"type": "json_schema", "json_schema": {"name", "strict": true, "schema"}},
+  "max_completion_tokens"}`. `max_tokens` is deprecated at OpenAI; `store` is off unless asked.
+- Reply: `choices[0].message.content` or `.refusal`; streamed, `choices[0].delta.content` or
+  `.refusal`; `finish_reason` `stop`, `length`, `content_filter`. A chunk's `choices` may be empty.
+- Errors: 429 with `error.type` `insufficient_quota`, or a credit or spend-limit `error.code`, is
+  billing; any other 429 is rate.
+- Azure: deployment address with `api-version` and the `api-key` header; structured output from
+  `2024-08-01-preview` on, so the suggested GA `2024-10-21` has it.
+
+**Verify**: against a real OpenAI key and Azure deployment (quickstart); the `[DONE]` line that ends a
+stream was not on the page read; whether Azure's v1 address works as a compatible service.
 
 ## R7. Gemini
 
@@ -145,10 +173,19 @@ whether Azure's v1 address works as a compatible service.
 `GET /v1beta/models`, keeping those that support `generateContent`; the size limit comes from
 `inputTokenLimit`.
 
-**Verify**: Google's pages disagree about the format field (`responseFormat` against
-`responseMimeType` + `responseJsonSchema`), mention a newer "Interactions" API, and the pages read
-did not show the REST streaming address or `anyOf` as a supported keyword. Confirm all of these
-before writing the adapter.
+**Confirmed** (2026-11-29, official documentation; not tried with a real key):
+- `generationConfig.responseFormat.text` with `mimeType` `APPLICATION_JSON` and `schema` is the
+  documented form; the instructions go in `system_instruction.parts[].text`.
+- `:streamGenerateContent?alt=sse` with `x-goog-api-key`; each event is a whole response object, and
+  the last carries `candidates[0].finishReason`.
+- `finishReason` `STOP` is complete, `MAX_TOKENS` cut off, any other refused; with
+  `promptFeedback.blockReason` there are no candidates (refused). Parts marked `thought` are left out.
+- Model: `name` (`models/{id}`), `displayName`, `inputTokenLimit`, `supportedGenerationMethods`.
+
+**Not shown on the pages read**: `anyOf` among the supported schema keywords (the Vertex list has
+it); the list's paging (`pageSize`, `pageToken`, `nextPageToken`) and the error body of
+`generateContent` (`error.status`, and `details[].reason` `API_KEY_INVALID` on a 400), written from
+earlier knowledge. Check these with a real key (quickstart). The newer "Interactions" API is not used.
 
 ## R8. Reply format, streaming, retry and questions
 
@@ -233,6 +270,13 @@ clears the field; no command ever returns it.
 - On Windows, other programs running as the same user can read stored secrets in both of the first
   two ways.
 
+**Found while building** (2026-11-29, tasks T015 to T018)
+- Windows Credential Manager holds at most 2560 bytes. A longer key or set of headers cannot be
+  saved there, so it goes to per-user encryption, which FR-007's definition of "unavailable" covers.
+- On a Mac, the status codes for "interaction not allowed" (-25308), "interaction required"
+  (-25315) and "the user cancelled" (-128) are read as locked; every other failure as blocked. Not
+  yet seen with a really locked keychain (quickstart scenario 26).
+
 ## R11. Change log, apply and undo
 
 **Decision**: a new top-level list, `changeLog`, in the data file
@@ -271,20 +315,26 @@ money and is run only by the maintainer's choice.
 
 | Layer | How |
 |---|---|
-| Providers | `cargo test` against a mock server (`wiremock`) with recorded shapes, streamed and not |
+| Providers | `cargo test` against our own scripted server (`tests/support/mock.rs`), which can answer in pieces, late, cut off or not at all, with recorded shapes, streamed and not |
 | Validation, context, parser, apply, undo | `cargo test`, with the shared rule table |
 | Keys | the key store is an interface replaced in tests (working, blocked, locked); a marker key and marker proxy password must appear in no result, file, record, log or message; the Windows per-user way is tested on Windows |
 | Company network | a test proxy written in the tests: login required, Windows-style login only, address blocked, a block page, cut and held-back streams, and one that inspects connections with a certificate made by `rcgen` |
 | Proxy choice | table tests of app, environment, computer and exclusion settings, with system settings passed in |
 | `store.js` change log and commit | `npm test` |
 | Page: setup, agreement, approve, edit, undo, keyboard | Playwright; the stand-in forwards assistant commands to the crate's example program, so the real rules run with a scripted model and scripted failures |
-| Real services, key stores and a managed laptop | manual, in `quickstart.md` |
+| The computer's own secure storage | `tests/real_store.rs`, run only in CI (macOS and Windows), under a service name of its own |
+| Real services, locked or blocked key stores and a managed laptop | manual, in `quickstart.md` |
 
 CI changes: `cargo test --workspace` on **macOS and Windows** (today the test job is macOS only),
 needed for SC-017; browser jobs need Rust and a cache.
 
 **Verify**: that the system certificate verifiers accept an added test certificate on both CI
 systems without network access.
+
+**Found while building** (User Story 1): providers with a fixed address are tested through the
+crate's `test-endpoints` feature, which lets tests and the browser tests' program send their requests
+to a server on this computer, and nothing else. Only the crate's own development dependencies turn it
+on; the app is built without it.
 
 ## R14. Leaving room for later stages
 

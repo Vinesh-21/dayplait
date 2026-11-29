@@ -37,8 +37,7 @@ as today.
 **Primary Dependencies**: Tauri 2 (existing); `reqwest` 0.13.5 with `rustls` and `ring`;
 `keyring-core` 1.1 with the Apple and Windows native stores; `windows-sys` (Windows) and
 `system-configuration` (macOS) for per-user encryption and system proxy settings; `tokio`,
-`tokio-util`, `futures-util`, `url`, `serde`, `serde_json`, `uuid`. Tests only: `wiremock`,
-`rcgen`, `tokio-rustls`. Voice: `whisper.cpp` with `ggml` (C and C++, kept in the repository at a
+`tokio-util`, `futures-util`, `url`, `serde`, `serde_json`, `uuid`. Tests only: `rcgen`, `tokio-rustls`. Voice: `whisper.cpp` with `ggml` (C and C++, kept in the repository at a
 fixed version, reached through our own small interface), `cpal` for the microphone, `sha2` for the
 download check. No Python or Node sidecar. [research.md](research.md) R2, R10, R15, R16, R19.
 
@@ -98,7 +97,8 @@ and the speech model download. The maintainer approved that amendment on 2026-11
 | `cpal` | read the microphone in Rust, so audio never enters the page |
 | `sha2` | check the speech model, downloaded or added by hand |
 | a certificate reader, chosen when certificates are built | show a certificate's subject and refuse expired ones; must pass the licence check |
-| `wiremock`, `rcgen`, `tokio-rustls` (tests only) | providers, proxies and certificates that misbehave on demand |
+| `security-framework` (macOS) | tell a locked keychain from a blocked one |
+| `rcgen`, `tokio-rustls` (tests only) | certificates and secure servers that misbehave on demand; the scripted services themselves are our own small test code |
 
 ## Release gates
 
@@ -154,7 +154,8 @@ src-tauri/
 │   │   ├── errors.rs           # codes, messages and next steps
 │   │   ├── secrets/            # mod, system, windows_user (per-user encryption), env, session
 │   │   ├── net/                # mod (clients), address, proxy, system_proxy, certs, diagnose
-│   │   ├── providers/          # mod, anthropic, openai (+ compatible, azure), gemini; ollama in stage 2
+│   │   ├── providers/          # mod, sse, anthropic, openai (+ compatible, azure), gemini; ollama in stage 2
+│   │   ├── service.rs          # what the page asks, shared by the app and the test program
 │   │   ├── setup.rs            # what each type needs, connection test
 │   │   ├── context.rs          # what is selected and sent
 │   │   ├── schema.rs           # reply schema and types

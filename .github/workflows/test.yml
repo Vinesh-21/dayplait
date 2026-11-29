@@ -39,6 +39,8 @@ jobs:
       - run: npm run build
       # needs CMake and a C++ compiler for the speech engine; both runners have them
       - run: cargo test --workspace --locked --manifest-path src-tauri/Cargo.toml
+      # the runner's own key storage; skipped on developers' computers, whose storage tests leave alone
+      - run: cargo test --locked -p dayplait-assistant --test real_store --manifest-path src-tauri/Cargo.toml -- --ignored
       # the speech engine on the other Mac processor, for the oldest macOS the app supports
       - if: runner.os == 'macOS'
         run: |

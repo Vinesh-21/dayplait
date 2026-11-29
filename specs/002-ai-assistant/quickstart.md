@@ -21,6 +21,7 @@ Formats and interfaces are in [contracts/](contracts/) and [data-model.md](data-
 | Command | Expected |
 |---|---|
 | `npm test` | includes the change log, `WD.commit` and the shared rule table |
+| `cargo test -p dayplait-assistant --test real_store --manifest-path src-tauri/Cargo.toml -- --ignored` | writes to this computer's secure storage under a test name and removes it; CI runs it |
 | `cargo test --locked --workspace --manifest-path src-tauri/Cargo.toml` (macOS and Windows) | providers, proxies, certificates, diagnosis, key storage, validation, context, parser, apply, undo, hostile text; engine transcribes a recorded test file with a small test model; download checks |
 | `npm run build && npm run test:browser` | setup, agreement text, error messages, approve, edit, undo, keyboard only, no policy violation, no outside request, with the real rules behind a scripted model |
 | `python3 scripts/third_party_notices.py && python3 scripts/check-licences.py` | new crates listed and allowed |

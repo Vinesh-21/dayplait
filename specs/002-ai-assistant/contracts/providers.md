@@ -5,14 +5,19 @@ cloud providers; Ollama follows in stage 2 on the same trait.
 
 ```text
 trait Provider: Send + Sync
-  list_models()                                 -> models (name, size limit if known)
-  check()                                       -> ok | ProviderError
-  complete(Completion, deltas, cancel)          -> Finished { stop } | ProviderError
+  list_models(cancel)                           -> models (id, size limit if known) | Error
+  check(model, cancel)                          -> ok | Error
+  complete(Completion, deltas, cancel)          -> Attempt { bodies, stop | Error }
 
 Completion { model, instructions, data, schema, max_output, stream }
 deltas: pieces of answer text, in order (one piece when stream is false)
 stop: complete | cut-off | refused
 ```
+
+`check` sends no workspace data: it asks about the model (`GET` of that model; the model list of a
+compatible service) or, where that cannot answer (Azure, or a service without the model in a list),
+sends the smallest request, whose only text is fixed. `bodies` holds every body sent, in order,
+including one that failed.
 
 The trait knows nothing about tasks or approval. Adding a provider adds one implementation; a later
 `embed` ability can be added without changing the others.
@@ -21,12 +26,27 @@ The trait knows nothing about tasks or approval. Adding a provider adds one impl
 |---|---|---|---|---|---|---|
 | Where it runs | This computer | Cloud | Cloud | Cloud | Cloud | Cloud |
 | Stream | JSON lines | events | events | events | events | events |
-| Schema field | `format` | `output_config.format` | `response_format` | `response_format`, then weaker | `response_format` | `generationConfig.responseFormat` (verify) |
+| Schema field | `format` | `output_config.format` | `response_format` | `response_format`, then weaker | `response_format` | `generationConfig.responseFormat.text` |
 | Key header | none | `x-api-key` | `Authorization` | `Authorization` (key or token) + extra headers | `api-key` | `x-goog-api-key` |
 | Streaming off | not affected | one reply | one reply | one reply | one reply | one reply |
 | Model list | `/api/tags` | `/v1/models` | `/v1/models` | `/models` or typed | typed | `/v1beta/models` |
 
 Addresses and fixed parameters: [research.md](../research.md) R4–R7.
+
+## Shapes
+Request, reply and error shapes as confirmed from the providers' documentation are in
+[research.md](../research.md) R5–R7, "Confirmed".
+
+| Observed | Code |
+|---|---|
+| 401, 403 | `auth` |
+| 402; 429 naming a quota, credit or spend limit | `billing` |
+| 404 | `model-missing` |
+| 413; 400 naming the context length | `too-large` |
+| 429 | `rate` |
+| other status, a redirect included | `service` |
+| a reply that is not in the provider's shape | `service` |
+| an error event, or a stream that ends without its last event | `stream-broken` (`rate` or `service` where the event says so) |
 
 ## Every implementation MUST
 - use the shared clients from `net/`: no redirects; this computer without proxy; elsewhere the chosen

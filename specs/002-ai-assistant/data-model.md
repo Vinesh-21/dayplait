@@ -39,7 +39,7 @@ Written atomically. A missing file means "not set up". A damaged file is reporte
 | `Model.headerNames` | list of string | `compatible` only; at most 10; names allowed by research.md R3 |
 | `Model.storage` | `system`, `user-encrypted`, `env`, `session`, or null | where its secrets are; null when it has none |
 | `Model.envNames` | map or null | for `env`: secret (`credential`, `header:<name>`, `address`) to variable name; names `[A-Za-z_][A-Za-z0-9_]*` |
-| `Model.keyId` | string or null | random number, renewed whenever a secret or a variable name changes |
+| `Model.keyId` | string or null | random, written like `Model.id`; renewed whenever a secret or a variable name changes |
 | `Model.contextTokens` | number or null | from the provider when known; 8192 for `ollama` |
 | `Model.consent` | Consent or null | always null for `ollama` |
 
@@ -52,7 +52,7 @@ other provider means "Cloud".
 |---|---|---|
 | `Consent.at` | time | when the user agreed |
 | `Consent.provider` | string | equals `Model.provider` |
-| `Consent.destination` | string | server and path that will receive data, leaving out a model name in the path (server only for a secret address); includes the deployment for `azure` |
+| `Consent.destination` | string | server and path that will receive data, with no query and leaving out a model name in the path (server only for a secret address); includes the deployment for `azure`, a secret address too |
 | `Consent.keyId` | string or null | equals `Model.keyId` |
 | `Consent.textVersion` | number | which agreement wording was shown |
 
@@ -80,7 +80,7 @@ No secret is ever returned to the page. Removing a model deletes its bundle.
 | Field | Type | Rules |
 |---|---|---|
 | `NetworkSettings.proxy` | string or null | `http://` or `https://` host and port; no user name or password in it |
-| `NetworkSettings.proxyLogin` | `{storage, keyId, envNames}` or null | user name and password kept like a SecretBundle; deleted when cleared, or when the proxy address is cleared or changed |
+| `NetworkSettings.proxyLogin` | `{storage, keyId, envNames}` or null | needs a proxy; `envNames` holds `user` and `password`; user name and password kept like a SecretBundle; deleted when cleared, or when the proxy address is cleared or changed |
 | `NetworkSettings.certificates` | list of `{file, subject, fingerprint}` | at most 10; files copied into `certificates/`. `file` is the certificate's SHA-256 fingerprint (64 hex characters) followed by `.pem`, built by the app; any other value is treated as damaged. An unreadable or expired certificate is not added |
 | `NetworkSettings.streaming` | boolean | default true; cloud only |
 

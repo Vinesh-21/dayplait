@@ -10,6 +10,8 @@ the user can do (FR-060). Neither ever holds a secret or a full address.
 |---|---|
 | `off` | the assistant is off or no model is selected |
 | `no-consent` | the selected cloud model has no valid agreement |
+| `settings-damaged`, `settings-unwritable` | `assistant.json` is damaged and left as it is; it could not be saved |
+| `confirm-secret-address` | the entered address appears to hold a key; send again with `secretAddressOk` |
 | `no-key`, `store-blocked`, `store-locked`, `env-unset` | key missing or not matching; a way of keeping it fails; secure storage locked; variable unset |
 | `bad-address`, `bad-header`, `bad-certificate` | refused input |
 | `proxy-script`, `proxy-unreachable`, `proxy-auth` | proxy problems |
@@ -32,15 +34,18 @@ When each connection code applies: [network.md](network.md) "Diagnosis".
 | `setup_info` | | what each type needs (stage 2: local models, listed first); the ways of keeping keys this computer offers |
 | `ollama_set_address` | `address` | state (stage 2) |
 | `ollama_list` | | installed models, each marked local or "runs on Ollama's servers" (stage 2) |
-| `model_add` | `name, provider, model?, address?, apiVersion?, credential?, headers?, storage?, envNames?, secretAddressOk?` | the model and where its key went; contacts nothing in the cloud. An address that appears to hold a key returns `confirm-secret-address` until `secretAddressOk` |
-| `model_update` | `id` and any of the above | the model; agreement dropped when provider, destination, key, header or variable name changes |
+| `model_add` | `entry`: `name, provider, model, address?, apiVersion?, credential? {kind?, value?}, headers? [{name, value?}], storage? (automatic, env, session), envNames?, secretAddressOk?` | the model and where its key went; contacts nothing in the cloud. The first model added is selected. An address that appears to hold a key returns `confirm-secret-address` until `secretAddressOk` |
+| `model_update` | `id, entry` with any of the above but the provider, which is fixed; what is left out is kept | the model; agreement dropped when destination, key, header or variable name changes. A new server, or another way of keeping the key to or from variables, needs the keys, values or names again (`no-key`) |
 | `model_remove` | `id` | state; deletes its secrets |
 | `model_select` | `id, carryOver` | state; `carryOver` false starts a new session; requests still waiting stay available |
 | `consent_describe` | `id` | kinds of data that can be sent (including any note, board or document text in a request), to whom, the cost warning, that a company network or proxy may be able to read it, and on the first agreement ever, the company-rules warning (stage 2: also the local alternative) |
 | `consent_give` / `consent_withdraw` | `id` | the model |
-| `model_list_remote` | `id` | model names offered; needs agreement |
+| `model_list_remote` | `id` | the models offered, each `{ id, contextTokens }`; needs agreement. Azure gives no list (`invalid`) |
 | `model_test` | `id` | `{ ok or error, proxy: { server, source, note }, storage }`; sends no workspace data; needs agreement for cloud |
 | `assistant_warm` | | nothing; local selected model only, otherwise does nothing (stage 2) |
+
+`session` in the state is `{ modelId, requests, hasConversation }`; `hasConversation` says whether
+there is anything to carry over.
 
 ## Network
 

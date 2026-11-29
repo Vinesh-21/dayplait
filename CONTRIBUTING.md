@@ -21,7 +21,7 @@ cargo test --workspace --manifest-path src-tauri/Cargo.toml
 npm run test:browser          # after npm run build
 python3 scripts/check-licences.py
 ```
-Browser tests need `npx playwright install chromium webkit` once. They run the built app in the engines behind the Windows and Mac apps, also with a touch screen, under the desktop app's security policy. Use invented data only.
+Browser tests need `npx playwright install chromium webkit` once. `npm run test:browser` first builds the program that answers the assistant's commands; to run `npx playwright test` yourself, build it with `cargo build -p dayplait-assistant --example harness --manifest-path src-tauri/Cargo.toml`. They run the built app in the engines behind the Windows and Mac apps, also with a touch screen, under the desktop app's security policy. Use invented data only.
 
 ## Layout
 | Path | Contents |
@@ -32,7 +32,7 @@ Browser tests need `npx playwright install chromium webkit` once. They run the b
 | `canvas-editor.js` | The whiteboard |
 | `note-editor/`, `note-editor.css` | The note editor. `markdown.mjs` converts stored notes and needs no browser |
 | `tauri-bridge.js`, `src-tauri/` | Desktop storage |
-| `src-tauri/assistant/` | The assistant's rules, key storage and networking (being built) |
+| `src-tauri/assistant/` | The assistant's rules, key storage and networking (being built); `assistant-ui.mjs` is its page's logic |
 | `src-tauri/voice/` | Speech to text on the computer; `vendor/` holds the engine's source, unmodified |
 | `tests/` | JavaScript tests; `tests/browser/` holds the browser tests |
 | `scripts/` | Licence check, third-party notices, a local check of your own notes |

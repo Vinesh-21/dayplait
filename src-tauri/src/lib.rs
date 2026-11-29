@@ -1,3 +1,5 @@
+mod assistant;
+
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::{ErrorKind, Write};
@@ -713,9 +715,20 @@ pub fn run() {
     )
     .invoke_handler(tauri::generate_handler![
       storage_info, read_data, write_data, set_storage_dir, save_text, save_base64, save_backup, list_backups, read_backup,
-      set_aside_data, save_image, read_image, list_libraries, save_library, delete_library, open_link
+      set_aside_data, save_image, read_image, list_libraries, save_library, delete_library, open_link,
+      assistant::assistant_state, assistant::assistant_set_enabled, assistant::assistant_new_session,
+      assistant::model_add, assistant::model_update, assistant::model_remove, assistant::model_select,
+      assistant::consent_describe, assistant::consent_give, assistant::consent_withdraw, assistant::model_list_remote,
+      assistant::model_test
     ])
     .setup(|app| {
+      // without the assistant everything else must still work
+      match assistant::create(app.handle()) {
+        Ok(assistant) => {
+          app.manage(assistant);
+        }
+        Err(error) => log::warn!("the assistant is unavailable: {error}"),
+      }
       if cfg!(debug_assertions) {
         app.handle().plugin(
           tauri_plugin_log::Builder::default()
