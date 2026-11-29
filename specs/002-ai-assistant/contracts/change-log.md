@@ -21,9 +21,9 @@ Each effect, including side effects, is an item in the record.
 
 | Change | Effect, as in the app today |
 |---|---|
-| status → `blocked` | progress log entry with the reason, tag "Blocked"; status |
+| status → `blocked` | progress log entry with the reason, tag "Blocked"; then as any status but `done` |
 | status → `done` | status; today's and later plan items of the task ticked |
-| status from `done` | status; those items unticked |
+| status → any but `done` | status; today's and later plan items of the task unticked |
 | `plan_done` true | item ticked; its task becomes `done` (other plan items are left) |
 | `plan_done` false | item unticked; a `done` task becomes `in-progress` |
 | `plan_move_out` | log entry with the reason, tag "Moved out of today"; today's items of the task removed |
@@ -63,7 +63,8 @@ Only when `changeLog` exists. On each save, tracked entries are compared with th
 and one `user` record lists what was created, changed (field names) or removed. A further change to
 the same entry within 10 minutes joins the same record. Changes made by loading, migrating,
 carrying work over to a new day, restoring a backup or adopting an outside version are not recorded.
-Removing an entry clears the stored `before` and `after` of its earlier items.
+Removing an entry clears the stored `before` and `after` of its earlier items. "Delete all data"
+starts without a log; restoring a backup replaces the log with the backup's, or none (FR-032).
 
 ## Undo
 Items are taken in reverse order. For each:

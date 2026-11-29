@@ -83,13 +83,15 @@ rules against current data; duplicates and contradictions; ambiguity.
 | after the retry, some changes pass and some do not | the passing ones are proposed; `notUsed` lists the rest in plain words, shown above them |
 | after the retry, nothing passes | `unusable-reply`; nothing proposed; the text is kept |
 | required value missing (null or empty) | question from the app |
-| equally good other match, no number named | question from the app |
+| two or more entries match equally well, no number named | question from the app |
+| a new name one or two letters from a known one, or part of it or containing it | question from the app; a difference only in capitals or spacing takes the known name; other new names are kept as typed |
 | change that would do nothing | dropped, and said so |
-| change referring to a `new-N` task whose own change was dropped | dropped, and listed |
+| change referring to a `new-N` task whose own change was dropped or removed by the user | dropped, and listed |
 
 Only complete changes are taken from a cut-off or broken reply. The retry's reply replaces the first;
 changes are not combined from both.
 
 Text from a model is shown as text only: no markup, links or pictures are made from it.
 
-The user's edits in the page pass the same checks.
+The user's edits in the page pass the same checks. They cannot change which entry a change applies
+to. A proposed link is shown in full.

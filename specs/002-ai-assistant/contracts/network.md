@@ -30,9 +30,22 @@ A proxy is `http://host:port` or `https://host:port`. A user name or password ty
 into the proxy login. Logins from the environment or computer are used if given there and are never
 shown. The login stored in the app is used only for the app's own proxy setting.
 
+Automatic configuration scripts are not run and automatic detection is not performed. A saved proxy
+login is deleted when it, or the app's proxy address, is cleared or changed.
+
+## Time limits
+| Waiting for | Limit | Applies to |
+|---|---|---|
+| a connection | 10 s | every request and the speech model download |
+| new data in a streamed reply or download | 60 s | cloud requests and the download |
+| the whole reply, streaming off | 180 s | cloud requests |
+| one call to a model, in total | 5 minutes | model requests, not the download |
+
 ## Certificates
-System trust plus the added files. Adding: parse (PEM or DER, one or more certificates), copy, show
-subject and SHA-256 fingerprint. There is no setting that skips checking.
+System trust plus the added files. Adding: the page warns that whoever controls the certificate
+could read what is sent, including keys, and the user confirms; parse (PEM or DER, one or more
+certificates); refuse a file that does not parse or holds an expired certificate, with the reason;
+copy; show subject and SHA-256 fingerprint. There is no setting that skips checking.
 
 ## Streaming off
 `NetworkSettings.streaming` false: cloud requests ask for one whole reply. The page shows progress
@@ -44,6 +57,7 @@ addresses. The connection test always states the proxy host and its source, or "
 
 | Observed | Code | Message says |
 |---|---|---|
+| secure store locked | `store-locked` | unlock it and try again; the key is not moved |
 | no key where expected; store fails | `no-key`, `store-blocked` | which way is blocked, and the other ways |
 | named variable unset or empty | `env-unset` | the variable's name; that apps started from the desktop may not see terminal variables |
 | computer uses a script only | `proxy-script` | enter the proxy address |

@@ -52,7 +52,7 @@ other provider means "Cloud".
 |---|---|---|
 | `Consent.at` | time | when the user agreed |
 | `Consent.provider` | string | equals `Model.provider` |
-| `Consent.destination` | string | server and path that will receive data (server only for a secret address); includes the deployment for `azure` |
+| `Consent.destination` | string | server and path that will receive data, leaving out a model name in the path (server only for a secret address); includes the deployment for `azure` |
 | `Consent.keyId` | string or null | equals `Model.keyId` |
 | `Consent.textVersion` | number | which agreement wording was shown |
 
@@ -80,8 +80,8 @@ No secret is ever returned to the page. Removing a model deletes its bundle.
 | Field | Type | Rules |
 |---|---|---|
 | `NetworkSettings.proxy` | string or null | `http://` or `https://` host and port; no user name or password in it |
-| `NetworkSettings.proxyLogin` | `{storage, keyId, envNames}` or null | user name and password kept like a SecretBundle |
-| `NetworkSettings.certificates` | list of `{file, subject, fingerprint}` | at most 10; files copied into `certificates/`. `file` is the certificate's SHA-256 fingerprint (64 hex characters) followed by `.pem`, built by the app; any other value is treated as damaged |
+| `NetworkSettings.proxyLogin` | `{storage, keyId, envNames}` or null | user name and password kept like a SecretBundle; deleted when cleared, or when the proxy address is cleared or changed |
+| `NetworkSettings.certificates` | list of `{file, subject, fingerprint}` | at most 10; files copied into `certificates/`. `file` is the certificate's SHA-256 fingerprint (64 hex characters) followed by `.pem`, built by the app; any other value is treated as damaged. An unreadable or expired certificate is not added |
 | `NetworkSettings.streaming` | boolean | default true; cloud only |
 
 ## SpeechModel
@@ -104,7 +104,7 @@ itself.
 
 | Field | Type | Rules |
 |---|---|---|
-| `Session.modelId` | string | the model the conversation belongs to; switching starts a new session unless the user carries it over |
+| `Session.modelId` | string | the model the conversation belongs to; switching starts a new session unless the user carries it over. Requests still waiting for approval or an answer stay available until approved, discarded, cancelled or the app quits |
 | `Session.requests` | list of Request | newest last |
 
 ## Request
@@ -181,7 +181,8 @@ Absent until the first assistant change. Format and rules: [contracts/change-log
 | `ChangeItem.before` | values or null | `assistant` only |
 | `ChangeItem.after` | values or null | `assistant` only |
 
-Retention: newest 50 `assistant` records; newest 500 `user` records.
+Retention: newest 50 `assistant` records; newest 500 `user` records. "Delete all data" starts
+without a log; restoring a backup replaces the log with the backup's, or none.
 
 **The log is untrusted when read** (from the data file or a restored backup; FR-067): every value is
 checked against the rules above and in [contracts/change-log.md](contracts/change-log.md)

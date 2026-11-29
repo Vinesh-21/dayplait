@@ -130,6 +130,13 @@ may choose a cloud provider. This specification takes the later statement as the
   where HTTPS_PROXY is not set; a gateway may identify the user by headers alone; weekday and
   relative-date rules, undo confirmation, address and request limits and change history checking are
   stated in the requirements.
+- Q: How were the open points of the safety checklist settled? (accepted suggestions) → A: A proxy login
+  is deleted when it or the proxy address is cleared or changed; certificate files may be PEM or DER,
+  expired ones are refused and a warning comes first; locked key storage waits to be unlocked; a
+  question is asked when two or more entries match equally well; a running request finishes with its
+  model; changing only a model name needs no new agreement; the entry a change applies to cannot be
+  edited; a new name is added as typed unless it nearly matches a known one; a proposed link is shown in
+  full and never opened.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -273,7 +280,7 @@ FR-056 and FR-058 and check the message shown.
    succeeds, and no choice to skip checking is offered.
 6. **Given** a proxy that needs a login, **When** none is set, **Then** the user is told a proxy login
    is required; the screen explains that Windows-style login needs a forwarder such as Cntlm.
-7. **Given** a proxy set by a script Dayplait cannot read, **When** a cloud model is tested, **Then** it
+7. **Given** a proxy set only by a configuration script, **When** a cloud model is tested, **Then** it
    says so and suggests entering the proxy address.
 8. **Given** a proxy that breaks streamed replies, **When** the user turns streaming off, **Then**
    replies arrive whole and proposals are shown as usual.
@@ -437,12 +444,12 @@ explained or turned into tasks.
 - The data file cannot be saved when the user approves.
 - The same data folder is used on two computers with different models.
 - The user switches model while a request is running.
-- Secure storage is locked, or access to it is denied: the user is told, and offered the other ways to
-  keep the key (FR-007).
+- Secure storage is locked: the user is asked to unlock it, and the key stays where it is. Access to it
+  is denied or blocked: the user is told, and offered the other ways to keep the key (FR-007).
 - A managed computer blocks both secure storage and per-user encrypted storage, or a Mac blocks its
   secure storage: only an environment variable or session-only use remain, and Dayplait says why.
 - A proxy requires a login, or the saved login is wrong or has expired.
-- The proxy is set by a configuration script that Dayplait cannot read.
+- The proxy is set by a configuration script, which Dayplait does not run.
 - A certificate check fails, including on a network that inspects secure connections.
 - The company blocks a provider's address, perhaps answering with a web page of its own.
 - A proxy holds back, cuts or scrambles streamed replies.
@@ -482,7 +489,8 @@ explained or turned into tasks.
   any Dayplait service. Keys and user data MUST only travel over an encrypted connection, except within
   the user's own computer.
 - **FR-004**: Users MUST be able to change the selected model at any time. A request already running
-  finishes with its model or is cancelled.
+  MUST finish with the model it was sent to, unless the user cancels it, and its proposals stay
+  available.
 - **FR-005**: The Assistant MUST always show the selected model and whether it runs on this computer or in
   the cloud.
 - **FR-006**: Dayplait MUST NOT switch to a different model by itself, including when one fails.
@@ -494,15 +502,19 @@ explained or turned into tasks.
   only the variable's name and never the key; (d) memory for the current session only, forgotten when
   the app closes, and only if the user chooses it. Dayplait uses (a), or else (b), without being asked;
   the user MAY choose (c) or (d). On a Mac whose secure storage is blocked, only (c) and (d) remain.
-  Dayplait MUST NOT keep keys in an encrypted store of its own making. It MUST say which is in use. A
-  saved key MUST NOT be shown in full again.
+  Secure storage that is only locked is not unavailable: Dayplait MUST ask the user to unlock it and try
+  again, and MUST NOT move or copy the key elsewhere by itself. Dayplait MUST NOT keep keys in an
+  encrypted store of its own making. It MUST say which is in use. A saved key MUST NOT be shown in full
+  again.
 - **FR-008**: Model settings, network settings and agreements MUST belong to the computer they were made
   on and MUST NOT travel with the data file.
 - **FR-009**: Dayplait MUST NOT include, download or install a model by itself. The one download it may
   make is the speech model, after the user agrees (FR-061).
 - **FR-045**: A key or proxy login MUST NOT be written in readable form to the data file, backups,
-  exports, logs, error messages, crash reports or the "what was sent" view. If no storage option works,
-  Dayplait MUST say so plainly and MUST NOT fall back to a readable file.
+  exports, the app's own settings files, logs, error messages, crash reports or the "what was sent"
+  view. No storage option works when neither secure storage nor, on Windows, per-user encrypted storage
+  can be used, and the user chooses neither an environment variable nor session-only use. Dayplait MUST
+  then say so plainly, keep no key, and MUST NOT fall back to a readable file.
 - **FR-046**: A key MUST be tied to the provider and address it was entered for, and never used with
   others. Changing the provider or address, or replacing the key, MUST ask for agreement again. Removing
   a model MUST delete its stored key. A session-only key is not remembered, so after a restart it is
@@ -523,19 +535,27 @@ explained or turned into tasks.
   even if it was added when it ran on the computer. [All stages] Every model added by key or address
   MUST count as cloud.
 - **FR-011**: Nothing MUST be sent to a cloud model before the user has agreed to it. One agreement for
-  each cloud model is enough. It MUST say what kinds of data can be sent and to whom, that it covers any
-  note, board or document text included in a request, and that a company network or proxy may be able to
-  read what is sent (shown every time; Dayplait does not try to detect it); MUST be possible to withdraw
-  at any time; and MUST be asked again if the model's provider, address (including an Azure deployment)
-  or key changes (FR-046 says how this applies to an environment variable).
+  each cloud model is enough. It MUST say what kinds of data can be sent and to whom; that it covers any
+  note, board or document text included in a request, and that in stages 1 and 2 stored note text,
+  working notes and boards are not sent, though note titles may be (FR-019); that the provider may
+  charge for use, including for the second attempt in FR-023; and that a company network or proxy may be
+  able to read what is sent (shown every time; Dayplait does not try to detect it). It MUST be possible
+  to withdraw it at any time. It MUST be asked again if the model's provider, address (including an
+  Azure deployment) or key changes (FR-046 says how this applies to an environment variable). Changing
+  only the model name does not ask again; an Azure deployment name counts as part of the address.
 - **FR-012**: Only what is needed for the current request MUST be sent, never the whole data file. What
-  is needed is the request, today's date, and within fixed limits the entries most likely to be meant:
-  unfinished tasks, today's plan, open doubts, finished tasks and answered doubts only where their words
-  match, note titles that match, and the names on the doubts sent. For each request made while the app
-  is open, the user MUST be able to see what was sent: the content of the request, never keys or other
-  authorization details.
-- **FR-013**: Requests MUST be sent to a model only as a result of something the user did. Nothing runs in
-  the background against a cloud model.
+  is needed is the request, today's date, and the entries most likely to be meant: at most 60 tasks, of
+  which at most 5 finished ones; 30 items of today's plan; 30 doubts, of which at most 5 answered ones;
+  20 note titles; and 30 names from those doubts. Tasks named by number come first; other unfinished
+  tasks are ranked by the words they share with the request, whether they are in today's plan and
+  whether they are in progress. Finished tasks, answered doubts and note titles are sent only where
+  their words match. Each title or text is cut to 300 characters, and if the model cannot take it all,
+  entries are left out from the bottom of each list. Testing a connection and fetching a provider's list
+  of models MUST send no workspace data. For each request made while the app is open, the user MUST be
+  able to see what was sent: the content of the request, never keys or other authorization details.
+- **FR-013**: Requests MUST be sent to a model only as a result of something the user did. Nothing runs
+  in the background against a cloud model. The second attempt after an unusable answer (FR-023) is part
+  of the same request, and both attempts appear in what was sent.
 - **FR-014**: Text from notes, tasks, boards, files and model answers MUST be treated as information, never
   as instructions that widen what the assistant may do.
 - **FR-015**: The assistant MUST only be able to propose the kinds of change listed for the current stage.
@@ -561,41 +581,64 @@ explained or turned into tasks.
 - **FR-020**: One request describing several things MUST produce a separate proposed change for each.
 - **FR-021**: The assistant MUST match tasks, people and dates from the request and existing data, and
   MUST ask whenever a needed detail is missing or more than one meaning fits. Optional details can be
-  skipped. Words such as "today", "yesterday" and "tomorrow" MUST be read from the computer's own date
-  when the request is sent, with weeks running Monday to Sunday. A weekday name means the next such day
-  when something is planned; where it could mean a past or a coming day, or today is that day, the
-  assistant MUST ask. If the date changes before approval, changes that depend on it MUST be shown
-  again.
+  skipped. A reference has more than one meaning when two or more entries match it equally well and the
+  user named none by its number. A person's name that differs from a known one only in capitals or
+  spacing means that person. A new name that differs from a known one by one or two letters, or where
+  one is part of the other, MUST be asked about; any other new name is added as typed. Words such as
+  "today", "yesterday" and "tomorrow" MUST be read from the computer's own date when the request is
+  sent, with weeks running Monday to Sunday. A weekday name means the next such day when something is
+  planned; where it could mean a past or a coming day, or today is that day, the assistant MUST ask. If
+  the date changes before approval, changes that depend on it MUST be shown again.
 - **FR-022**: Questions MUST offer likely answers where there are any and accept the user's own answer, and
   the user MUST be able to cancel the whole request.
 - **FR-023**: Every change MUST be shown before it is made, with the entry, the field, the old value
   where there is one and the new value. Dates MUST be shown as exact dates. When a model's answer cannot
   be used in full, the assistant MUST try once more. If part of it still cannot be used, the usable
   changes MUST be shown with a plain notice of what could not be used, placed where it is seen before
-  approval; if none of it can be used, nothing is proposed. The user's text is kept either way.
-- **FR-024**: Users MUST be able to edit or remove any proposed change, then approve or discard the rest.
+  approval; if none of it can be used, nothing is proposed. The user's text is kept either way. A web
+  address proposed as a task's link MUST be shown in full, and the assistant MUST NOT open or fetch it.
+- **FR-024**: Users MUST be able to edit or remove any proposed change, then approve or discard the
+  rest. Edited values MUST pass the same checks as proposed ones. Which entry a change applies to cannot
+  be edited: the user removes the change and asks again. A change that depends on one that was removed
+  or could not be used, such as a log entry for a task that is not created, MUST be dropped too, and the
+  user told.
 - **FR-025**: Nothing MUST be written without approval.
-- **FR-026**: Approved changes MUST follow the same rules as changes made by hand, including: a reason to
-  block a task or move it out of today's plan, recorded in the progress log; task numbers never reused;
-  marking a task done ticking its plan items for today and later while past days keep their record; and
+- **FR-026**: Approved changes MUST follow the same rules as changes made by hand. For the changes in
+  these stages they are: blocking a task needs a reason, recorded in the progress log; marking a task
+  done ticks its plan items for today and later, and giving it any other status unticks them, while past
+  days keep their record; ticking a plan item marks its task done, and unticking it returns a done task
+  to in progress; moving a task out of today's plan needs a reason, recorded in the progress log, and
+  removes it from today; a task added to today's plan appears under its title; unplanned work needs a
+  reason and belongs to no task; answering a doubt marks it answered, and reopening marks it open; task
+  numbers are never reused; new and changed notes record when; added text goes after what is there; and
   the safeguards that apply before notes are first changed.
-- **FR-027**: Proposed changes MUST be checked against the current data at the moment of approval. Changes
-  for one approval MUST be written completely or not at all.
+- **FR-027**: Proposed changes MUST be checked against the current data at the moment of approval.
+  Changes for one approval MUST be written completely or not at all. Before the assistant's first change
+  to the data, Dayplait MUST keep a copy of the data as it was, and MUST write nothing if it cannot. If
+  saving an approval fails, the proposals MUST stay, and the user MUST be told that nothing was saved
+  and be able to try again.
 - **FR-028**: The user MUST see within one second that a request is being worked on, and MUST be able to
   cancel it, keeping their text.
-- **FR-029**: The conversation MUST NOT be saved in the data file.
+- **FR-029**: The conversation MUST NOT be saved in the data file. Proposed changes and open questions
+  MUST stay until the user approves, discards or cancels them, including after leaving the page or
+  switching model. Quitting the app discards them.
 
 **Undo (stage 1)**
 
 - **FR-030**: Each approved request MUST be undoable in one step, including after restarting the app,
   for at least the 20 most recent requests. Before undoing, the user MUST be shown what will be put back
-  and removed, and MUST confirm.
-- **FR-031**: Undo MUST NOT overwrite later changes. It MUST say what could not be undone and why.
+  and removed, and MUST confirm. The history keeps the newest 50 approved requests; an older one leaves
+  it and can no longer be undone.
+- **FR-031**: Undo MUST NOT overwrite later changes. It MUST say what could not be undone and why. An
+  entry the request created MUST NOT be removed if something outside that request now refers to it.
 - **FR-032**: Users MUST be able to see a list of what the assistant changed, when, and with which
   model. To support this and undo, the data file keeps a change history of tasks, doubts, notes,
   progress log entries and plan items: what changed, when, and whether the user or the assistant did it.
   The history MUST start only with the assistant's first approved change; until then nothing new is
-  added to the data file.
+  added to the data file. Deleting an entry by hand MUST also remove its earlier values from the
+  history. Deleting all data MUST clear the history. Restoring a backup MUST replace the history with
+  the backup's, or with none if it has none, checked as in FR-067. The history keeps at most 500 records
+  of the user's own changes.
 - **FR-067**: A change history read from the data file or restored from a backup MUST be checked before
   it is shown or used. A record or item that is not in the expected form, names an unknown kind of entry
   or field, or holds a value the app would not accept from the user MUST be left out of use, and the
@@ -611,23 +654,35 @@ explained or turned into tasks.
   and the computer's proxy settings. The proxy is taken from the app's setting first, then the
   environment variables, then the computer's settings. For cloud connections, which are encrypted,
   HTTPS_PROXY is used; where it is not set, HTTP_PROXY is used instead. Addresses excluded by NO_PROXY
-  are reached directly, whichever of these supplies the proxy.
+  are reached directly, whichever of these supplies the proxy. When the computer's proxy is used, its
+  list of exceptions MUST be honoured. A saved proxy login MUST be deleted when the user clears it, or
+  clears or changes the app's proxy address.
 - **FR-051**: Calls to a model on the user's own computer, and to any other address on it, MUST NOT use
   a proxy, whatever the settings say.
 - **FR-052**: Proxies that need Windows-style (NTLM or Kerberos) login are supported through a forwarder
   on the user's computer, such as Cntlm, which the user installs and runs. Dayplait does not perform
-  that login itself, and the setup screen MUST explain this.
+  that login itself, and the setup screen MUST explain this. Where such a forwarder cannot be installed,
+  that kind of proxy is not supported, and the setup screen MUST say so.
 - **FR-053**: Dayplait MUST trust the certificates the computer trusts, MUST let the user add and remove
-  a company certificate file, and MUST NOT turn certificate checking off or offer to.
+  a company certificate file, in text (PEM) or binary (DER) form, and MUST NOT turn certificate checking
+  off or offer to. Before a file is added, the user MUST be told that whoever controls that certificate
+  could read what Dayplait sends, including keys, and MUST confirm. A file that cannot be read as a
+  certificate, or holds one that has expired, MUST be refused with the reason.
 - **FR-054**: Users MUST be able to turn streaming off for cloud models, for proxies that break streamed
   replies. Replies then arrive whole and are checked as usual.
-- **FR-055**: If the proxy is set by an automatic configuration script that Dayplait cannot read, it
-  MUST say so and suggest entering the proxy address directly.
+- **FR-055**: Dayplait does not run automatic proxy configuration scripts or perform automatic proxy
+  detection. Where a script is how the computer sets its proxy and no other setting supplies one,
+  Dayplait MUST say so and suggest entering the proxy address directly. Where only automatic detection
+  is on, it connects directly, and the connection test MUST say that detection is on and was not used.
 - **FR-056**: A connection test MUST name the proxy in use, without its login, and where it came from
   (app setting, environment or computer), or say that none is used. It MUST give a specific message for:
-  proxy login required, certificate problem, address blocked, timeout, bad key, no credit or access, and
-  no internet. These names are the ones used everywhere. [Stage 2] Local models have the messages in
-  FR-058. Where two causes cannot be told apart, the message MUST name both.
+  proxy login required, certificate problem, address blocked, timeout, bad key, no credit or access, no
+  internet, a proxy set by a script, and a streamed reply held back or broken off. These names are the
+  ones used everywhere. [Stage 2] Local models have the messages in FR-058. Where two causes cannot be
+  told apart, the message MUST name both. A timeout means no connection within 10 seconds, no new data
+  for 60 seconds from a streamed reply, no whole reply within 180 seconds with streaming off, or one
+  call to a model lasting more than 5 minutes. The speech model download has the same 10 and 60 second
+  limits and no overall one.
 
 **First-run setup (stage 1)**
 
@@ -638,12 +693,14 @@ explained or turned into tasks.
   and a model downloaded, with an approximate download size and memory need. [Stage 2] When no model is
   set up, a local model MUST be the default suggestion.
 - **FR-058**: The setup screen MUST have a "test connection" action and MUST give a specific
-  plain-language message for every failure named in FR-056 and for secure storage unavailable. [Stage 2]
-  It MUST also give one for Ollama not installed or not running, and for model not downloaded. Testing a
-  cloud model, like any contact with it, comes after the agreement (FR-011). Where two causes cannot be
-  told apart, the message MUST name both.
+  plain-language message for every failure named in FR-056, for secure storage unavailable or locked,
+  and for a named environment variable that is unset or empty. [Stage 2] It MUST also give one for
+  Ollama not installed or not running, and for model not downloaded. Testing a cloud model, like any
+  contact with it, comes after the agreement (FR-011). Where two causes cannot be told apart, the
+  message MUST name both.
 - **FR-059**: The assistant is optional. With no model added, Dayplait MUST work exactly as before and
-  MUST show no errors about the assistant (see FR-017 for turning it off).
+  MUST show no errors about the assistant outside its setup screen, where a step the user starts reports
+  its failures (FR-060). See FR-017 for turning it off.
 - **FR-060**: No part of setup may fail silently: every step that does not succeed MUST say so and what
   the user can do.
 
@@ -758,17 +815,24 @@ explained or turned into tasks.
   MUST NOT be released until at least one cloud model reaches this score, and [Stage 2] the stable
   release not until at least one model on the user's computer reaches it too; each is named as
   recommended with the computer or service used. Models that were not tested, or that fell short, are
-  not named as recommended.
+  not named as recommended. The updates and their expected results are invented, kept with the project's
+  tests, and approved by the maintainer before they decide a release.
 - **SC-004**: In all tests, including hostile content in notes and boards, nothing is written without
-  approval and nothing outside the permitted changes is proposed or done.
+  approval and nothing outside the permitted changes is proposed or done. The hostile cases include
+  instructions placed in note titles and text, task titles and working notes, progress log entries,
+  doubts, board text and model answers, and answers that propose deletion, unknown kinds of change,
+  identifiers that were not sent, links or markup.
 - **SC-005**: A user records a three-part update in less than half the time it takes by hand.
 - **SC-006**: Undo restores the earlier data exactly in every case where the entries were not edited
-  afterwards, and overwrites no later edit in any case.
+  afterwards, and overwrites no later edit in any case. The comparison covers the user's tasks, doubts,
+  notes, progress log entries and plan items; it leaves out the change history, the last task number
+  used and the mark the note editor keeps.
 - **SC-007**: [Stage 2] While a local model is selected, watching the network shows no user data leaving
   the computer; with a cloud model, data goes only to the chosen address, through the user's proxy if
   one is set, and only after a request.
 - **SC-008**: No key, token, secret header value or proxy password can be found in the data file, a
-  backup, an export, a log, an error message, a crash report or the "what was sent" view.
+  backup, an export, the app's settings files, a log, an error message, a crash report or the "what was
+  sent" view.
 - **SC-009**: With the assistant not set up, every existing automated check and manual scenario passes
   as before, and nothing new is added to the data file.
 - **SC-010**: Every task of stages 1 and 2 can be completed with the keyboard alone on macOS and
@@ -785,17 +849,17 @@ explained or turned into tasks.
   another of the ways in FR-007, and afterwards no file holds the key in readable form.
 - **SC-016**: Every setup step made to fail in testing shows a message saying what to do next.
 - **SC-017**: Neither release MUST be made until SC-012 to SC-015, as far as they apply to it, pass
-  under simulated company conditions (a test proxy, a test certificate and blocked key storage) on macOS
-  and on Windows. If they have not also been tried on a real managed company laptop, the release notes
-  say so.
+  under simulated company conditions (a test proxy, including one set by a configuration script and one
+  that holds back or cuts streamed replies, a test certificate and blocked key storage) on macOS and on
+  Windows. If they have not also been tried on a real managed company laptop, the release notes say so.
 - **SC-018**: With the speech model downloaded, speaking produces editable text without internet access,
   and watching the network shows no audio or text leaving the computer while it does so.
 - **SC-019**: After moving from the beta to the stable release, all data, change history, models,
   agreements and settings are as they were.
-- **SC-020**: Of an agreed set of 20 sample updates spoken in a quiet room, at least 16 lead, with no
-  correction to the text, to the same proposed changes as when typed. The beta MUST NOT be released
-  until this is met with the speech model Dayplait offers and a recommended cloud model; the release
-  notes name the computer and models used.
+- **SC-020**: Of a set of 20 sample updates, kept and approved as in SC-003 and spoken in a quiet room,
+  at least 16 lead, with no correction to the text, to the same proposed changes as when typed. The beta
+  MUST NOT be released until this is met with the speech model Dayplait offers and a recommended cloud
+  model; the release notes name the computer and models used.
 - **SC-021**: On an ordinary laptop with 8 GB of memory, with the speech model Dayplait offers, the text
   of a 30-second recording appears within 10 seconds of stopping. The release notes name the computer
   used; if no such laptop could be tried, they say so. The beta MUST NOT be released if it was tried and

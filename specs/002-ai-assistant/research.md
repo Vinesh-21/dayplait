@@ -60,7 +60,8 @@ default `aws-lc-rs` provider (licence expression allowed, but builds a large C l
   `Proxy-Authorization` and the header that carries the key are refused.
 - No automatic retries on provider errors. The only retry is the one for an unusable reply (R8).
 - Timeouts: 10 s to connect; streamed: 60 s without new data for cloud, 180 s before the first data
-  from a local model (it may be loading); not streamed: 180 s; 5 minutes overall. Every request is
+  from a local model (it may be loading); not streamed: 180 s; 5 minutes overall. The speech model
+  download has the connect and no-new-data limits and no overall one. Every request is
   cancellable.
 
 ## R4. Ollama (local): stage 2
@@ -212,6 +213,8 @@ holds a key), chosen per model:
 - Changing provider, address or key (including headers or a variable's **name**) asks for agreement
   again. A new **value** under the same name is not noticed, and the app says so when the variable
   is chosen. After a restart a session key is entered and agreed to again.
+- A store that is only locked is reported as locked: the user unlocks it and tries again. The key
+  is never moved or copied elsewhere for that reason (FR-007).
 - The proxy login is kept in one of the same ways.
 - Secret values have no `Debug` or serialising form; errors drop addresses; provider error bodies
   are never shown or logged. There is no crash reporter, and failure messages must not format
@@ -307,7 +310,7 @@ the required order and name the source ([contracts/network.md](contracts/network
   internet settings (`WinHttpGetIEProxyConfigForCurrentUser`, via `windows-sys`).
 - Automatic configuration scripts are **not run** in stage 1. A script address with no fixed proxy
   gives a message asking for the address (FR-055). Automatic detection alone (often on by default on
-  Windows) connects directly and is mentioned if that fails.
+  Windows) connects directly; the connection test says it is on and was not used.
 - Login: user name and password (basic). `reqwest`'s tunnel reports "proxy authorization required"
   (checked in the library's source). To tell a Windows-style (NTLM or Kerberos) demand apart, a small
   probe sends `CONNECT` itself and reads the reply headers; the message then explains the local
@@ -327,8 +330,10 @@ source). The user picks a PEM or DER file; Dayplait checks that it parses, copie
 settings folder, lists it by subject and fingerprint, and can remove it. Certificate checking is
 never turned off: the library's "accept invalid" options are not used, and a test fails if they
 appear in the code. Certificates apply to cloud connections only.
+Before adding one the page warns what trusting it means; expired files are refused (FR-053).
 
-**Verify**: merged roots on both systems with a certificate from a test inspecting proxy.
+**Verify**: merged roots on both systems with a certificate from a test inspecting proxy; choose how
+to read a certificate's subject and validity dates (any new library must pass the licence check).
 
 ## R17. Telling failures apart
 

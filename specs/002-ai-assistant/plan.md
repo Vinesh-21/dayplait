@@ -97,6 +97,7 @@ and the speech model download. The maintainer approved that amendment on 2026-11
 | `whisper.cpp`, `ggml` | turn speech into text on the computer |
 | `cpal` | read the microphone in Rust, so audio never enters the page |
 | `sha2` | check the speech model, downloaded or added by hand |
+| a certificate reader, chosen when certificates are built | show a certificate's subject and refuse expired ones; must pass the licence check |
 | `wiremock`, `rcgen`, `tokio-rustls` (tests only) | providers, proxies and certificates that misbehave on demand |
 
 ## Release gates

@@ -10,7 +10,7 @@ the user can do (FR-060). Neither ever holds a secret or a full address.
 |---|---|
 | `off` | the assistant is off or no model is selected |
 | `no-consent` | the selected cloud model has no valid agreement |
-| `no-key`, `store-blocked`, `env-unset` | key missing or not matching; a way of keeping it fails; variable unset |
+| `no-key`, `store-blocked`, `store-locked`, `env-unset` | key missing or not matching; a way of keeping it fails; secure storage locked; variable unset |
 | `bad-address`, `bad-header`, `bad-certificate` | refused input |
 | `proxy-script`, `proxy-unreachable`, `proxy-auth` | proxy problems |
 | `certificate`, `blocked`, `offline`, `timeout`, `stream-broken` | connection problems |
@@ -35,7 +35,7 @@ When each connection code applies: [network.md](network.md) "Diagnosis".
 | `model_add` | `name, provider, model?, address?, apiVersion?, credential?, headers?, storage?, envNames?, secretAddressOk?` | the model and where its key went; contacts nothing in the cloud. An address that appears to hold a key returns `confirm-secret-address` until `secretAddressOk` |
 | `model_update` | `id` and any of the above | the model; agreement dropped when provider, destination, key, header or variable name changes |
 | `model_remove` | `id` | state; deletes its secrets |
-| `model_select` | `id, carryOver` | state; `carryOver` false starts a new session |
+| `model_select` | `id, carryOver` | state; `carryOver` false starts a new session; requests still waiting stay available |
 | `consent_describe` | `id` | kinds of data that can be sent (including any note, board or document text in a request), to whom, the cost warning, that a company network or proxy may be able to read it, and on the first agreement ever, the company-rules warning (stage 2: also the local alternative) |
 | `consent_give` / `consent_withdraw` | `id` | the model |
 | `model_list_remote` | `id` | model names offered; needs agreement |
@@ -47,8 +47,8 @@ When each connection code applies: [network.md](network.md) "Diagnosis".
 | Command | Input | Result |
 |---|---|---|
 | `network_get` | | settings; the proxy that would be used and its source |
-| `network_set` | `proxy?, login?, loginStorage?, streaming?` | settings; the login is never returned |
-| `certificate_add` | file chosen in a dialog opened by Rust | the certificates listed |
+| `network_set` | `proxy?, login?, loginStorage?, streaming?` | settings; the login is never returned, and is deleted when it or the proxy address is cleared or changed |
+| `certificate_add` | file chosen in a dialog opened by Rust, after the page's warning is confirmed | the certificates listed, or `bad-certificate` for an unreadable or expired file |
 | `certificate_remove` | `fingerprint` | the certificates listed |
 
 ## Voice
