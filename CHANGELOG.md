@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.1 - 2026-11-29
 
 ### Fixed
 - Notes: `Shift` + `Enter` now starts a new line inside a paragraph, list item, quote or table cell. Before, it did the same as `Enter`.
