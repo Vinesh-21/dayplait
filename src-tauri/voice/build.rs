@@ -18,6 +18,20 @@ fn main() {
         .profile("Release")
         .define("DAYPLAIT_ARCH", &arch)
         .build_target("dayplait_engine");
+    if system == "windows" && var("CARGO_CFG_TARGET_ENV") == "msvc" {
+        // The cmake crate replaces CMake's release flags for this compiler with ones that have no
+        // optimisation, which makes the engine many times slower. Set them in full.
+        let features = env::var("CARGO_CFG_TARGET_FEATURE").unwrap_or_default();
+        let runtime = if features.split(',').any(|feature| feature == "crt-static") {
+            "/MT"
+        } else {
+            "/MD"
+        };
+        let flags = format!("{runtime} /O2 /Ob2 /DNDEBUG");
+        build
+            .define("CMAKE_C_FLAGS_RELEASE", &flags)
+            .define("CMAKE_CXX_FLAGS_RELEASE", &flags);
+    }
     if system == "macos" {
         // the oldest macOS the result must run on, as set by the app's build
         if let Ok(oldest) = env::var("MACOSX_DEPLOYMENT_TARGET") {

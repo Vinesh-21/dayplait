@@ -4,6 +4,12 @@
 #include "whisper.h"
 #include "ggml.h"
 
+// Without optimisation the engine is many times too slow, and nothing else would show it. NDEBUG
+// stands for the release settings with Microsoft's compiler, which says nothing about optimisation.
+#if (defined(__GNUC__) && !defined(__OPTIMIZE__)) || (defined(_MSC_VER) && !defined(NDEBUG))
+#error "the speech engine must be built with optimisation"
+#endif
+
 namespace {
 
 // The engine's messages can contain recognised words, so none are printed or kept.
