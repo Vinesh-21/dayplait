@@ -39,6 +39,13 @@ One line is one block, as the current preview treats it. First match wins.
 | blank lines | between two blocks the first separates and each further one is an empty paragraph; at the start or end of a note each is an empty paragraph. The line ending of the last line is not a blank line |
 | anything else | paragraph |
 
+## Line breaks inside a block
+`<br>` (also `<br/>`) in a paragraph, heading, list item, quote or table cell is a new line inside
+that block, so a block stays one stored line. It is written as `<br>`. In inline code, after a
+backslash, and in a line that starts with it (a plain text block) it stays text. A line break is
+never bold, italic, struck or code; formatting is written on each side of it. A break at the very
+start or end of a block is not stored.
+
 ## List depth
 An item indented further than the item above it in the same list is one level deeper, however many
 spaces that takes; a tab reaches the next multiple of four. A list ends at the next block that is

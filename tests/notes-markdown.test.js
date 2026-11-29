@@ -472,3 +472,72 @@ test('the marker check stays quick on a very large text', () => {
   md.looksLikeMarkdown('word '.repeat(60000));
   assert.ok(Date.now() - started < 500, String(Date.now() - started));
 });
+
+/* ---------- line breaks inside a block, stored as "<br>" ---------- */
+const breaks = (body) => md.read(body)[0];
+const text = (t, marks) => Object.assign({ text: t }, marks);
+
+test('"<br>" is a new line inside a block of every kind', () => {
+  assert.deepEqual(shown('a<br>b'), ['p| a\nb']);
+  assert.deepEqual(shown('a<br/>b<BR />c'), ['p| a\nb\nc']);
+  assert.deepEqual(shown('- a<br>b'), ['bullet1| a\nb']);
+  assert.deepEqual(shown('1. a<br>b'), ['ordered1 1.| a\nb']);
+  assert.deepEqual(shown('- [x] a<br>b'), ['todo1[x]| a\nb']);
+  assert.deepEqual(shown('> a<br>b'), ['quote| a\nb']);
+  assert.deepEqual(shown('| a<br>b |\n| --- |'), ['table(-)| a\nb']);
+});
+
+test('other markup, "<br>" in code and a line that starts with it stay as written', () => {
+  assert.deepEqual(shown('a<b>x</b>'), ['p| a<b>x</b>']);
+  assert.deepEqual(shown('a `<br>` b'), ['p| a {c:<br>} b']);
+  assert.deepEqual(shown('a \\<br> b'), ['p| a <br> b']);
+  assert.deepEqual(shown('<br> raw'), ['plain| <br> raw']);
+  assert.deepEqual(shown('- <br>'), ['bullet1| <br>']);
+});
+
+test('line breaks are written as "<br>" and read back, with the formatting around them', () => {
+  const cases = [
+    [[text('a\nb')], 'a<br>b'],
+    [[text('a\n\nb')], 'a<br><br>b'],
+    [[text('a', { bold: true }), text('\n'), text('b', { bold: true })], '**a**<br>**b**'],
+    [[text('a\nb', { italic: true })], '*a*<br>*b*'],
+    [[text('a\nb', { code: true })], '`a`<br>`b`'],
+    [[text('a\nb', { link: 'https://example.com' })], '[a<br>b](https://example.com)'],
+    [[text('https://example.com', { link: 'https://example.com' }), text('\nnext')], 'https://example.com<br>next'],
+    [[{ noteLink: 'Seed list' }, text('\n'), { taskRef: 'TASK-1' }], '[[Seed list]]<br>#TASK-1'],
+    [[text('ends\\\n<br> typed')], 'ends\\\\<br>\\<br> typed'],
+    [[text('a\n- not an item\n# nor a heading')], 'a<br>- not an item<br># nor a heading'],
+  ];
+  for (const [content, expected] of cases) {
+    const block = { type: 'paragraph', content };
+    const out = md.write([block], '');
+    assert.equal(out.body, expected, JSON.stringify(content));
+    assert.deepEqual(out.fellBack, [], expected);
+    assert.ok(md.same(block, breaks(out.body)), expected);
+  }
+});
+
+test('a line break at the very start or end of a block is not stored', () => {
+  for (const [typed, expected] of [['\na', 'a'], ['a\n', 'a'], ['\n \n a \n\n', ' a ']]) {
+    for (const type of ['paragraph', 'quote']) {
+      const out = md.write([{ type, content: [text(typed)] }], '');
+      assert.equal(out.body, type === 'quote' ? '> ' + expected : expected, JSON.stringify(typed));
+      assert.deepEqual(out.fellBack, []);
+    }
+  }
+  assert.equal(md.write([{ type: 'paragraph', content: [text('\n\n')] }], '').body, '');
+  assert.equal(md.write([{ type: 'table', align: [null], rows: [[[text('\na\nb\n')]]] }], '').body, '| a<br>b |\n| --- |');
+});
+
+test('random blocks with line breaks are stored as shown', () => {
+  const marks = () => pick([{}, {}, { bold: true }, { italic: true }, { strike: true }]);
+  for (let i = 0; i < 4000; i++) {
+    const content = [];
+    for (let n = 1 + rnd(4), k = 0; k < n; k++) content.push(text(pick(['one', 'two words', '[[x]]', '<br>', '*', 'a_b', '#TASK-3', '- ', '> ']), marks()), text(pick(['\n', ' ', ' \n ', '\n\n'])));
+    content.push(text('end'));
+    const block = pick([{ type: 'paragraph', content }, { type: 'quote', content }, { type: 'item', kind: 'bullet', depth: 1, indent: '', marker: '-', number: null, checked: false, content }, { type: 'heading', level: 2, content }]);
+    const out = md.write([block], '');
+    assert.deepEqual(out.fellBack, [], JSON.stringify(content));
+    assert.equal(md.split(out.body).segments.length, 1, JSON.stringify(out.body));
+  }
+});

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Notes: `Shift` + `Enter` now starts a new line inside a paragraph, list item, quote or table cell. Before, it did the same as `Enter`.
+
+### Changed
+- Notes store a new line inside a block as `<br>`. A `<br>` already in the middle of a line is now shown as a new line. Version 0.5.0 shows it as written.
+
 ## 0.5.0 - 2026-11-28
 
 Update every computer you use with the same data: older versions show note pictures as text and leave them out of backups.

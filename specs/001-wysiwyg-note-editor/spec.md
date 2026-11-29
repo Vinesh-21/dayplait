@@ -298,10 +298,13 @@ narrowest supported window.
 
   At the start of a heading that has text, Enter adds an empty paragraph above it. At the start of a
   list item or quote that has text, it adds an empty item or quote line of the same kind and level
-  above. Shift + Enter does the same as Enter. Ctrl/Cmd + Enter leaves a code block or table for a
-  new paragraph after it. Where a note starts or ends with a code block, table, picture or divider,
-  the Up or Down arrow past it adds a paragraph there. A table cell holds one line: line breaks in
-  text pasted into it become spaces.
+  above. Shift + Enter MUST start a new line inside a paragraph, list item, quote or table cell,
+  kept after reopening; in other blocks, and with nothing before the cursor, it does the same as
+  Enter, except at the start of a cell, where it does nothing (changed 2026-11-29; before, it always
+  did the same as Enter). Ctrl/Cmd + Enter leaves a code block or table for a new paragraph after
+  it. Where a note starts or ends with a code block, table, picture or divider, the Up or Down arrow
+  past it adds a paragraph there. Text pasted into a table cell stays in it: separate lines become
+  spaces, while line breaks copied from a note are kept.
 
   Backspace at the start of a heading, list item or quote MUST first turn it into a paragraph. At
   the start of a paragraph or plain text block it MUST join it to the block above, or select that

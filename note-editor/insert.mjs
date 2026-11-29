@@ -153,7 +153,7 @@ function newTable(schema) {
   return schema.nodes.table.create(null, [row('tableHeader'), row('tableCell'), row('tableCell')]);
 }
 
-const textOf = (node) => node.textBetween(0, node.content.size, '', (leaf) => (leaf.type.name === 'noteLink' ? `[[${leaf.attrs.title}]]` : leaf.type.name === 'taskRef' ? '#' + leaf.attrs.id : ''));
+const textOf = (node) => node.textBetween(0, node.content.size, '', (leaf) => (leaf.type.name === 'noteLink' ? `[[${leaf.attrs.title}]]` : leaf.type.name === 'taskRef' ? '#' + leaf.attrs.id : leaf.type.name === 'hardBreak' ? '\n' : ''));
 
 /* Turns the block at `pos` into the chosen type, keeping its text, or puts a block that holds no
    text after it. `typed` is the "/" and search to take out. One Undo takes it all back. */
@@ -282,7 +282,7 @@ export function slashPlugins(s) {
       const $from = state.doc.resolve(found.from);
       const kind = $from.parent.type.name;
       if (s.view || kind === 'codeBlock' || kind === 'plain') return false;
-      const before = state.doc.textBetween(Math.max($from.start(), found.from - 1), found.from, '', 'x');
+      const before = state.doc.textBetween(Math.max($from.start(), found.from - 1), found.from, '', (leaf) => (leaf.type.name === 'hardBreak' ? '\n' : 'x'));
       return !before || /\s/.test(before);
     },
     shouldShow: ({ range: found }) => found.from === typedAt,

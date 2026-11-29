@@ -241,6 +241,7 @@ You write in the note itself and see it formatted as you type. There is no separ
 | To | Do this |
 |---|---|
 | Add a block | Type `/` at the start of a line or after a space, or press **+** beside a line. Then search, and choose with the mouse or `Enter`. |
+| Start a new line in the same block | Press `Shift` + `Enter` in text, a list item, a quote or a table cell. `Enter` starts a new block, or moves down a cell. |
 | Format text | Select it and use the toolbar: **bold**, *italic*, strikethrough, `code` or link. |
 | Move a block | Drag its **⋮⋮** handle, or press `Alt` + `Up` / `Down`. Nested list items move with their parent. |
 | See a block's actions | Right-click it, press its **⋮⋮** handle, or press `Shift` + `F10`. `Shift` + right-click shows your computer's own menu, with spelling suggestions. |
@@ -269,6 +270,7 @@ You write in the note itself and see it formatted as you type. There is no separ
 | `Ctrl`/`Cmd` + `Shift` + `X` | Strikethrough |
 | `Ctrl`/`Cmd` + `K` | A link, when text is selected or the cursor is in a link. Otherwise Quick capture. |
 | `Tab`, `Shift` + `Tab` | Indent or outdent a list item (four levels), or move between table cells |
+| `Shift` + `Enter` | A new line inside a block or table cell |
 | `Ctrl`/`Cmd` + `Enter` | Tick a to-do, open a selected note link or task, or leave a code block or table |
 | `Alt` + `F10` | Move to the toolbar, or to a table's buttons |
 
@@ -293,6 +295,9 @@ Choose **Image** from the `/` menu, drop picture files on a note, or paste one. 
 
 ### Touch screens
 Tap a line to see **+** and **⋮⋮** beside it. Press **⋮⋮** for the actions, or drag it to move the block. A long press selects text as usual.
+
+### New lines inside a block
+A new line is stored as `<br>`, so a block stays one line of Markdown and other Markdown readers show it. A `<br>` already written in the middle of a line is shown as a new line; inside `code` it shows as written. A new line at the very start or end of a block is not kept.
 
 ### Text shown as written
 Some Markdown the editor cannot format, such as a `####` heading or raw web markup, is shown exactly as written and is never changed unless you edit it.

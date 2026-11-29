@@ -194,6 +194,18 @@ const reference = (name, attribute, data, className, label) => Node.create({
 const NoteLink = reference('noteLink', 'title', 'data-note-title', 'nt-note', (title) => title);
 const TaskRef = reference('taskRef', 'id', 'data-task', 'nt-task', (id) => '#' + id);
 
+/* a new line inside a block: Shift + Enter */
+const LineBreak = Node.create({
+  name: 'hardBreak',
+  group: 'inline',
+  inline: true,
+  selectable: false,
+  linebreakReplacement: true,
+  parseHTML: () => [{ tag: 'br' }],
+  renderHTML: () => ['br'],
+  renderText: () => '\n',
+});
+
 /* ---------- formats ---------- */
 const NoteCodeMark = quiet(Code, { excludes: '' }); /* it can be combined with the others */
 
@@ -222,8 +234,8 @@ function inlineToDoc(content) {
     if (n.link) marks.push({ type: 'link', attrs: { href: n.link, title: n.linkTitle || null } });
     if (n.noteLink !== undefined) return { type: 'noteLink', attrs: { title: n.noteLink }, marks };
     if (n.taskRef !== undefined) return { type: 'taskRef', attrs: { id: n.taskRef }, marks };
-    return { type: 'text', text: n.text, marks };
-  }).filter((n) => n.type !== 'text' || n.text);
+    return n.text.split('\n').flatMap((text, i) => [...(i ? [{ type: 'hardBreak', marks }] : []), { type: 'text', text, marks }]);
+  }).flat().filter((n) => n.type !== 'text' || n.text);
 }
 
 const textContent = (text) => (text ? [{ type: 'text', text }] : []);
@@ -274,17 +286,23 @@ export function blocksToDoc(blocks) {
   return { type: 'doc', content: content.length ? content : [{ type: 'paragraph' }] };
 }
 
+/* whether two pieces of text have the same formatting, so that they are one piece */
+const sameFormat = (a, b) => [...MARK_NAMES, 'link', 'linkTitle'].every((m) => (a[m] || false) === (b[m] || false));
+
 function inlineFromDoc(node) {
   const out = [];
   node.forEach((child) => {
-    const item = child.type.name === 'noteLink' ? { noteLink: child.attrs.title } : child.type.name === 'taskRef' ? { taskRef: child.attrs.id } : { text: child.text };
+    const broken = child.type.name === 'hardBreak';
+    const item = child.type.name === 'noteLink' ? { noteLink: child.attrs.title } : child.type.name === 'taskRef' ? { taskRef: child.attrs.id } : { text: broken ? '\n' : child.text };
     for (const mark of child.marks) {
       if (mark.type.name === 'link') {
         item.link = mark.attrs.href;
         if (mark.attrs.title) item.linkTitle = mark.attrs.title;
-      } else item[mark.type.name] = true;
+      } else if (!broken) item[mark.type.name] = true; /* a line break is never bold, italic or code */
     }
-    out.push(item);
+    const last = out[out.length - 1];
+    if (item.text !== undefined && last?.text !== undefined && sameFormat(last, item)) last.text += item.text;
+    else out.push(item);
   });
   return out;
 }
@@ -359,6 +377,14 @@ function enter(editor) {
     state = view.state;
     block = currentBlock(state);
   }
+  /* beside a line break, the break becomes the border between the two blocks */
+  const { $from } = state.selection;
+  const beside = $from.nodeAfter?.type.name === 'hardBreak' ? $from.pos : $from.nodeBefore?.type.name === 'hardBreak' ? $from.pos - 1 : null;
+  if (beside !== null) {
+    view.dispatch(state.tr.delete(beside, beside + 1));
+    state = view.state;
+    block = currentBlock(state);
+  }
   const { node, pos, offset } = block;
   const name = node.type.name;
   const { schema } = state;
@@ -383,11 +409,32 @@ function enter(editor) {
   return true;
 }
 
-/* a stretch of formatted text as it is stored, for a block that holds characters only */
-function storedText(fragment) {
+const BREAKABLE = ['paragraph', 'item', 'quote'];
+const isSpace = (node) => node.type.name === 'hardBreak' || (node.isText && !node.text.trim());
+
+/* Shift + Enter starts a new line inside a paragraph, list item, quote or table cell. Elsewhere, and
+   with nothing before the cursor, where a line break would not be stored, it does what Enter does;
+   at the start of a cell it does nothing. */
+function lineBreak(editor) {
+  const view = editor.view;
+  if (view.composing) return false;
+  const { selection, schema, tr } = view.state;
+  const { $from, $to } = selection;
+  const inCell = /cell/.test($from.parent.type.spec.tableRole || '');
+  if (!(selection instanceof TextSelection) || $from.parent !== $to.parent || !(inCell || BREAKABLE.includes($from.parent.type.name))) return enter(editor);
+  const before = $from.parent.content.cut(0, $from.parentOffset);
+  if (before.content.every(isSpace)) return inCell ? true : enter(editor);
+  view.dispatch(tr.replaceSelectionWith(schema.nodes.hardBreak.create(), true).scrollIntoView());
+  return true;
+}
+
+/* a stretch of formatted text as it is stored, for a block that holds characters only; `line` is
+   what a line break becomes there */
+function storedText(fragment, line = '\n') {
   let out = '';
   fragment.descendants((n) => {
     if (n.isText) out += n.text;
+    else if (n.type.name === 'hardBreak') out += line;
     else if (n.type.name === 'noteLink') out += '[[' + n.attrs.title + ']]';
     else if (n.type.name === 'taskRef') out += '#' + n.attrs.id;
     return true;
@@ -396,6 +443,8 @@ function storedText(fragment) {
 }
 
 const holdsTextOnly = (node) => node.type.name === 'codeBlock' || node.type.name === 'plain';
+/* a line shown as written keeps a line break as it is stored */
+const breakIn = (node) => (node.type.name === 'plain' ? '<br>' : '\n');
 
 /* where the cursor is in a table: the table, its place, and the row and column; null elsewhere */
 export function tableAt(state) {
@@ -434,7 +483,7 @@ function join(state, index, pos) {
   const at = pos - 1;
   const tr = state.tr.delete(pos, pos + lower.nodeSize);
   if (lower.content.size) {
-    if (holdsTextOnly(upper)) tr.insertText(storedText(lower.content), at);
+    if (holdsTextOnly(upper)) tr.insertText(storedText(lower.content, breakIn(upper)), at);
     else tr.insert(at, lower.content);
   }
   return tr.setSelection(TextSelection.create(tr.doc, at));
@@ -564,7 +613,7 @@ const Keys = Extension.create({
     const { editor, options } = this;
     return {
       Enter: () => enter(editor),
-      'Shift-Enter': () => enter(editor),
+      'Shift-Enter': () => lineBreak(editor),
       'Mod-Enter': () => {
         const link = linkAtCursor(editor.state);
         if (link) { options.open(link); return true; }
@@ -594,7 +643,7 @@ const Keys = Extension.create({
 });
 
 /* ---------- moving blocks (FR-006, FR-017) ---------- */
-const isBlankLine = (node) => node.type.name === 'paragraph' && !node.textContent.trim() && Array.from({ length: node.childCount }, (_, i) => node.child(i)).every((c) => c.isText);
+const isBlankLine = (node) => node.type.name === 'paragraph' && node.content.content.every(isSpace);
 
 const positionOfBlock = (doc, index) => {
   let pos = 0;
@@ -917,8 +966,9 @@ const Behaviour = Extension.create({
         decorations: (state) => plainDecorations(state.doc),
         handleDrop(view, event, slice, moved) {
           const hit = view.posAtCoords({ left: event.clientX, top: event.clientY });
-          if (!hit || !holdsTextOnly(view.state.doc.resolve(hit.pos).parent)) return false;
-          const text = storedText(slice.content);
+          const target = hit && view.state.doc.resolve(hit.pos).parent;
+          if (!target || !holdsTextOnly(target)) return false;
+          const text = storedText(slice.content, breakIn(target));
           if (!text) return false;
           event.preventDefault();
           const tr = view.state.tr;
@@ -975,7 +1025,7 @@ const Behaviour = Extension.create({
 export function extensions({ open, link, toolbar } = {}) {
   return [
     Document, Text, NoteParagraph, NoteHeading, Item, Quote, NoteCode, PlainText, Divider, NoteTable, NoteRow, NoteHeaderCell, NoteCell, NotePicture,
-    NoteLink, TaskRef,
+    NoteLink, TaskRef, LineBreak,
     quiet(Bold), quiet(Italic), quiet(Strike), NoteCodeMark, WebLink,
     /* one Undo reverses one change: what is typed without a pause counts as one */
     UndoRedo.configure({ depth: 200, newGroupDelay: 500 }),
