@@ -17,20 +17,26 @@
 }
 ```
 
-Selection, best match first:
+Selection (FR-012), each list best first:
 
-| List | Included | Limit |
+| List | Included, in this order | Limit |
 |---|---|---|
-| tasks | numbers named in the request; then unfinished tasks ranked by shared words, in today's plan, in progress; finished ones only if words match | 60 (5 finished) |
-| plan | today's items | 30 |
-| doubts | open ones ranked the same way; answered only if words match | 30 (5 answered) |
-| notes | titles that share words with the request | 20 |
-| people | names on the doubts included | 30 |
+| tasks | numbers named in the request, finished or not; unfinished ones by shared words, then in today's plan, then in progress; finished ones that share a word | 60; up to 5 places kept for the last group |
+| plan | today's items, in the plan's order | 30 |
+| doubts | open ones by shared words; answered ones that share a word | 30; up to 5 places kept for answered ones |
+| notes | titles that share a word, by shared words | 20 |
+| people | names on the doubts included, in their order | 30 |
 
-Titles and texts are cut to 300 characters, marked with "…". If the object still does not fit the
-model, entries are dropped from the bottom of the lists; if the request itself does not fit, nothing
-is sent and the user is told. Never sent in stage 1: note bodies and tags, working notes, links,
-progress logs, doubt answers, day logs, boards, pictures, past days' plans, settings.
+- Shared words: found in the request and in a task's title, a doubt's text or a note's title; whole words, ignoring capitals, punctuation and a fixed list of common words kept in
+  `context.rs`; each different word counts once.
+- Equal ranks keep the order in the data.
+- Titles and texts are cut to 300 characters, marked with "…".
+- If the object does not fit the model, entries are dropped one at a time from the bottom of `notes`,
+  then `people`, `doubts`, `plan` and last `tasks`. If the request itself does not fit, nothing is
+  sent and the user is told.
+
+Never sent in stage 1: note bodies and tags, working notes, links, progress logs, doubt answers, day
+logs, boards, pictures, past days' plans, settings.
 
 ## Answer
 
@@ -83,7 +89,7 @@ rules against current data; duplicates and contradictions; ambiguity.
 | after the retry, some changes pass and some do not | the passing ones are proposed; `notUsed` lists the rest in plain words, shown above them |
 | after the retry, nothing passes | `unusable-reply`; nothing proposed; the text is kept |
 | required value missing (null or empty) | question from the app |
-| two or more entries match equally well, no number named | question from the app |
+| two or more entries could be meant, no number named | the model asks; the app also asks when another entry shares as many of the request's words (at least one) as the one chosen |
 | a new name one or two letters from a known one, or part of it or containing it | question from the app; a difference only in capitals or spacing takes the known name; other new names are kept as typed |
 | change that would do nothing | dropped, and said so |
 | change referring to a `new-N` task whose own change was dropped or removed by the user | dropped, and listed |

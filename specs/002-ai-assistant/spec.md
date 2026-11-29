@@ -133,10 +133,18 @@ may choose a cloud provider. This specification takes the later statement as the
 - Q: How were the open points of the safety checklist settled? (accepted suggestions) → A: A proxy login
   is deleted when it or the proxy address is cleared or changed; certificate files may be PEM or DER,
   expired ones are refused and a warning comes first; locked key storage waits to be unlocked; a
-  question is asked when two or more entries match equally well; a running request finishes with its
-  model; changing only a model name needs no new agreement; the entry a change applies to cannot be
-  edited; a new name is added as typed unless it nearly matches a known one; a proposed link is shown in
-  full and never opened.
+  question is asked when two or more entries could be meant; a running request finishes with its model;
+  changing only a model name needs no new agreement; the entry a change applies to cannot be edited; a
+  new name is added as typed unless it nearly matches a known one; a proposed link is shown in full and
+  never opened.
+
+### Session 2026-11-29
+
+- Q: How were the last four checklist points settled? (accepted suggestions) → A: The order of
+  everything sent is stated, with tasks named by number first; storage counts as unavailable or blocked
+  when a key cannot be saved and read back, other than because it is locked; a question is asked
+  whenever several entries could be meant; where a login forwarder cannot be installed, setup suggests
+  asking IT for an exception or a company gateway.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -502,10 +510,11 @@ explained or turned into tasks.
   only the variable's name and never the key; (d) memory for the current session only, forgotten when
   the app closes, and only if the user chooses it. Dayplait uses (a), or else (b), without being asked;
   the user MAY choose (c) or (d). On a Mac whose secure storage is blocked, only (c) and (d) remain.
-  Secure storage that is only locked is not unavailable: Dayplait MUST ask the user to unlock it and try
-  again, and MUST NOT move or copy the key elsewhere by itself. Dayplait MUST NOT keep keys in an
-  encrypted store of its own making. It MUST say which is in use. A saved key MUST NOT be shown in full
-  again.
+  Secure storage, or per-user encrypted storage, is unavailable or blocked when a key cannot be saved
+  there and read back for any reason other than its being locked. Storage that is only locked is
+  neither: Dayplait MUST ask the user to unlock it and try again, and MUST NOT move or copy the key
+  elsewhere by itself. Dayplait MUST NOT keep keys in an encrypted store of its own making. It MUST say
+  which is in use. A saved key MUST NOT be shown in full again.
 - **FR-008**: Model settings, network settings and agreements MUST belong to the computer they were made
   on and MUST NOT travel with the data file.
 - **FR-009**: Dayplait MUST NOT include, download or install a model by itself. The one download it may
@@ -544,15 +553,24 @@ explained or turned into tasks.
   Azure deployment) or key changes (FR-046 says how this applies to an environment variable). Changing
   only the model name does not ask again; an Azure deployment name counts as part of the address.
 - **FR-012**: Only what is needed for the current request MUST be sent, never the whole data file. What
-  is needed is the request, today's date, and the entries most likely to be meant: at most 60 tasks, of
-  which at most 5 finished ones; 30 items of today's plan; 30 doubts, of which at most 5 answered ones;
-  20 note titles; and 30 names from those doubts. Tasks named by number come first; other unfinished
-  tasks are ranked by the words they share with the request, whether they are in today's plan and
-  whether they are in progress. Finished tasks, answered doubts and note titles are sent only where
-  their words match. Each title or text is cut to 300 characters, and if the model cannot take it all,
-  entries are left out from the bottom of each list. Testing a connection and fetching a provider's list
-  of models MUST send no workspace data. For each request made while the app is open, the user MUST be
-  able to see what was sent: the content of the request, never keys or other authorization details.
+  is needed is the request, today's date, and the entries most likely to be meant, listed in this order:
+  - Tasks, at most 60: first those named by number, finished or not; then unfinished ones, ranked by the
+    number of words they share with the request, then those in today's plan before others, then those in
+    progress before others; then finished ones that share a word. Up to 5 places are kept for these
+    finished ones.
+  - Items of today's plan, at most 30, in the plan's order.
+  - Doubts, at most 30: open ones ranked by shared words, then answered ones that share a word. Up to 5
+    places are kept for these answered ones.
+  - Note titles, at most 20: only those that share a word, ranked by shared words.
+  - Names, at most 30, from the doubts sent, in the order of those doubts.
+  A shared word is one found both in the request and in a task's title, a doubt's text or a note's
+  title. Words are compared whole, ignoring capitals, punctuation and a fixed list of common words such
+  as "the" and "and". Entries that rank equally keep their order in the data. Each title or text is cut
+  to 300 characters. If the model cannot take it all, entries are left out one at a time from the bottom
+  of the note titles, then of the names, doubts, plan items and last the tasks. Testing a connection and
+  fetching a provider's list of models MUST send no workspace data. For each request made while the app
+  is open, the user MUST be able to see what was sent: the content of the request, never keys or other
+  authorization details.
 - **FR-013**: Requests MUST be sent to a model only as a result of something the user did. Nothing runs
   in the background against a cloud model. The second attempt after an unusable answer (FR-023) is part
   of the same request, and both attempts appear in what was sent.
@@ -581,7 +599,7 @@ explained or turned into tasks.
 - **FR-020**: One request describing several things MUST produce a separate proposed change for each.
 - **FR-021**: The assistant MUST match tasks, people and dates from the request and existing data, and
   MUST ask whenever a needed detail is missing or more than one meaning fits. Optional details can be
-  skipped. A reference has more than one meaning when two or more entries match it equally well and the
+  skipped. A reference has more than one meaning when two or more entries could be meant by it and the
   user named none by its number. A person's name that differs from a known one only in capitals or
   spacing means that person. A new name that differs from a known one by one or two letters, or where
   one is part of the other, MUST be asked about; any other new name is added as typed. Words such as
@@ -662,7 +680,8 @@ explained or turned into tasks.
 - **FR-052**: Proxies that need Windows-style (NTLM or Kerberos) login are supported through a forwarder
   on the user's computer, such as Cntlm, which the user installs and runs. Dayplait does not perform
   that login itself, and the setup screen MUST explain this. Where such a forwarder cannot be installed,
-  that kind of proxy is not supported, and the setup screen MUST say so.
+  that kind of proxy is not supported; the setup screen MUST say so and suggest asking the company's IT
+  staff for a proxy exception or a company AI gateway. The rest of Dayplait works as before.
 - **FR-053**: Dayplait MUST trust the certificates the computer trusts, MUST let the user add and remove
   a company certificate file, in text (PEM) or binary (DER) form, and MUST NOT turn certificate checking
   off or offer to. Before a file is added, the user MUST be told that whoever controls that certificate

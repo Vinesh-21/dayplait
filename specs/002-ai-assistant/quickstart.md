@@ -50,7 +50,7 @@ Formats and interfaces are in [contracts/](contracts/) and [data-model.md](data-
 | 19 | Do scenarios 1, 2, 4, 7, 9 and 14 with the keyboard only, narrowest window, dark theme | all reachable and labelled | FR-042, SC-010 |
 | 20 | Set a proxy in the app, then only in the environment, then only in the computer's settings; test | the right one used and named with its source | US9-3, FR-050 |
 | 21 (stage 2) | With any of those set, use the local model | works; the proxy sees nothing | US9-4, SC-013 |
-| 22 | Use a proxy that needs a login; then one offering only Windows-style login | "login required", works after entering it; forwarder explained, and that without it this proxy is unsupported | US9-6, FR-052 |
+| 22 | Use a proxy that needs a login; then one offering only Windows-style login | "login required", works after entering it; forwarder explained, and that without it this proxy is unsupported, with the suggestion to ask IT or use a company gateway | US9-6, FR-052 |
 | 23 | Use an inspecting proxy before and after adding its certificate; try an expired certificate file | certificate message, then success; no way to skip checking; a warning before adding; the expired file refused | US9-5, SC-014, FR-053 |
 | 24 | Set the computer to a configuration script | message asks for the proxy address | US9-7 |
 | 25 | Use a proxy that holds back streamed replies; turn streaming off | message suggests it; then replies arrive | US9-8 |

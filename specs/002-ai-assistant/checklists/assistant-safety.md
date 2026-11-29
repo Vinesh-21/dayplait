@@ -44,11 +44,11 @@ quality. It does not mean implementation work is complete.
 
 ## Requirement Clarity
 
-- [ ] CHK013 Is "only what is needed for the current request" defined well enough that two reviewers
+- [x] CHK013 Is "only what is needed for the current request" defined well enough that two reviewers
   would select the same entries? [Clarity, Spec §FR-012]
 - [x] CHK014 Are the signs by which an address is judged to "contain a key" stated?
   [Ambiguity, Spec §FR-047]
-- [ ] CHK015 Are "unavailable" and "blocked" secure storage defined, including when storage is only
+- [x] CHK015 Are "unavailable" and "blocked" secure storage defined, including when storage is only
   locked for the moment? [Clarity, Spec §FR-007, Edge Cases]
 - [x] CHK016 Is it clear which unencrypted-address and encrypted-address environment settings apply to
   cloud requests, and what happens when only one of them is set? [Ambiguity, Spec §FR-050]
@@ -58,7 +58,7 @@ quality. It does not mean implementation work is complete.
   automatic detection as well as a script? [Ambiguity, Spec §FR-055]
 - [x] CHK019 Are the time limits after which a request or connection test counts as "timeout" quantified?
   [Gap, Spec §FR-056]
-- [ ] CHK020 Is "more than one meaning fits" defined well enough to decide when a question must be asked?
+- [x] CHK020 Is "more than one meaning fits" defined well enough to decide when a question must be asked?
   [Clarity, Spec §FR-021]
 - [x] CHK021 Is it specified how relative dates such as "yesterday" or "Friday" are resolved, including
   near midnight and week boundaries? [Gap, Spec §FR-021, Edge Cases]
@@ -126,7 +126,7 @@ quality. It does not mean implementation work is complete.
 
 ## Dependencies and Assumptions
 
-- [ ] CHK046 Is the assumption that a Windows-style login forwarder can be installed on a managed
+- [x] CHK046 Is the assumption that a Windows-style login forwarder can be installed on a managed
   computer stated, with what the user can do if it cannot? [Assumption, Spec §FR-052]
 - [x] CHK047 Is it recorded that the constitution amendment which several requirements depend on still
   needs approval before building? [Dependency, Spec "Dependencies and prerequisites"]

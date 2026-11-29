@@ -164,8 +164,8 @@ Outcomes of validation:
    user's text is kept either way.
 3. **Incomplete** (a required detail missing, such as the reason for blocking): no retry; the app
    asks the user.
-4. **Ambiguous** (the model asks, or the app finds another entry matching the words equally well
-   and the user named no number): the app asks.
+4. **Ambiguous** (several entries could be meant and the user named no number): the model asks, and
+   the app also asks when another entry shares as many of the request's words as the one chosen.
 
 From a cut-off or broken reply, only changes that arrived complete can be kept. A change that
 refers to a new entry whose own change was dropped is dropped too, and listed.
