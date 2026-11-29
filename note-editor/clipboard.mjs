@@ -190,6 +190,8 @@ export function htmlToBlocks(html) {
       if (/^TASK-\d+$/.test(id)) { words = true; run.push({ ...marks, taskRef: id }); return; }
     }
     if (tag === 'img') { picture(node, spec); return; }
+    /* a line break copied from a note stays one; other pages' breaks are read as before */
+    if (tag === 'br' && node.hasAttribute('data-wd-break')) { run.push({ ...marks, text: '\n' }); return; }
     const next = marksFor(node, tag, style, marks);
     if (flat) {
       /* inside one line, a new block or line is only a space */
@@ -315,12 +317,10 @@ function insertion(state, blocks) {
     tr.setSelection(TextSelection.create(tr.doc, cell.pos + 1, cell.pos + cell.nodeAfter.nodeSize - 1));
   }
   if (inCell(tr.selection.$from)) {
-    /* a cell holds one line: the lines of what is pasted are joined with spaces */
-    const lines = blocks.flatMap((b) => (b.type === 'table' ? b.rows.flat() : [b.content || (b.text ? [{ text: b.text }] : [])])).filter((c) => c.length);
-    const joined = lines.flatMap((content, i) => [
-      ...(i ? [{ text: ' ' }] : []),
-      ...content.map((p) => (p.text === undefined ? p : { ...p, text: p.text.replace(/\s*\n\s*/g, ' ') })),
-    ]);
+    /* what is pasted stays in the cell: separate blocks and lines of code are joined with spaces,
+       while line breaks inside a block are kept */
+    const lines = blocks.flatMap((b) => (b.type === 'table' ? b.rows.flat() : [b.content || (b.text ? [{ text: b.text.replace(/\s*\n\s*/g, ' ') }] : [])])).filter((c) => c.length);
+    const joined = lines.flatMap((content, i) => [...(i ? [{ text: ' ' }] : []), ...content]);
     const node = nodesOf(schema, [{ type: 'paragraph', content: joined }])[0];
     return tr.replaceSelection(node.slice(0, node.content.size)).scrollIntoView();
   }
@@ -544,7 +544,7 @@ const OPENABLE = /^(?:https?:|mailto:)/i;
 function inlineHtml(content) {
   return (content || []).map((p) => {
     let out = p.noteLink !== undefined ? `<span data-wd-note="${escape(p.noteLink)}">${escape(p.noteLink)}</span>`
-      : p.taskRef !== undefined ? `<span data-wd-task="${escape(p.taskRef)}">#${escape(p.taskRef)}</span>` : escape(p.text);
+      : p.taskRef !== undefined ? `<span data-wd-task="${escape(p.taskRef)}">#${escape(p.taskRef)}</span>` : escape(p.text).replace(/\n/g, '<br data-wd-break>');
     for (const [mark, tag] of [['code', 'code'], ['strike', 's'], ['italic', 'em'], ['bold', 'strong']]) if (p[mark]) out = `<${tag}>${out}</${tag}>`;
     if (p.link) {
       const title = p.linkTitle ? ` title="${escape(p.linkTitle)}"` : '';

@@ -77,11 +77,12 @@ Validation:
   that is left as written (FR-040).
 - One paste or drop adds at most 20 pictures of at most 20 MB each (FR-028).
 - Pasted or imported content that fits no type is turned into text (FR-031).
-- A table cell holds one line, and so does a picture description (FR-005, FR-028).
+- A table cell and a picture description are each stored on one line; a line break in a cell is
+  stored as `<br>` (FR-005, FR-028).
 
 ### Inline marks
 `bold`, `italic`, `strike`, `code`, `link` (`href`, with its title kept as `linkTitle`). Two inline atoms: `noteLink` (`title`) and
-`taskRef` (`id`). Raw HTML is never a node; it is text.
+`taskRef` (`id`), and `hardBreak`, a new line inside a block. Raw HTML is never a node; it is text.
 
 ### Editor session
 | Item | Lifetime |

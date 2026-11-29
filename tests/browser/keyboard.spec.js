@@ -157,7 +157,7 @@ test.describe('the keyboard table', () => {
     await page.keyboard.type('two');
     await keys(page, 'Shift+Enter');
     await page.keyboard.type('three');
-    await expectBody(app, 'n1', '- one\n- two\n- three\n');
+    await expectBody(app, 'n1', '- one\n- two<br>three\n');
   });
 
   test('Up and Down past a block at either end add a line there', async ({ app, page }) => {

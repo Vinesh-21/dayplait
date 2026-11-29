@@ -193,3 +193,15 @@ test('random moves keep every word, change no other block and leave lists well f
   }
   assert.ok(moves > 5000);
 });
+
+test('line breaks pass through the editor unchanged', () => {
+  for (const body of ['a<br>b\n', 'a<br/>b<BR />c\n', '- a<br><br>b\n', '> **a<br>b**\n', '## a<br>b\n', '| a<br>b |\n| --- |\n| [x<br>y](https://example.com) |\n', 'a<br>\n', '*a*<br>`c`<br>[[n]]\n']) {
+    assert.equal(md.write(through(body), body).body, body, body);
+    const stored = md.read(body), back = through(body);
+    stored.forEach((b, k) => assert.ok(md.same(b, back[k]), body));
+    const doc = schema.nodeFromJSON(S.blocksToDoc(stored));
+    let found = 0;
+    doc.descendants((n) => { if (n.type.name === 'hardBreak') found++; });
+    assert.ok(found, body);
+  }
+});

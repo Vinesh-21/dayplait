@@ -156,7 +156,7 @@ test.describe('typing keys (FR-005, FR-006)', () => {
   };
   const cases = [
     ['Enter in a paragraph starts another', 'alpha\n', 'alpha', 'end', ['Enter', '=beta'], 'alpha\n\nbeta\n'],
-    ['Shift+Enter does the same', 'alpha\n', 'alpha', 'end', ['Shift+Enter', '=beta'], 'alpha\n\nbeta\n'],
+    ['Shift+Enter starts a new line in it', 'alpha\n', 'alpha', 'end', ['Shift+Enter', '=beta'], 'alpha<br>beta\n'],
     ['Enter after a heading starts a paragraph', '## Title\n', 'Title', 'end', ['Enter', '=text'], '## Title\n\ntext\n'],
     ['Enter at the start of a heading adds an empty line above', '# Title\n', 'Title', 'start', ['Enter', 'ArrowUp', '=above'], 'above\n\n# Title\n'],
     ['Enter in a list continues it', '- one\n', 'one', 'end', ['Enter', '=two'], '- one\n- two\n'],
