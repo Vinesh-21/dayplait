@@ -185,6 +185,8 @@ const ADDRESS = /\bhttps?:\/\/[^\s<>]*|\bwww\.[^\s<>]*|<[A-Za-z][A-Za-z0-9+.-]*:
 const BOLD = /\*\*[^*]+\*\*/y;
 const NOTE = /\[\[[^\]]+\]\]/y;
 const TASK = /#TASK-\d+/y;
+/* a new line inside a block, which stays one stored line */
+const BREAK = /^<br\s*\/?>$/i;
 
 function urlSpans(text) {
   const spans = [];
@@ -245,6 +247,10 @@ const MARKS = ['bold', 'italic', 'strike', 'code', 'link', 'linkTitle'];
 const sameMarks = (a, b) => MARKS.every((m) => (a[m] || false) === (b[m] || false));
 const isText = (n) => n.noteLink === undefined && n.taskRef === undefined;
 
+/* In a block's pieces a line break is a "\n". It is never bold, italic, struck or code, only part of
+   a link that runs over it. */
+const lineBreak = (marks) => Object.assign({ text: '\n' }, marks.link ? { link: marks.link } : {}, marks.linkTitle ? { linkTitle: marks.linkTitle } : {});
+
 /* neighbouring text with the same formatting is one piece */
 function merge(nodes) {
   const out = [];
@@ -293,6 +299,7 @@ function readInline(source, marks) {
         if (t.raw.startsWith('~~')) walk(t.tokens, Object.assign({}, m, { strike: true }));
         else { literal('~', m); walk(t.tokens, m); literal('~', m); }
       } else if (t.type === 'codespan') literal(original(t.text), Object.assign({}, m, { code: true }));
+      else if (t.type === 'html' && BREAK.test(t.raw)) out.push(lineBreak(m));
       /* a link with nothing to show, or nowhere to lead, stays as written */
       else if (t.type === 'link' && (!(t.text || '').trim() || !original(t.href).trim())) emit(t.raw, m);
       else if (t.type === 'link') {
@@ -345,12 +352,35 @@ export function plainLinks(text, offset = 0) {
   return out;
 }
 
+/* ---------- line breaks inside a block ---------- */
+const separated = (content) => merge((content || []).flatMap((n) => !isText(n) || !n.text.includes('\n') ? [n]
+  : n.text.split(/\r?\n/).flatMap((part, i) => [...(i ? [lineBreak(n)] : []), Object.assign({}, n, { text: part })])));
+
+/* without the line breaks, and the spaces beyond them, at one end of a block */
+function trimBreaks(pieces, atEnd) {
+  const list = atEnd ? pieces.slice().reverse() : pieces;
+  let cut = null;
+  for (let i = 0; i < list.length && isText(list[i]); i++) {
+    const text = list[i].text;
+    const space = (atEnd ? /\s*$/ : /^\s*/).exec(text)[0];
+    const at = atEnd ? space.indexOf('\n') : space.lastIndexOf('\n');
+    if (at >= 0) cut = { i, text: atEnd ? text.slice(0, text.length - space.length + at) : text.slice(at + 1) };
+    if (space.length < text.length) break;
+  }
+  if (!cut) return pieces;
+  const rest = [Object.assign({}, list[cut.i], { text: cut.text }), ...list.slice(cut.i + 1)].filter((n) => !isText(n) || n.text);
+  return atEnd ? rest.reverse() : rest;
+}
+
+/* a block's pieces as they can be stored: a line break at the very start or end is not kept */
+const laidOut = (content) => trimBreaks(trimBreaks(separated(content), false), true);
+
 /* ---------- comparing blocks ---------- */
 const bareAddress = (n) => isText(n) && n.link && !n.linkTitle && (n.text === n.link || 'http://' + n.text === n.link);
 
 /* what a person can tell apart: whether a space is bold, or a bare address already a link, is not */
 function seen(content) {
-  const nodes = merge((content || []).map((n) => {
+  const nodes = merge(laidOut(content).map((n) => {
     const copy = Object.assign({}, n);
     if (bareAddress(copy)) delete copy.link;
     return copy;
@@ -444,7 +474,7 @@ function writeRuns(nodes, level, signs, open) {
     if (!best) {
       if (n.noteLink !== undefined) out += '[[' + n.noteLink + ']]';
       else if (n.taskRef !== undefined) out += '#' + n.taskRef;
-      else out += n.code ? codeSpan(n.text) : escapeText(n.text, level);
+      else out += n.code ? codeSpan(n.text) : n.text.split('\n').map((part) => escapeText(part, level)).join('<br>');
       i++;
       continue;
     }
@@ -464,7 +494,7 @@ function writeRuns(nodes, level, signs, open) {
   return out;
 }
 
-const writeInline = (content, level, signs) => writeRuns(merge((content || []).map((n) => isText(n) ? Object.assign({}, n, { text: n.text.replace(/\r?\n/g, ' ') }) : n)), level, signs, {});
+const writeInline = (content, level, signs) => writeRuns(laidOut(content), level, signs, {});
 
 /* a line must not begin like another kind of block */
 function escapeStart(text) {

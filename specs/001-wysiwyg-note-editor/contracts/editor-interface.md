@@ -90,7 +90,8 @@ the page opens Quick capture on any Ctrl/Cmd + K that reaches it.
 | Ctrl/Cmd + Z, Ctrl/Cmd + Shift + Z | undo, redo |
 | Ctrl/Cmd + Shift + V | paste as plain text |
 | Alt + Up, Alt + Down | move the block |
-| Enter, Shift + Enter | new block, line or cell, according to the block (FR-005) |
+| Enter | new block, line or cell, according to the block (FR-005) |
+| Shift + Enter | a new line inside a paragraph, list item, quote or table cell; elsewhere as Enter (FR-005) |
 | Up, Down past a code block, table, picture or divider that starts or ends the note | add a paragraph there |
 | Tab, Shift + Tab | indent, outdent list items; move between table cells |
 | `/` | insert menu, at the start of a block or after a space; in a table cell it offers note links and task references only; not in code or in a plain text block |
