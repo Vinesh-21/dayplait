@@ -408,7 +408,7 @@ committed**). Comparing uses a cloud model and costs money.
 |---|---|
 | Apple Silicon | builds and passes its tests; graphics processor used, shaders built in |
 | Intel Mac | builds; tests pass under Rosetta with `ROSETTA_ADVERTISE_AVX=1`; processor only. Not run or timed on an Intel Mac |
-| Windows | **not yet built**; it needs a CI run |
+| Windows | builds and passes its tests in CI (Visual Studio generator, 64-bit) after the two fixes below |
 | Oldest macOS | **10.15**. With 10.13 the build fails: the engine uses the C++ file system library. No other newer-system calls at 10.15 (Intel) or 11.0 (Apple Silicon) with them treated as errors. Not run on a 10.15 computer. The app declared 10.13; **the maintainer chose to raise its minimum to 10.15** (2026-11-29) |
 | Intel and Windows processors | AVX2, FMA, F16C and BMI2 are required (about 2013 or newer on mainstream processors; some budget ones lack them). The engine checks first and refuses, so the app can say that speech is unavailable |
 | Engine's own outside loading | whisper.cpp can load a library named in environment variables ("ANEForge"); that part is replaced by an empty one |
@@ -435,9 +435,32 @@ Speech model files at revision `5359861c739e955e79d9a303bcbc70fb988958b1`:
 The download host answers with a redirect to another of its servers (seen: `us.aws.cdn.hf.co`),
 which a company may block separately.
 
-**Verify**: the engine builds for Windows in CI; speed on an 8 GB laptop and an older one; that an app
-containing the engine still starts on a processor without AVX2 (nothing of the engine must run before
-the check); microphone permission and any entitlement in an app without a developer identity.
+**Windows, found in CI** (2026-11-29; a virtual machine with 2 cores and 4 logical processors of an
+AMD EPYC 9V45, a server processor; `base.en` only):
+
+1. **No optimisation.** The `cmake` crate replaces CMake's release flags for Microsoft's compiler with
+   ones without `/O2`: 30 s of audio took 11 s, and 1.05 s once `build.rs` sets the flags in full. The
+   engine's interface now fails to compile without the release settings.
+2. **Too many threads.** The engine's threads wait by spinning. Seconds for 30 s of audio:
+
+| Other busy processes | 4 threads | 2 threads | 1 thread |
+|---|---|---|---|
+| none | 1.05 | 1.14 | 2.0 |
+| 1 | 8.0 to 8.6 | 2.2 to 2.4 | 3.3 |
+| 2 | 39 to 58, then over 120 | 2.9 to 3.3 | 4.4 to 4.8 |
+| 4 | over 120 | 8.9 | 6.0 |
+
+   Two transcriptions at once took 238 to 289 s each with 4 threads and 3.7 s with 2. **Decision**:
+   half the logical processors, from 1 to 4. A fully loaded computer with few processors can still be
+   much slower than an idle one.
+
+The first load of the engine can be slow: 4.4 s the first time on the M5, and about 30 s on the
+virtual Mac used in CI (probably starting its graphics processor; later loads were fast). The app
+should load the model before the text is needed.
+
+**Verify**: speed on an 8 GB laptop and an older one, and `small.en` on Windows; that an app containing
+the engine still starts on a processor without AVX2 (nothing of the engine must run before the check);
+microphone permission and any entitlement in an app without a developer identity.
 
 ## R20. Releasing a beta, then a stable version
 
