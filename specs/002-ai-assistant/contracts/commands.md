@@ -31,7 +31,7 @@ When each connection code applies: [network.md](network.md) "Diagnosis".
 |---|---|---|
 | `assistant_state` | | settings, network settings, models (where each runs, whether agreed, where its key is kept), current session; contacts nothing |
 | `assistant_set_enabled` | `enabled` | state. Off cancels any request |
-| `setup_info` | | what each type needs (stage 2: local models, listed first); the ways of keeping keys this computer offers |
+| `setup_info` | | what each type needs (stage 2: local models, listed first); the ways of keeping keys this computer offers and where the first falls back to; notes for company networks. Contacts nothing |
 | `ollama_set_address` | `address` | state (stage 2) |
 | `ollama_list` | | installed models, each marked local or "runs on Ollama's servers" (stage 2) |
 | `model_add` | `entry`: `name, provider, model, address?, apiVersion?, credential? {kind?, value?}, headers? [{name, value?}], storage? (automatic, env, session), envNames?, secretAddressOk?` | the model and where its key went; contacts nothing in the cloud. The first model added is selected. An address that appears to hold a key returns `confirm-secret-address` until `secretAddressOk` |
@@ -51,9 +51,9 @@ there is anything to carry over.
 
 | Command | Input | Result |
 |---|---|---|
-| `network_get` | | settings; the proxy that would be used and its source |
-| `network_set` | `proxy?, login?, loginStorage?, streaming?` | settings; the login is never returned, and is deleted when it or the proxy address is cleared or changed |
-| `certificate_add` | file chosen in a dialog opened by Rust, after the page's warning is confirmed | the certificates listed, or `bad-certificate` for an unreadable or expired file |
+| `network_get` | | `{ network, proxy: { server, source, note }, problem }`: the settings, and the proxy a request to the selected model's service would use, with its source (`app`, `environment`, `computer`, `none`) and a note. `problem` holds why none can be named, such as a configuration script |
+| `network_set` | `edit`: `proxy?` (empty clears; a login typed into it is moved out), `login? {user, password}`, `loginStorage?` (`automatic`, `env`, `session`), `loginEnvNames? {user, password}`, `removeLogin?`, `streaming?` | the state; the login is never returned, and is deleted when it or the proxy address is cleared or changed |
+| `certificate_add` | none: the file is chosen in a window the app opens, after the page's warning is confirmed; choosing nothing changes nothing | the certificates listed (`{ subject, fingerprint }`), or `bad-certificate` with the reason for an unreadable, expired or not yet valid file. At most 10 |
 | `certificate_remove` | `fingerprint` | the certificates listed |
 
 ## Voice

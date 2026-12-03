@@ -371,7 +371,17 @@ the required order and name the source ([contracts/network.md](contracts/network
 or honour the app's setting first); asking the system to run scripts (more networks work, but more
 to build and test on two systems).
 
-**Verify**: system setting names on current macOS and Windows; a loopback forwarder as the proxy.
+**Found while building** (2026-12-03, tasks T048 to T052): macOS settings are read with
+`SCDynamicStore` (`HTTPSProxy`, then `HTTPProxy`, `ExceptionsList`, `ProxyAutoConfigURLString`,
+`ProxyAutoDiscoveryEnable`); Windows with `WinHttpGetIEProxyConfigForCurrentUser`, whose proxy text is
+`host:port` or `http=…;https=…` and whose exceptions use `<local>` and `*` (the Windows code is
+type-checked from a Mac, and runs for the first time in CI). The library reports a proxy's
+"authorization required" and "unsuccessful" tunnel answers in its error chain, which is how a request
+that has begun is read; the connection test asks the proxy itself first with a `CONNECT` (only for a
+proxy reached without encryption), which is how a Windows-style login is told apart.
+
+**Verify**: a loopback forwarder such as Cntlm as the proxy; the Windows settings on a real company
+computer.
 
 ## R16. Certificates
 
@@ -383,8 +393,13 @@ never turned off: the library's "accept invalid" options are not used, and a tes
 appear in the code. Certificates apply to cloud connections only.
 Before adding one the page warns what trusting it means; expired files are refused (FR-053).
 
-**Verify**: merged roots on both systems with a certificate from a test inspecting proxy; choose how
-to read a certificate's subject and validity dates (any new library must pass the licence check).
+**Chosen** (2026-12-03): `x509-parser` 0.18 (MIT or Apache-2.0, no optional features) reads the
+subject and dates, the fingerprint is SHA-256 by `ring`, which rustls already uses, and a certificate
+is kept as PEM text under its fingerprint. Merged roots work through the computer's own verifier on
+macOS, checked with a test authority and a test inspecting proxy. macOS refuses a server certificate
+that lasts long ("not standards compliant"), so the test certificates last 60 days.
+
+**Verify**: merged roots on Windows (CI, and a real inspecting proxy).
 
 ## R17. Telling failures apart
 

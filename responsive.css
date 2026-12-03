@@ -455,6 +455,11 @@ html.wd-dark .wd-ask-ok { background: #fafaf9; color: #0c0a09; }
 .as-note:empty { display: none; }
 .as-text { margin: 0; font-size: 16px; line-height: 1.55; }
 ul.as-text { padding-left: 22px; }
+.as-small { font-size: 14px; line-height: 1.5; }
+.as-small-heading { margin: 0; font-size: 15px; font-weight: 600; }
+.as-check { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.as-print { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; word-break: break-all; }
+.as-cert { gap: 6px; padding-top: 14px; padding-bottom: 14px; }
 .as-headers { border-width: 1px; border-style: solid; border-radius: 10px; margin: 0; padding: 12px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .as-header-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
 .as-header-row > .as-field { flex: 1 1 160px; }

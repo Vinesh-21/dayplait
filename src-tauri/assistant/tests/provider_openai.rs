@@ -236,7 +236,9 @@ async fn an_address_on_another_server_than_the_keys_is_refused() {
     secrets.address = Some(Secret::new(other.url("/v1")));
     dayplait_assistant::consent::give(&mut model);
     let permit = dayplait_assistant::consent::permit(&model, &Default::default()).unwrap();
-    let refused = connector.connect(permit, secrets).map(|_| ());
+    let refused = connector
+        .connect(permit, secrets, dayplait_assistant::net::Way::plain(), true)
+        .map(|_| ());
     assert_eq!(refused.map_err(|e| failed(&e)), Err(Code::NoKey));
     assert!(server.received().is_empty() && other.received().is_empty());
 }

@@ -58,7 +58,7 @@ a{color:inherit;text-decoration:none}
 <sc-if value="{{hasKeeping}}" hint-placeholder-val="{{ false }}"><optgroup label="Switch and keep the conversation"><sc-for list="{{keeping}}" as="k" hint-placeholder-count="1"><option value="{{k.value}}">{{k.label}}</option></sc-for></optgroup></sc-if>
 </select></div>
 </sc-if>
-<sc-if value="{{canTurnOff}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{turnOff}}" disabled="{{busy}}" style="{{t.btnO}}">Turn off</button></sc-if>
+<sc-if value="{{canTurnOff}}" hint-placeholder-val="{{ false }}"><button id="as-network" type="button" onClick="{{openNetwork}}" disabled="{{busy}}" style="{{t.btnO}}">Network</button><button type="button" onClick="{{turnOff}}" disabled="{{busy}}" style="{{t.btnO}}">Turn off</button></sc-if>
 <button id="as-about" type="button" onClick="{{openAbout}}" aria-haspopup="dialog" style="{{t.btnO}}">About</button>
 </header>
 
@@ -88,13 +88,26 @@ a{color:inherit;text-decoration:none}
 <button id="as-primary" type="button" onClick="{{turnOn}}" disabled="{{busy}}" style="{{t.btnP}}">Turn on</button>
 </sc-if>
 
-<sc-if value="{{isSetup}}" hint-placeholder-val="{{ true }}">
-<h2 style="{{t.h1}}">Set up the assistant</h2>
-<p style="margin: 0; font-size: 16px; line-height: 1.55; color: {{t.body}}">The assistant turns an update you type into changes to your tasks, doubts, notes and plan. It shows each change, and saves nothing until you approve.</p>
-<p style="margin: 0; font-size: 16px; line-height: 1.55; color: {{t.body}}">A model is the service that reads your update and suggests the changes. Add a cloud model with your own key. Nothing is contacted until you add one and agree.</p>
-<button id="as-add" type="button" onClick="{{openAdd}}" disabled="{{busy}}" style="{{t.btnP}}">Add a model</button>
+
+
+</div>
 </sc-if>
 
+<sc-if value="{{isSetup}}" hint-placeholder-val="{{ true }}">
+<div class="as-work" style="color: {{t.body}}">
+<h2 style="{{t.h1}}">Set up the assistant</h2>
+<p class="as-text">The assistant turns an update you type into changes to your tasks, doubts, notes and plan. It shows each change, and saves nothing until you approve.</p>
+<p class="as-text">A model is the service that reads your update and suggests the changes. Add a cloud model with your own key. Nothing is contacted until you add one and agree.</p>
+<div class="as-actions"><button id="as-add" type="button" onClick="{{openAdd}}" disabled="{{busy}}" style="{{t.btnP}}">Add a model</button></div>
+<sc-if value="{{hasInfo}}" hint-placeholder-val="{{ true }}">
+<h3 style="{{t.h3}}">What each kind of model needs</h3>
+<sc-for list="{{info.types}}" as="k" hint-placeholder-count="2"><section class="as-card" aria-label="{{k.label}}"><h4 class="as-small-heading" style="color: {{t.ink}}">{{k.label}}</h4><ul class="as-text as-small"><sc-for list="{{k.needs}}" as="n" hint-placeholder-count="2"><li>{{n}}</li></sc-for></ul></section></sc-for>
+<h3 style="{{t.h3}}">How a key can be kept</h3>
+<ul class="as-text as-small"><sc-for list="{{info.ways}}" as="w" hint-placeholder-count="3"><li><strong>{{w.label}}.</strong> {{w.note}}</li></sc-for></ul>
+<p class="as-text as-small">{{info.fallback}}</p>
+<h3 style="{{t.h3}}">On a company computer</h3>
+<ul class="as-text as-small"><sc-for list="{{info.company}}" as="c" hint-placeholder-count="3"><li>{{c}}</li></sc-for></ul>
+</sc-if>
 </div>
 </sc-if>
 
@@ -154,6 +167,45 @@ a{color:inherit;text-decoration:none}
 <sc-if value="{{confirming}}" hint-placeholder-val="{{ false }}"><div role="alert" class="as-card" style="{{t.card}}"><p class="as-note">{{confirmText}}</p><div class="as-actions"><button id="as-confirm" type="button" onClick="{{confirmAddress}}" disabled="{{busy}}" style="{{t.btnP}}">Use this address</button><button type="button" onClick="{{changeAddress}}" disabled="{{busy}}" style="{{t.btnO}}">Change it</button></div></div></sc-if>
 <sc-if value="{{formFailed}}" hint-placeholder-val="{{ false }}"><p id="as-form-error" role="alert" tabIndex="-1" class="as-note">{{formFailedText}}</p></sc-if>
 <div class="as-actions"><button type="submit" disabled="{{busy}}" style="{{t.btnP}}">Save</button><button type="button" onClick="{{cancel}}" disabled="{{busy}}" style="{{t.btnO}}">Cancel</button></div>
+</form>
+</sc-if>
+
+<sc-if value="{{isNetwork}}" hint-placeholder-val="{{ false }}">
+<form class="as-work" onSubmit="{{saveNetwork}}" aria-labelledby="as-network-title" noValidate="{{yes}}" style="color: {{t.body}}">
+<h2 id="as-network-title" tabIndex="-1" style="{{t.h2}}">Network</h2>
+<p class="as-text as-small" role="status" id="as-proxy-now">{{proxyNow}}</p>
+<sc-if value="{{net.problem}}" hint-placeholder-val="{{ false }}"><p class="as-note" role="alert">{{netProblem}}</p></sc-if>
+<div class="as-field"><label for="as-proxy">Proxy address</label><input id="as-proxy" type="text" autoComplete="off" spellCheck="false" value="{{n.proxy}}" onChange="{{onProxy}}" placeholder="http://proxy.example.com:8080" style="{{t.input}}"><p class="as-note" style="color: {{t.muted}}">Leave empty to follow the HTTPS_PROXY, HTTP_PROXY and NO_PROXY variables, then the computer’s own settings. Proxy settings are never used for models on this computer.</p></div>
+<sc-if value="{{plainProxy}}" hint-placeholder-val="{{ false }}"><p class="as-note" role="note" style="font-weight: 600; color: {{t.ink}}">This proxy is reached without encryption, so its login would be sent unprotected. Use an address that starts with https:// if your company offers one.</p></sc-if>
+<fieldset class="as-headers" style="border-color: {{t.hair}}"><legend>Proxy login, if it asks for one</legend>
+<sc-if value="{{n.hasLogin}}" hint-placeholder-val="{{ false }}"><p class="as-note">A login is saved. It is not shown. Enter a new one to replace it, or remove it.</p></sc-if>
+<div class="as-field"><label for="as-login-storage">Where to keep the login</label><select id="as-login-storage" value="{{n.storage}}" onChange="{{onLoginStorage}}" style="{{t.input}}"><option value="automatic">This computer’s secure storage</option><option value="env">Environment variables I name</option><option value="session">This session only</option></select></div>
+<sc-if value="{{loginTyped}}" hint-placeholder-val="{{ true }}">
+<div class="as-field"><label for="as-proxy-user">User name</label><input id="as-proxy-user" type="text" autoComplete="off" spellCheck="false" style="{{t.input}}"></div>
+<div class="as-field"><label for="as-proxy-password">Password</label><input id="as-proxy-password" type="password" autoComplete="off" spellCheck="false" style="{{t.input}}"></div>
+</sc-if>
+<sc-if value="{{loginEnv}}" hint-placeholder-val="{{ false }}">
+<div class="as-field"><label for="as-proxy-env-user">Variable holding the user name</label><input id="as-proxy-env-user" type="text" autoComplete="off" spellCheck="false" value="{{n.envUser}}" onChange="{{onEnvUser}}" style="{{t.input}}"></div>
+<div class="as-field"><label for="as-proxy-env-password">Variable holding the password</label><input id="as-proxy-env-password" type="text" autoComplete="off" spellCheck="false" value="{{n.envPassword}}" onChange="{{onEnvPassword}}" style="{{t.input}}"></div>
+<p class="as-note" style="color: {{t.muted}}">Only the names are saved.</p>
+</sc-if>
+<sc-if value="{{n.hasLogin}}" hint-placeholder-val="{{ false }}"><label class="as-check"><input type="checkbox" checked="{{n.removeLogin}}" onChange="{{onRemoveLogin}}" style="width: 18px; height: 18px; margin: 0; accent-color: {{t.btn}}">Remove the saved login</label></sc-if>
+</fieldset>
+<label class="as-check"><input id="as-streaming" type="checkbox" checked="{{streamingOff}}" onChange="{{onStreaming}}" style="width: 18px; height: 18px; margin: 0; accent-color: {{t.btn}}">Receive replies whole, not in pieces</label>
+<p class="as-note" style="color: {{t.muted}}">Turn this on if a proxy holds back or breaks streamed replies. Replies then arrive whole and are checked as usual.</p>
+<sc-if value="{{formFailed}}" hint-placeholder-val="{{ false }}"><p id="as-form-error" role="alert" tabIndex="-1" class="as-note">{{formFailedText}}</p></sc-if>
+<div class="as-actions"><button type="submit" disabled="{{busy}}" style="{{t.btnP}}">Save</button><button type="button" onClick="{{cancel}}" disabled="{{busy}}" style="{{t.btnO}}">Back to the models</button><span role="status" class="as-note">{{netSaved}}</span></div>
+
+<h3 style="{{t.h3}}">Company certificates</h3>
+<p class="as-text as-small">Dayplait trusts the certificates this computer trusts. A network that inspects secure connections needs its own certificate added. Checking is never turned off.</p>
+<sc-for list="{{certs}}" as="c" hint-placeholder-count="0"><div class="as-card as-cert" style="{{t.card}}"><div class="as-actions"><strong class="as-small" style="flex: 1 1 200px; overflow-wrap: anywhere">{{c.subject}}</strong><button type="button" onClick="{{c.remove}}" aria-label="{{c.removeLabel}}" disabled="{{busy}}" style="{{t.btnO}}">Remove</button></div><p class="as-note as-print" style="color: {{t.muted}}">SHA-256 {{c.print}}</p></div></sc-for>
+<sc-if value="{{noCerts}}" hint-placeholder-val="{{ true }}"><p class="as-note" style="color: {{t.muted}}">No company certificate has been added.</p></sc-if>
+<sc-if value="{{certAsk}}" hint-placeholder-val="{{ false }}"><div id="as-cert-warning" role="alertdialog" aria-labelledby="as-cert-warning-title" class="as-card" style="{{t.card}}"><p id="as-cert-warning-title" class="as-note" style="font-weight: 600; color: {{t.ink}}">Whoever controls a certificate you add could read everything Dayplait sends over connections that use it, including your keys.</p><p class="as-note">Add only a certificate that your company’s IT staff gave you for this purpose.</p><div class="as-actions"><button id="as-cert-yes" type="button" onClick="{{chooseCert}}" disabled="{{busy}}" style="{{t.btnP}}">I understand: choose the file</button><button type="button" onClick="{{cancelCert}}" style="{{t.btnO}}">Cancel</button></div></div></sc-if>
+<sc-if value="{{certIdle}}" hint-placeholder-val="{{ true }}"><div class="as-actions"><button id="as-cert-add" type="button" onClick="{{askCert}}" disabled="{{busy}}" style="{{t.btnO}}">Add a company certificate</button></div></sc-if>
+<sc-if value="{{certProblem}}" hint-placeholder-val="{{ false }}"><p role="alert" class="as-note">{{certProblemText}}</p></sc-if>
+
+<h3 style="{{t.h3}}">If a proxy asks for a Windows-style login</h3>
+<p class="as-text as-small">{{forwarder}}</p>
 </form>
 </sc-if>
 
@@ -241,7 +293,7 @@ class Component extends DCLogic {
 constructor(props) {
 super(props);
 /* screen: what is shown once the assistant is on: the models, a form or an agreement */
-this.state = { aboutOpen: false, busy: false, screen: 'list', form: null, consent: null, removing: null };
+this.state = { aboutOpen: false, busy: false, screen: 'list', form: null, consent: null, removing: null, netForm: null, certAsk: false };
 /* what the desktop app last said, and why the last change to it failed */
 this.result = null;
 this.failed = '';
@@ -253,6 +305,11 @@ this.notes = {};
 this.testing = {};
 this.offered = [];
 this.namesNote = '';
+/* what the setup screen says, and the network as the desktop app last told it */
+this.info = null;
+this.net = null;
+this.netSaved = '';
+this.certProblem = '';
 }
 componentDidMount() {
 WD.onChange(() => this.forceUpdate());
@@ -263,6 +320,78 @@ begin() {
 if (!window.WDAssistant) { setTimeout(() => this.begin(), 20); return; }
 if (!WDAssistant.desktop) { this.forceUpdate(); return; }
 WDAssistant.load().then((result) => { this.result = result; this.forceUpdate(); });
+WDAssistant.setup().then((reply) => { if (!reply.error) { this.info = reply.value; this.forceUpdate(); } });
+}
+openNetwork() {
+this.failed = '';
+this.formProblem = null;
+this.netSaved = '';
+this.certProblem = '';
+this.setState({ busy: true });
+WDAssistant.network().then((reply) => {
+if (reply.error) { this.failed = WDAssistant.sentence(reply.error); this.setState({ busy: false }); return; }
+this.net = reply.value;
+this.setState({ busy: false, screen: 'network', netForm: WDAssistant.networkForm(reply.value.network), certAsk: false, form: null, consent: null, removing: null });
+this.focusDrawn('as-network-title');
+});
+}
+changeNet(changes) {
+this.netSaved = '';
+this.setState((s) => ({ netForm: Object.assign({}, s.netForm, changes) }));
+}
+saveNetwork(e) {
+e.preventDefault();
+if (this.state.busy) return;
+const edit = WDAssistant.networkEdit(this.state.netForm, this.net.network, (id) => this.takeSecret(id));
+this.formProblem = null;
+this.netSaved = '';
+this.setState({ busy: true });
+WDAssistant.setNetwork(edit).then(async (reply) => {
+if (reply.error) {
+this.formProblem = reply.error;
+await this.refreshNetwork(false);
+this.setState({ busy: false });
+this.focusDrawn('as-form-error');
+return;
+}
+await this.reload();
+await this.refreshNetwork(true);
+this.netSaved = 'Saved.';
+this.setState({ busy: false });
+});
+}
+/* the network as it is now; the form is made new only after a save, not under what is being typed */
+refreshNetwork(freshForm) {
+return WDAssistant.network().then((reply) => {
+if (reply.error) return;
+this.net = reply.value;
+if (freshForm) this.setState({ netForm: WDAssistant.networkForm(reply.value.network) });
+else this.forceUpdate();
+});
+}
+askCert() { this.certProblem = ''; this.setState({ certAsk: true }); this.focusDrawn('as-cert-yes'); }
+cancelCert() { this.setState({ certAsk: false }); this.focusDrawn('as-cert-add'); }
+chooseCert() {
+this.certProblem = '';
+this.setState({ busy: true, certAsk: false });
+WDAssistant.addCertificate().then(async (reply) => {
+if (reply.error) this.certProblem = WDAssistant.sentence(reply.error);
+await this.reload();
+await this.refreshNetwork(false);
+this.setState({ busy: false });
+this.focusDrawn('as-cert-add');
+});
+}
+dropCert(fingerprint) {
+this.certProblem = '';
+this.setState({ busy: true });
+WDAssistant.removeCertificate(fingerprint).then(async (reply) => {
+if (reply.error) this.certProblem = WDAssistant.sentence(reply.error);
+await this.reload();
+await this.refreshNetwork(false);
+this.setState({ busy: false });
+this.focusDrawn('as-cert-add');
+});
 }
 /* asks the desktop app again what there is */
 reload() {
@@ -301,6 +430,7 @@ this.leave();
 this.focusDrawn(...ids, 'as-add');
 }
 openForm(model) {
+this.certProblem = '';
 this.failed = '';
 this.pending = null;
 this.formProblem = null;
@@ -428,12 +558,14 @@ toggleDark: () => { d.dark = !dark; WD.save(); self.forceUpdate(); },
 isLoading: view === 'loading', isBrowser: view === 'browser', isProblem: view === 'problem',
 isOff: view === 'off', isSetup: view === 'setup' && screen === 'list',
 isList: view === 'ready' && screen === 'list',
-isForm: screen === 'form' && !!f, isConsent: screen === 'consent' && !!this.state.consent,
-centred: !on || (view === 'setup' && screen === 'list'),
+isForm: screen === 'form' && !!f, isNetwork: screen === 'network' && !!this.net, isConsent: screen === 'consent' && !!this.state.consent,
+centred: !on,
 canTurnOff: on,
 busy: this.state.busy,
 failed: !!this.failed, failedText: this.failed,
 problemMessage: problem.message || '', problemNext: problem.next || '',
+hasInfo: !!this.info, info: this.info || { types: [], ways: [], company: [], fallback: '' },
+openNetwork: () => self.openNetwork(),
 turnOn: () => self.turn(true),
 turnOff: () => self.turn(false),
 retry: () => self.retry(),
@@ -513,6 +645,39 @@ confirmText: this.pending ? 'This address appears to contain a key. If you use i
 confirmAddress: () => { const p = self.pending; if (p) self.send(p.f, Object.assign({}, p.entry, { secretAddressOk: true })); },
 changeAddress: () => { self.pending = null; self.forceUpdate(); self.focusDrawn('as-address'); },
 formFailed: !!this.formProblem, formFailedText: this.formProblem ? ui.sentence(this.formProblem) : ''
+});
+}
+if (base.isNetwork) {
+const n = this.state.netForm;
+const view = this.net;
+const typed = n.storage !== 'env';
+Object.assign(base, {
+n, net: view, netProblem: view.problem ? ui.sentence(view.problem) : '',
+proxyNow: view.proxy.server
+? 'Requests to your models’ services would go through ' + view.proxy.server + ' (' + ({ app: 'set here', environment: 'from the environment', computer: 'from the computer’s settings' })[view.proxy.source] + ').' + (view.proxy.note ? ' ' + view.proxy.note : '')
+: 'Requests would go direct, with no proxy.' + (view.proxy.note ? ' ' + view.proxy.note : ''),
+plainProxy: /^http:\/\//i.test(n.proxy.trim()) && (n.hasLogin || n.storage !== 'env'),
+loginTyped: typed, loginEnv: !typed,
+onProxy: (e) => self.changeNet({ proxy: e.target.value }),
+onLoginStorage: (e) => self.changeNet({ storage: e.target.value }),
+onEnvUser: (e) => self.changeNet({ envUser: e.target.value }),
+onEnvPassword: (e) => self.changeNet({ envPassword: e.target.value }),
+onRemoveLogin: (e) => self.changeNet({ removeLogin: e.target.checked }),
+streamingOff: !n.streaming,
+onStreaming: (e) => self.changeNet({ streaming: !e.target.checked }),
+saveNetwork: (e) => self.saveNetwork(e),
+netSaved: this.netSaved,
+formFailed: !!this.formProblem, formFailedText: this.formProblem ? ui.sentence(this.formProblem) : '',
+certs: state.network.certificates.map((c) => ({
+subject: c.subject, print: ui.printable(c.fingerprint),
+removeLabel: 'Remove the certificate ' + c.subject,
+remove: () => self.dropCert(c.fingerprint)
+})),
+noCerts: state.network.certificates.length === 0,
+certAsk: !!this.state.certAsk, certIdle: !this.state.certAsk,
+askCert: () => self.askCert(), cancelCert: () => self.cancelCert(), chooseCert: () => self.chooseCert(),
+certProblem: !!this.certProblem, certProblemText: this.certProblem,
+forwarder: this.info ? this.info.company[1] : ''
 });
 }
 if (base.isConsent) {

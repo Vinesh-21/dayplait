@@ -174,7 +174,7 @@ impl<'a> OpenAi<'a> {
         let request = self
             .request(Outgoing::post(self.chat_url(model), body.into_bytes()))?
             .header("content-type", "application/json")?;
-        send(self.link.net, request, reply, cancel).await
+        send(&self.link, request, reply, cancel).await
     }
 
     async fn get(
@@ -183,7 +183,7 @@ impl<'a> OpenAi<'a> {
         cancel: &CancellationToken,
     ) -> std::result::Result<Value, Failed> {
         let request = self.request(Outgoing::get(url))?;
-        let mut response = send(self.link.net, request, Reply::Whole, cancel).await?;
+        let mut response = send(&self.link, request, Reply::Whole, cancel).await?;
         Ok(read_json(&mut response, cancel).await?)
     }
 
@@ -263,11 +263,13 @@ impl<'a> OpenAi<'a> {
         deltas: Deltas<'_>,
         cancel: &CancellationToken,
     ) -> Result<Stop> {
+        // a setting for proxies that break replies in pieces turns them off
+        let stream = completion.stream && self.link.streaming;
         let formats: &[Format] = match self.kind {
             config::Provider::Compatible => &[Format::Schema, Format::Object, Format::Unsaid],
             _ => &[Format::Schema],
         };
-        let reply = if completion.stream {
+        let reply = if stream {
             Reply::Streamed
         } else {
             Reply::Whole
@@ -294,13 +296,11 @@ impl<'a> OpenAi<'a> {
                 messages,
                 format,
                 completion.max_output,
-                completion.stream,
+                stream,
             );
             bodies.push(body.clone());
             match self.post(completion.model, body, reply, cancel).await {
-                Ok(response) if completion.stream => {
-                    return streamed(response, deltas, cancel).await
-                }
+                Ok(response) if stream => return streamed(response, deltas, cancel).await,
                 Ok(response) => return whole(response, deltas, cancel).await,
                 Err(Failed::Refused(refusal))
                     if number + 1 < formats.len() && rejects_format(&refusal) => {}

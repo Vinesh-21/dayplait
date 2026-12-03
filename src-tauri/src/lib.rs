@@ -719,7 +719,8 @@ pub fn run() {
       assistant::assistant_state, assistant::assistant_set_enabled, assistant::assistant_new_session,
       assistant::model_add, assistant::model_update, assistant::model_remove, assistant::model_select,
       assistant::consent_describe, assistant::consent_give, assistant::consent_withdraw, assistant::model_list_remote,
-      assistant::model_test
+      assistant::model_test, assistant::setup_info, assistant::network_get, assistant::network_set,
+      assistant::certificate_add, assistant::certificate_remove
     ])
     .setup(|app| {
       // without the assistant everything else must still work

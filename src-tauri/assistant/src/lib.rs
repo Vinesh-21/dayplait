@@ -10,3 +10,4 @@ pub mod providers;
 pub mod secrets;
 pub mod service;
 pub mod session;
+pub mod setup;

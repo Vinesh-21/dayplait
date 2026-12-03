@@ -87,7 +87,7 @@ impl<'a> Gemini<'a> {
 
     async fn get(&self, url: Url, cancel: &CancellationToken) -> Result<Value> {
         let request = self.request(Outgoing::get(url))?;
-        let mut response = send(self.link.net, request, Reply::Whole, cancel)
+        let mut response = send(&self.link, request, Reply::Whole, cancel)
             .await
             .map_err(|failed| failed.read_as(meaning))?;
         read_json(&mut response, cancel).await
@@ -148,6 +148,8 @@ impl<'a> Gemini<'a> {
         mut deltas: Deltas<'_>,
         cancel: &CancellationToken,
     ) -> Result<Stop> {
+        // a setting for proxies that break replies in pieces turns them off
+        let stream = completion.stream && self.link.streaming;
         let body = text_of(&json!({
             "system_instruction": { "parts": [{ "text": completion.instructions }] },
             "contents": [{ "role": "user", "parts": [{ "text": completion.data }] }],
@@ -159,29 +161,29 @@ impl<'a> Gemini<'a> {
             },
         }));
         bodies.push(body.clone());
-        let method = if completion.stream {
+        let method = if stream {
             "streamGenerateContent"
         } else {
             ANSWERS
         };
         let named = format!("{}:{method}", plain(completion.model));
         let mut url = join(&self.link.base, &["v1beta", "models", &named]);
-        if completion.stream {
+        if stream {
             url.query_pairs_mut().append_pair("alt", "sse");
         }
         let request = self
             .request(Outgoing::post(url, body.into_bytes()))?
             .header("content-type", "application/json")?;
-        let reply = if completion.stream {
+        let reply = if stream {
             Reply::Streamed
         } else {
             Reply::Whole
         };
-        let mut response = send(self.link.net, request, reply, cancel)
+        let mut response = send(&self.link, request, reply, cancel)
             .await
             .map_err(|failed| failed.read_as(meaning))?;
 
-        if !completion.stream {
+        if !stream {
             let reply = read_json(&mut response, cancel).await?;
             // a reply asked for whole has ended, whether or not it says why
             return match take(&reply, &mut deltas) {

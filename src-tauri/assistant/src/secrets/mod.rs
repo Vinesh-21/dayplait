@@ -14,7 +14,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use crate::config::{Id, Model, Provider, Storage};
+use crate::config::{Id, Model, Provider, ProxyLogin, Storage};
 use crate::errors::{Code, Error, Result};
 use crate::net::address;
 use env::{VarName, Variables};
@@ -23,6 +23,19 @@ use session::Session;
 const MAX_CREDENTIAL: usize = 4000;
 /// The account of the proxy login, which no model identifier can equal.
 pub const PROXY_ACCOUNT: &str = "proxy";
+/// What a proxy login's bundle is filed under; only the server it is for matters.
+const PROXY_PROVIDER: Provider = Provider::Compatible;
+/// Names of the two parts of a proxy login.
+pub const USER: &str = "user";
+pub const PASSWORD: &str = "password";
+
+/// The user name and password of the app's proxy. It cannot be printed.
+#[derive(Clone)]
+pub struct ProxyLoginSecret {
+    pub user: Secret,
+    pub password: Secret,
+}
+
 /// Names of a model's secrets, as used for environment variables.
 pub const CREDENTIAL: &str = "credential";
 pub const ADDRESS: &str = "address";
@@ -232,8 +245,16 @@ impl Keys {
     /// Keeps a model's secrets and says where. For the environment only the choice is checked: the
     /// settings keep the names. The caller removes what was kept elsewhere before.
     pub fn save(&self, id: &Id, bundle: &SecretBundle, choice: Choice) -> Result<Storage> {
+        self.save_account(id.as_str(), bundle, choice)
+    }
+
+    fn save_account(
+        &self,
+        account: &str,
+        bundle: &SecretBundle,
+        choice: Choice,
+    ) -> Result<Storage> {
         bundle.check_limits()?;
-        let account = id.as_str();
         match choice {
             Choice::Env(_) => Ok(Storage::Env),
             Choice::Session => {
@@ -273,7 +294,8 @@ impl Keys {
     fn variable(&self, name: &str) -> Result<Secret> {
         let name = VarName::try_from(name.to_owned()).map_err(|_| Error::new(Code::NoKey))?;
         match self.environment.get(name.as_str()) {
-            Some(value) if !value.is_empty() => Ok(Secret(value)),
+            // spaces around a value are not part of a key
+            Some(value) if !value.trim().is_empty() => Ok(Secret(value.trim().to_owned())),
             _ => Err(Error::env_unset(&name)),
         }
     }
@@ -339,9 +361,84 @@ impl Keys {
     /// Deletes what one way of keeping holds for a model, leaving the others: used when its key
     /// has been put somewhere else.
     pub fn forget(&self, id: &Id, storage: Storage) -> Result<()> {
+        self.forget_account(id.as_str(), storage)
+    }
+
+    fn forget_account(&self, account: &str, storage: Storage) -> Result<()> {
         if storage != Storage::Env {
-            self.store(storage)?.delete(id.as_str())?;
+            self.store(storage)?.delete(account)?;
         }
         Ok(())
+    }
+
+    /// The variables Dayplait was started with, or those a test made up.
+    pub fn variables(&self) -> &dyn Variables {
+        self.environment.as_ref()
+    }
+
+    /// Keeps the login of the app's proxy, tied to that proxy's server. It is kept as a key is: the
+    /// caller removes what was kept elsewhere before.
+    pub fn save_proxy_login(
+        &self,
+        login: &ProxyLoginSecret,
+        server: &str,
+        key_id: &Id,
+        choice: Choice,
+    ) -> Result<Storage> {
+        let mut bundle = SecretBundle {
+            credential: Some(login.user.clone()),
+            headers: BTreeMap::new(),
+            address: None,
+            key_id: key_id.clone(),
+            provider: PROXY_PROVIDER,
+            server: server.to_owned(),
+        };
+        bundle
+            .headers
+            .insert(PASSWORD.to_owned(), login.password.clone());
+        self.save_account(PROXY_ACCOUNT, &bundle, choice)
+    }
+
+    /// The login of the app's proxy, if it was kept for this server.
+    pub fn load_proxy_login(&self, kept: &ProxyLogin, server: &str) -> Result<ProxyLoginSecret> {
+        if kept.storage == Storage::Env {
+            let names = kept
+                .env_names
+                .as_ref()
+                .ok_or_else(|| Error::new(Code::NoKey))?;
+            let read = |secret: &str| {
+                names
+                    .get(secret)
+                    .ok_or_else(|| Error::new(Code::NoKey))
+                    .and_then(|name| self.variable(name))
+            };
+            return Ok(ProxyLoginSecret {
+                user: read(USER)?,
+                password: read(PASSWORD)?,
+            });
+        }
+        let bytes = self
+            .store(kept.storage)?
+            .get(PROXY_ACCOUNT)?
+            .ok_or_else(|| Error::new(Code::NoKey))?;
+        let bundle = SecretBundle::decode(&bytes)?;
+        let (user, password) = (bundle.credential.clone(), bundle.headers.get(PASSWORD));
+        match (user, password) {
+            (Some(user), Some(password))
+                if bundle.key_id == kept.key_id && bundle.server == server =>
+            {
+                Ok(ProxyLoginSecret {
+                    user,
+                    password: password.clone(),
+                })
+            }
+            _ => Err(Error::new(Code::NoKey)),
+        }
+    }
+
+    /// Deletes the proxy login from where it was kept.
+    pub fn remove_proxy_login(&self, storage: Storage) -> Result<()> {
+        self.session.delete(PROXY_ACCOUNT)?;
+        self.forget_account(PROXY_ACCOUNT, storage)
     }
 }

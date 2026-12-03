@@ -22,7 +22,7 @@ use url::Url;
 use crate::config::{self, Credential};
 use crate::consent::Permit;
 use crate::errors::{Code, Error, Result};
-use crate::net::{address, Net, Outgoing, Reply, Response};
+use crate::net::{address, diagnose, Net, Outgoing, Reply, Response, Way};
 use crate::secrets::SecretBundle;
 
 /// One question to a model.
@@ -125,11 +125,11 @@ impl Connector {
         Ok(())
     }
 
-    /// The provider of an agreed model, ready for one piece of work. Refused unless an entered
-    /// address leads to the server the secrets were entered for.
-    pub fn connect(&self, permit: Permit, secrets: SecretBundle) -> Result<Box<dyn Provider + '_>> {
+    /// The address a model's requests are sent to, before any path: its provider's own, or the one
+    /// entered. Refused unless it leads to the server the key was entered for.
+    pub fn base_url(&self, permit: &Permit, secrets: &SecretBundle) -> Result<Url> {
         let model = permit.model();
-        let base = match model.provider.fixed_server() {
+        match model.provider.fixed_server() {
             Some(server) => {
                 let redirected = self
                     .redirects
@@ -138,8 +138,8 @@ impl Connector {
                     .get(&model.provider)
                     .cloned();
                 match redirected {
-                    Some(url) => url,
-                    None => address::parse(server)?.url().clone(),
+                    Some(url) => Ok(url),
+                    None => Ok(address::parse(server)?.url().clone()),
                 }
             }
             None => {
@@ -157,14 +157,29 @@ impl Connector {
                         "The address is not on the server the key was entered for.",
                     ));
                 }
-                entered.url().clone()
+                Ok(entered.url().clone())
             }
-        };
+        }
+    }
+
+    /// The provider of an agreed model, ready for one piece of work. `way` is how to reach it, and
+    /// `streaming` whether replies may come in pieces.
+    pub fn connect(
+        &self,
+        permit: Permit,
+        secrets: SecretBundle,
+        way: Way,
+        streaming: bool,
+    ) -> Result<Box<dyn Provider + '_>> {
+        let model = permit.model();
+        let base = self.base_url(&permit, &secrets)?;
         if model.credential != Credential::None && secrets.credential.is_none() {
             return Err(Error::new(Code::NoKey));
         }
         let link = Link {
             net: &self.net,
+            way,
+            streaming,
             base,
             secrets,
         };
@@ -228,6 +243,10 @@ fn join(base: &Url, parts: &[&str]) -> Url {
 /// One model's way to its service.
 struct Link<'a> {
     net: &'a Net,
+    /// Through which proxy, trusting which added certificates.
+    way: Way,
+    /// Whether the answer may come in pieces; turned off for proxies that break them (FR-054).
+    streaming: bool,
     /// May hold a key: never put into a message or a record.
     base: Url,
     secrets: SecretBundle,
@@ -281,18 +300,30 @@ impl Failed {
     }
 }
 
+/// Whether the reply is a web page, which no service gives for what is asked here: a network that
+/// blocks an address answers with one.
+fn is_web_page(response: &Response) -> bool {
+    response
+        .header("content-type")
+        .is_some_and(|kind| kind.to_ascii_lowercase().contains("text/html"))
+}
+
 /// Sends once and returns a reply that succeeded.
 async fn send(
-    net: &Net,
+    link: &Link<'_>,
     request: Outgoing,
     reply: Reply,
     cancel: &CancellationToken,
 ) -> std::result::Result<Response, Failed> {
-    let mut response = net
-        .send(request, reply, cancel)
+    let mut response = link
+        .net
+        .send_by(&link.way, request, reply, cancel)
         .await
-        .map_err(Error::from)?;
+        .map_err(|failure| diagnose::failure(failure, &link.way.route))?;
     let status = response.status();
+    if is_web_page(&response) && matches!(status, 200 | 403 | 407) {
+        return Err(Error::new(Code::Blocked).into());
+    }
     if (200..300).contains(&status) {
         return Ok(response);
     }

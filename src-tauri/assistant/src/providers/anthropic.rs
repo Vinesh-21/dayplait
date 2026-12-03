@@ -65,7 +65,7 @@ impl<'a> Anthropic<'a> {
 
     async fn get(&self, url: Url, cancel: &CancellationToken) -> Result<Value> {
         let request = self.request(Outgoing::get(url))?;
-        let mut response = send(self.link.net, request, Reply::Whole, cancel)
+        let mut response = send(&self.link, request, Reply::Whole, cancel)
             .await
             .map_err(|failed| failed.read_as(meaning))?;
         read_json(&mut response, cancel).await
@@ -149,6 +149,8 @@ impl<'a> Anthropic<'a> {
         deltas: Deltas<'_>,
         cancel: &CancellationToken,
     ) -> Result<Stop> {
+        // a setting for proxies that break replies in pieces turns them off
+        let stream = completion.stream && self.link.streaming;
         let mut output = json!({
             "format": { "type": "json_schema", "schema": completion.schema },
         });
@@ -160,7 +162,7 @@ impl<'a> Anthropic<'a> {
             "max_tokens": completion.max_output,
             "system": completion.instructions,
             "messages": [{ "role": "user", "content": completion.data }],
-            "stream": completion.stream,
+            "stream": stream,
             "output_config": output,
         }));
         bodies.push(body.clone());
@@ -168,16 +170,16 @@ impl<'a> Anthropic<'a> {
         let request = self
             .request(Outgoing::post(url, body.into_bytes()))?
             .header("content-type", "application/json")?;
-        let reply = if completion.stream {
+        let reply = if stream {
             Reply::Streamed
         } else {
             Reply::Whole
         };
-        let mut response = send(self.link.net, request, reply, cancel)
+        let mut response = send(&self.link, request, reply, cancel)
             .await
             .map_err(|failed: Failed| failed.read_as(meaning))?;
 
-        if !completion.stream {
+        if !stream {
             let message = read_json(&mut response, cancel).await?;
             let blocks = message["content"].as_array().ok_or_else(not_understood)?;
             let text: String = blocks

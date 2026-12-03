@@ -832,6 +832,7 @@ dependencies = [
  "log",
  "rcgen",
  "reqwest",
+ "ring",
  "rustls",
  "security-framework",
  "serde",
@@ -844,6 +845,7 @@ dependencies = [
  "uuid",
  "windows-native-keyring-store",
  "windows-sys 0.61.2",
+ "x509-parser",
 ]
 
 [[package]]

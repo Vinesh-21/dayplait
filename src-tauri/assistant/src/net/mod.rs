@@ -5,8 +5,15 @@
 //! system's own list.
 
 pub mod address;
+pub mod b64;
+pub mod certs;
+pub mod diagnose;
+pub mod probe;
+pub mod proxy;
+pub mod system_proxy;
 
 use std::fmt;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use reqwest::header::{HeaderName, HeaderValue};
@@ -15,6 +22,7 @@ use tokio_util::sync::CancellationToken;
 use url::Url;
 
 use crate::errors::{Code, Error};
+use proxy::Route;
 
 /// More than any reply Dayplait asks for.
 const MAX_REPLY: usize = 8 * 1024 * 1024;
@@ -106,6 +114,8 @@ pub enum Failure {
     TooLarge,
     /// Anything else. The address has been removed from the error.
     Network(reqwest::Error),
+    /// The way to the address could not be made ready.
+    Setup(Error),
 }
 
 impl Failure {
@@ -125,6 +135,7 @@ impl Failure {
             Self::TooLarge => "reply too large",
             Self::Network(error) if error.is_connect() => "no connection",
             Self::Network(_) => "connection broken",
+            Self::Setup(_) => "not ready",
         }
     }
 }
@@ -146,6 +157,7 @@ impl fmt::Display for Failure {
 impl From<Failure> for Error {
     fn from(failure: Failure) -> Self {
         Error::new(match &failure {
+            Failure::Setup(error) => return error.clone(),
             Failure::Refused => Code::BadAddress,
             Failure::Cancelled => Code::Cancelled,
             Failure::Timeout => Code::Timeout,
@@ -163,35 +175,88 @@ struct Clients {
 }
 
 impl Clients {
-    fn new(timeouts: Timeouts) -> Result<Self, Error> {
+    fn new(timeouts: Timeouts, route: &Route, certificates: &[Vec<u8>]) -> Result<Self, Error> {
         let build = |builder: ClientBuilder| {
             builder
                 .build()
                 .map_err(|_| Error::because(Code::Service, "Secure connections are unavailable."))
         };
-        let base = || {
-            Client::builder()
+        let base = || -> Result<ClientBuilder, Error> {
+            let mut builder = Client::builder()
                 .redirect(reqwest::redirect::Policy::none())
                 .retry(reqwest::retry::never())
                 .referer(false)
                 // Dayplait chooses the proxy itself; none is taken up unasked
                 .no_proxy()
                 .connect_timeout(timeouts.connect)
-                .user_agent(CLIENT_NAME)
+                .user_agent(CLIENT_NAME);
+            if let Some(proxy) = &route.proxy {
+                let mut chosen = reqwest::Proxy::all(proxy.as_str())
+                    .map_err(|_| Error::new(Code::BadAddress))?;
+                if let Some(login) = &route.login {
+                    chosen = chosen.basic_auth(login.user.expose(), login.password.expose());
+                }
+                builder = builder.proxy(chosen);
+            }
+            // those the computer trusts, and these besides; never fewer, and checking is never off
+            let added: Vec<_> = certificates
+                .iter()
+                .filter_map(|der| reqwest::Certificate::from_der(der).ok())
+                .collect();
+            if !added.is_empty() {
+                builder = builder.tls_certs_merge(added);
+            }
+            Ok(builder)
         };
         Ok(Self {
-            streamed: build(base().read_timeout(timeouts.idle))?,
-            whole: build(base())?,
+            streamed: build(base()?.read_timeout(timeouts.idle))?,
+            whole: build(base()?)?,
         })
     }
 }
+
+/// How a request reaches an address that is not on this computer: through which proxy, and
+/// trusting which added certificates besides the computer's own.
+#[derive(Clone)]
+pub struct Way {
+    pub route: Route,
+    certificates: Vec<Vec<u8>>,
+}
+
+impl Way {
+    pub fn new(route: Route, certificates: Vec<Vec<u8>>) -> Self {
+        Self {
+            route,
+            certificates,
+        }
+    }
+
+    /// No proxy and no added certificate.
+    pub fn plain() -> Self {
+        Self::new(Route::direct(), Vec::new())
+    }
+
+    fn same_as(&self, other: &Self) -> bool {
+        let (a, b) = (&self.route, &other.route);
+        let login = |route: &Route| {
+            route
+                .login
+                .as_ref()
+                .map(|l| (l.user.expose().to_owned(), l.password.expose().to_owned()))
+        };
+        a.proxy == b.proxy && login(a) == login(b) && self.certificates == other.certificates
+    }
+}
+
+/// The most ways kept ready at once; a person has one or two.
+const MAX_WAYS: usize = 4;
 
 pub struct Net {
     timeouts: Timeouts,
     /// For addresses on this computer: never through a proxy.
     direct: Clients,
-    /// For everything else. The proxy and added certificates are applied to these.
-    outward: Clients,
+    /// For everything else, made when first needed for a way.
+    outward: Mutex<Vec<(Way, Arc<Clients>)>>,
 }
 
 impl Net {
@@ -200,14 +265,39 @@ impl Net {
         let _ = rustls::crypto::ring::default_provider().install_default();
         Ok(Self {
             timeouts,
-            direct: Clients::new(timeouts)?,
-            outward: Clients::new(timeouts)?,
+            direct: Clients::new(timeouts, &Route::direct(), &[])?,
+            outward: Mutex::new(Vec::new()),
         })
     }
 
-    /// Sends one request, once. Dropping what this returns drops the connection.
+    fn outward_for(&self, way: &Way) -> Result<Arc<Clients>, Error> {
+        let mut ready = self.outward.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some((_, clients)) = ready.iter().find(|(known, _)| known.same_as(way)) {
+            return Ok(clients.clone());
+        }
+        let made = Arc::new(Clients::new(self.timeouts, &way.route, &way.certificates)?);
+        if ready.len() >= MAX_WAYS {
+            ready.remove(0);
+        }
+        ready.push((way.clone(), made.clone()));
+        Ok(made)
+    }
+
+    /// Sends one request, once, with no proxy.
     pub async fn send(
         &self,
+        request: Outgoing,
+        reply: Reply,
+        cancel: &CancellationToken,
+    ) -> Result<Response, Failure> {
+        self.send_by(&Way::plain(), request, reply, cancel).await
+    }
+
+    /// Sends one request, once, the way given. An address on this computer is reached directly,
+    /// whatever the way says. Dropping what this returns drops the connection.
+    pub async fn send_by(
+        &self,
+        way: &Way,
         request: Outgoing,
         reply: Reply,
         cancel: &CancellationToken,
@@ -215,10 +305,12 @@ impl Net {
         if !address::is_allowed(&request.url) {
             return Err(Failure::Refused);
         }
+        let outward;
         let clients = if address::is_this_computer(&request.url) {
             &self.direct
         } else {
-            &self.outward
+            outward = self.outward_for(way).map_err(Failure::Setup)?;
+            outward.as_ref()
         };
         let (client, limit) = match reply {
             Reply::Streamed => (&clients.streamed, self.timeouts.overall),

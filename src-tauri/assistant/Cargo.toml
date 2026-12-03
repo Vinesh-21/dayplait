@@ -25,6 +25,10 @@ uuid = { version = "1", features = ["v4"] }
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider", "http2", "stream"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 keyring-core = "1"
+# already used by rustls; here for the fingerprint of a certificate
+ring = "0.17"
+# reads a company certificate's name and dates; the connection itself is checked by rustls
+x509-parser = { version = "0.18", default-features = false }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 apple-native-keyring-store = { version = "1", features = ["keychain"] }

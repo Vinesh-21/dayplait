@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use dayplait_assistant::config::{Model, Provider};
 use dayplait_assistant::consent;
 use dayplait_assistant::errors::{Code, Error};
-use dayplait_assistant::net::{Net, Timeouts};
+use dayplait_assistant::net::{Net, Timeouts, Way};
 use dayplait_assistant::providers::{Attempt, Completion, Connector, Provider as Service, Stop};
 use dayplait_assistant::secrets::{Secret, SecretBundle};
 use serde_json::{json, Value};
@@ -90,7 +90,9 @@ pub fn provider<'a>(
 ) -> Box<dyn Service + 'a> {
     consent::give(&mut chosen);
     let permit = consent::permit(&chosen, &BTreeSet::new()).unwrap();
-    connector.connect(permit, secrets).unwrap()
+    connector
+        .connect(permit, secrets, Way::plain(), true)
+        .unwrap()
 }
 
 pub fn schema() -> Value {

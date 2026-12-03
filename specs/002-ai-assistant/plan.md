@@ -153,7 +153,7 @@ src-tauri/
 │   │   ├── consent.rs          # what the agreement says; giving, withdrawing, checking
 │   │   ├── errors.rs           # codes, messages and next steps
 │   │   ├── secrets/            # mod, system, windows_user (per-user encryption), env, session
-│   │   ├── net/                # mod (clients), address, proxy, system_proxy, certs, diagnose
+│   │   ├── net/                # mod (clients), address, b64, proxy, system_proxy, probe, certs, diagnose
 │   │   ├── providers/          # mod, sse, anthropic, openai (+ compatible, azure), gemini; ollama in stage 2
 │   │   ├── service.rs          # what the page asks, shared by the app and the test program
 │   │   ├── setup.rs            # what each type needs, connection test

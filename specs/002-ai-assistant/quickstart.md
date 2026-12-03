@@ -8,9 +8,11 @@ Formats and interfaces are in [contracts/](contracts/) and [data-model.md](data-
 - Manual checks: for each cloud provider to be checked, your own key (requests cost money); a
   microphone. Stage 2 also: Ollama installed by you with one small model.
 - Scenarios marked (stage 2) wait for the stable release.
-- Company conditions by hand: `cargo run -p dayplait-assistant --example netlab -- <mode>` runs the
-  test proxy (login, Windows-style login only, refused, block page, held-back stream, inspecting) and
-  writes its test certificate. A test copy built with the `test-hooks` feature can block secure
+- Company conditions by hand: `cargo run -p dayplait-assistant --example netlab --manifest-path
+  src-tauri/Cargo.toml -- <mode> <folder>` runs a pretend provider that only `provider.test` reaches and
+  a test proxy in front of it (modes: `open`, `login`, `windows`, `refuse`, `close`, `hold`, `inspect`,
+  `page`), prints the proxy and model addresses to enter, and writes `provider.pem` and `company.pem`
+  to the folder for the certificate scenarios. A test copy built with the `test-hooks` feature can block secure
   storage and take scripted model replies; release builds cannot. Never install a test certificate
   into the computer's own trust store.
 - A **test copy** of the app with its own identifier and a throwaway data folder, so that neither

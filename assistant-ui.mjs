@@ -113,12 +113,58 @@ function entry(f, secret) {
   return out;
 }
 
+const SOURCE = {
+  app: 'the proxy set in Dayplait',
+  environment: 'a proxy from the environment',
+  computer: 'the computer’s proxy settings',
+};
+
+/** Which proxy a connection used and where it came from, or that none was. Never its login. */
+function proxyText(proxy) {
+  const note = proxy && proxy.note ? ' ' + proxy.note : '';
+  if (proxy && proxy.server) return 'Connected through the proxy ' + proxy.server + ' (' + SOURCE[proxy.source] + ').' + note;
+  return 'Connected directly, without a proxy.' + note;
+}
+
 /** What a test found, in a sentence or two. */
 function testText(result) {
-  const proxy = result.proxy && result.proxy.server
-    ? 'Connected through the proxy ' + result.proxy.server + ' (from the ' + result.proxy.source + ').'
-    : 'Connected directly, without a proxy.';
-  return (result.ok ? 'It answered. ' : sentence(result.error) + ' ') + proxy;
+  return (result.ok ? 'It answered. ' : sentence(result.error) + ' ') + proxyText(result.proxy);
+}
+
+/** The network form, filled in from what the desktop app says (never with a login). */
+function networkForm(network) {
+  return {
+    proxy: network.proxy || '',
+    hasLogin: network.hasProxyLogin,
+    storage: network.loginStorage === 'env' || network.loginStorage === 'session' ? network.loginStorage : 'automatic',
+    envUser: '',
+    envPassword: '',
+    removeLogin: false,
+    streaming: network.streaming,
+  };
+}
+
+/** What to send for the network form. A login is read from its fields, which are emptied. */
+function networkEdit(f, current, secret) {
+  const edit = { streaming: f.streaming };
+  if (f.proxy.trim() !== (current.proxy || '')) edit.proxy = f.proxy.trim();
+  if (f.removeLogin) edit.removeLogin = true;
+  if (f.storage === 'env') {
+    if (f.envUser.trim() || f.envPassword.trim()) {
+      edit.loginStorage = 'env';
+      edit.loginEnvNames = { user: f.envUser.trim(), password: f.envPassword.trim() };
+    }
+    return edit;
+  }
+  const user = secret('as-proxy-user');
+  const password = secret('as-proxy-password');
+  if (user || password) {
+    edit.login = {};
+    if (user) edit.login.user = user;
+    if (password) edit.login.password = password;
+    edit.loginStorage = f.storage;
+  }
+  return edit;
 }
 
 window.WDAssistant = {
@@ -144,6 +190,16 @@ window.WDAssistant = {
   withdraw: (id) => run(() => TauriBridge.consentWithdraw(id)),
   offered: (id) => run(() => TauriBridge.modelListRemote(id)),
   test: (id) => run(() => TauriBridge.modelTest(id)),
+  setup: () => run(() => TauriBridge.setupInfo()),
+  network: () => run(() => TauriBridge.networkGet()),
+  setNetwork: (edit) => run(() => TauriBridge.networkSet(edit)),
+  addCertificate: () => run(() => TauriBridge.certificateAdd()),
+  removeCertificate: (fingerprint) => run(() => TauriBridge.certificateRemove(fingerprint)),
+  networkForm,
+  networkEdit,
+  proxyText,
+  /** A SHA-256 as it is usually written: pairs of capitals with colons. */
+  printable: (fingerprint) => (fingerprint.toUpperCase().match(/.{1,2}/g) || []).join(':'),
 
   providers: PROVIDERS,
   providerList: Object.keys(PROVIDERS).map((value) => ({ value, label: PROVIDERS[value].label })),

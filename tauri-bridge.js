@@ -75,6 +75,16 @@ export const TauriBridge = {
   async modelListRemote(id) { return invoke('model_list_remote', { id }); },
   async modelTest(id) { return invoke('model_test', { id }); },
 
+  /** What each type of model needs, the ways of keeping a key this computer offers, and company-network notes. */
+  async setupInfo() { return invoke('setup_info'); },
+  /** The network settings and the proxy a request would use. Contacts nothing. */
+  async networkGet() { return invoke('network_get'); },
+  /** Change the proxy, its login (passed once, never returned), where the login is kept, and streaming. */
+  async networkSet(edit) { return invoke('network_set', { edit }); },
+  /** The desktop app opens its own window to choose the certificate file. Resolves to the list of certificates. */
+  async certificateAdd() { return invoke('certificate_add'); },
+  async certificateRemove(fingerprint) { return invoke('certificate_remove', { fingerprint }); },
+
   async storageInfo() {
     if (!isTauriEnv) return null;
     return invoke('storage_info');

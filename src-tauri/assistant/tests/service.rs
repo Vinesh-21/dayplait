@@ -30,7 +30,7 @@ fn before_set_up_it_is_on_with_no_model_and_nothing_is_written() {
             "problem": null,
             "models": [],
             "selected": null,
-            "network": { "proxy": null, "hasProxyLogin": false, "certificates": [], "streaming": true },
+            "network": { "proxy": null, "hasProxyLogin": false, "loginStorage": null, "certificates": [], "streaming": true },
             "session": { "modelId": null, "requests": [], "hasConversation": false }
         })
     );

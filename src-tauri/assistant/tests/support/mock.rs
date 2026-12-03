@@ -2,9 +2,11 @@
 //! pieces, late, cut off or not at all. It records what it was asked.
 
 use std::io::{BufRead, BufReader, Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+
+use rustls::{ServerConfig, ServerConnection, StreamOwned};
 
 #[derive(Clone, Debug)]
 pub struct Piece {
@@ -103,23 +105,45 @@ pub struct Server {
     received: Arc<Mutex<Vec<Received>>>,
 }
 
+/// The replies still to be given, and what was asked.
+pub type Replies = Arc<Mutex<std::vec::IntoIter<Reply>>>;
+pub type Log = Arc<Mutex<Vec<Received>>>;
+
 impl Server {
     /// Starts a server that gives these replies in order, then status 599.
     pub fn start(replies: Vec<Reply>) -> Self {
+        Self::run(replies, None)
+    }
+
+    /// The same, behind a secure connection with this certificate.
+    pub fn start_secure(replies: Vec<Reply>, certificate: Arc<ServerConfig>) -> Self {
+        Self::run(replies, Some(certificate))
+    }
+
+    fn run(replies: Vec<Reply>, certificate: Option<Arc<ServerConfig>>) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").expect("a free port on this computer");
-        let address = format!("http://{}", listener.local_addr().unwrap());
-        let received: Arc<Mutex<Vec<Received>>> = Arc::default();
-        let replies = Arc::new(Mutex::new(replies.into_iter()));
+        let local = listener.local_addr().unwrap();
+        let address = format!(
+            "{}://{local}",
+            if certificate.is_some() {
+                "https"
+            } else {
+                "http"
+            }
+        );
+        let received: Log = Arc::default();
+        let replies: Replies = Arc::new(Mutex::new(replies.into_iter()));
         let log = received.clone();
         std::thread::spawn(move || {
             for stream in listener.incoming().flatten() {
-                let (log, replies) = (log.clone(), replies.clone());
-                std::thread::spawn(move || {
-                    if let Some(request) = read_request(&stream) {
-                        log.lock().unwrap().push(request);
-                        let next = replies.lock().unwrap().next();
-                        // a client that has gone away is expected in some tests
-                        let _ = answer(stream, next.unwrap_or_else(|| Reply::new(599)));
+                let (log, replies, certificate) =
+                    (log.clone(), replies.clone(), certificate.clone());
+                std::thread::spawn(move || match certificate {
+                    None => serve(stream, &replies, &log),
+                    Some(config) => {
+                        if let Ok(connection) = ServerConnection::new(config) {
+                            serve(StreamOwned::new(connection, stream), &replies, &log);
+                        }
                     }
                 });
             }
@@ -131,13 +155,32 @@ impl Server {
         format!("{}{path}", self.address)
     }
 
+    /// Where it listens.
+    pub fn socket(&self) -> std::net::SocketAddr {
+        self.address
+            .split("://")
+            .nth(1)
+            .and_then(|rest| rest.parse().ok())
+            .expect("an address on this computer")
+    }
+
     pub fn received(&self) -> Vec<Received> {
         self.received.lock().unwrap().clone()
     }
 }
 
-fn read_request(stream: &TcpStream) -> Option<Received> {
-    let mut reader = BufReader::new(stream.try_clone().ok()?);
+/// Reads one request from the connection and answers it from the replies.
+pub fn serve<S: Read + Write>(stream: S, replies: &Replies, log: &Log) {
+    let mut reader = BufReader::new(stream);
+    if let Some(request) = read_request(&mut reader) {
+        log.lock().unwrap().push(request);
+        let next = replies.lock().unwrap().next();
+        // a client that has gone away is expected in some tests
+        let _ = answer(reader.into_inner(), next.unwrap_or_else(|| Reply::new(599)));
+    }
+}
+
+fn read_request<S: Read>(reader: &mut BufReader<S>) -> Option<Received> {
     let mut line = String::new();
     reader.read_line(&mut line).ok()?;
     let mut parts = line.split_whitespace();
@@ -169,7 +212,7 @@ fn read_request(stream: &TcpStream) -> Option<Received> {
     })
 }
 
-fn answer(mut stream: TcpStream, reply: Reply) -> std::io::Result<()> {
+fn answer<S: Write>(mut stream: S, reply: Reply) -> std::io::Result<()> {
     std::thread::sleep(reply.after);
     let mut head = format!(
         "HTTP/1.1 {} Scripted\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n",

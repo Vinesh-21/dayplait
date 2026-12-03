@@ -17,14 +17,20 @@ use std::time::Duration;
 use dayplait_assistant::config::{Id, Provider};
 use dayplait_assistant::errors::Result as Outcome;
 use dayplait_assistant::models::Entry;
+use dayplait_assistant::net::proxy::Computer;
+use dayplait_assistant::net::Timeouts;
 use dayplait_assistant::secrets::Keys;
 use dayplait_assistant::service::Assistant;
+use dayplait_assistant::service::NetworkEdit;
 use dayplait_assistant::session::RequestState;
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
 use serde_json::{json, Value};
+use support::certs::Authority;
 use support::fixtures::{Behaviour, Environment, Pretend};
+use support::lab::HOST;
 use support::mock::{End, Reply, Server};
+use support::proxy::{Mode, Proxy};
 
 #[derive(Deserialize)]
 struct Command {
@@ -77,6 +83,19 @@ struct Harness {
     assistant: Assistant,
     server: Option<Server>,
     runtime: tokio::runtime::Runtime,
+    /// The pretend company network, once asked for.
+    lab: Option<Lab>,
+    /// The file the pretend file dialog will choose.
+    chosen: Option<PathBuf>,
+    folder: PathBuf,
+    /// How many pretend networks there have been, for a folder of each.
+    labs: u32,
+}
+
+/// The pretend provider, proxy and authorities of `harness_lab`.
+struct Lab {
+    _backend: Server,
+    _proxy: Proxy,
 }
 
 impl Harness {
@@ -88,11 +107,24 @@ impl Harness {
             None,
             Box::new(environment.clone()),
         );
+        let assistant = Assistant::new(folder, keys);
+        // what the computer running the tests says about proxies must not matter
+        assistant.set_computer_proxy_for_tests(Computer::default());
+        assistant.set_timeouts_for_tests(Timeouts {
+            connect: Duration::from_secs(10),
+            idle: Duration::from_millis(1500),
+            whole: Duration::from_secs(3),
+            overall: Duration::from_secs(6),
+        });
         Self {
             settings: folder.join("assistant.json"),
             system,
             environment,
-            assistant: Assistant::new(folder, keys),
+            assistant,
+            lab: None,
+            chosen: None,
+            folder: folder.to_path_buf(),
+            labs: 0,
             server: None,
             runtime: tokio::runtime::Builder::new_current_thread()
                 .enable_all()
@@ -134,6 +166,85 @@ impl Harness {
                     text("text").ok_or_else(|| wrong("text?"))?,
                     RequestState::Ready,
                 );
+                Ok(Value::Null)
+            }
+            "setup_info" => Ok(answer(&dayplait_assistant::setup::info())),
+            "network_get" => done(self.assistant.network_view()),
+            "network_set" => done(
+                self.assistant
+                    .set_network(argument::<NetworkEdit>(&args, "edit")?),
+            ),
+            // the file the dialog would have chosen: none is the same as cancelling it
+            "harness_choose_file" => {
+                self.chosen = text("path").map(PathBuf::from);
+                Ok(Value::Null)
+            }
+            "certificate_add" => match self.chosen.take() {
+                Some(file) => done(self.assistant.add_certificate(&file)),
+                None => Ok(answer(&self.assistant.state().network.certificates)),
+            },
+            "certificate_remove" => done(
+                self.assistant
+                    .remove_certificate(text("fingerprint").ok_or_else(|| wrong("fingerprint?"))?),
+            ),
+            // a pretend company network: the provider is `provider.test`, reached by the proxy
+            "harness_lab" => {
+                let provider = Authority::new("Provider Test Authority");
+                let company = std::sync::Arc::new(Authority::new("Company Test Authority"));
+                let answers = |page: bool| -> Vec<Reply> {
+                    (0..50)
+                        .map(|_| {
+                            if page {
+                                Reply::ok("<html>Blocked by policy</html>")
+                                    .header("content-type", "text/html")
+                            } else {
+                                support::lab::listing()
+                            }
+                        })
+                        .collect()
+                };
+                let mode = match text("mode").unwrap_or("open") {
+                    "open" => Mode::Open,
+                    "login" => Mode::Login("ann".into(), "invented-password".into()),
+                    "windows" => Mode::WindowsOnly,
+                    "refuse" => Mode::Refuse(403),
+                    "close" => Mode::Close,
+                    "hold" => Mode::Hold(Duration::from_secs(4)),
+                    "inspect" => Mode::Inspect(company.clone(), answers(false)),
+                    "page" => Mode::Inspect(company.clone(), answers(true)),
+                    _ => return Err(wrong("mode?")),
+                };
+                let backend = Server::start_secure(answers(false), provider.server(HOST));
+                let routes =
+                    std::collections::HashMap::from([(format!("{HOST}:443"), backend.socket())]);
+                let proxy = Proxy::start(mode, routes);
+                self.labs += 1;
+                let folder = self.folder.join(format!("lab-{}", self.labs));
+                std::fs::create_dir_all(&folder).map_err(|e| wrong(&e.to_string()))?;
+                let write = |name: &str, authority: &Authority| -> Result<String, Value> {
+                    let path = folder.join(name);
+                    std::fs::write(&path, authority.pem()).map_err(|e| wrong(&e.to_string()))?;
+                    Ok(path.to_string_lossy().into_owned())
+                };
+                let reply = json!({
+                    "proxy": proxy.url(),
+                    "address": format!("https://{HOST}/v1"),
+                    "providerCertificate": write("provider.pem", &provider)?,
+                    "companyCertificate": write("company.pem", &company)?,
+                });
+                self.lab = Some(Lab {
+                    _backend: backend,
+                    _proxy: proxy,
+                });
+                Ok(reply)
+            }
+            "harness_computer_proxy" => {
+                self.assistant.set_computer_proxy_for_tests(Computer {
+                    fixed: text("fixed").map(str::to_owned),
+                    script: text("script").map(str::to_owned),
+                    detection: args["detection"].as_bool().unwrap_or(false),
+                    exclusions: Vec::new(),
+                });
                 Ok(Value::Null)
             }
             // requests for a provider with a fixed address go to a server on this computer
