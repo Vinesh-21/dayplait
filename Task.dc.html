@@ -71,18 +71,25 @@ a{color:inherit;text-decoration:none}
 <span style="font-size: 14px; color: {{t.muted}}">{{c.count}}</span>
 </div>
 <sc-for list="{{c.cards}}" as="k" hint-placeholder-count="2">
-<div draggable="true" onDragStart="{{k.dragStart}}" onDragEnd="{{k.dragEnd}}" style="background: {{t.cardBg}}; border: 1px solid {{t.hair}}; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; cursor: grab">
+<div draggable="true" tabIndex="0" role="group" aria-label="{{k.cardLabel}}" onKeyDown="{{k.key}}" onDragStart="{{k.dragStart}}" onDragEnd="{{k.dragEnd}}" style="background: {{t.cardBg}}; border: 1px solid {{t.hair}}; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; cursor: grab">
 <span style="font-size: 15px; font-weight: 500; line-height: 1.4">{{k.title}}</span>
-<span style="font-size: 13px; color: {{t.muted}}">{{k.meta}}</span>
-<div style="display: flex; gap: 8px; align-items: center">
-<select aria-label="{{k.moveLabel}}" value="{{k.status}}" onChange="{{k.move}}" style="{{t.input}}height: 36px; padding: 0 8px; font-size: 14px; flex: 1 1 auto; min-width: 0;">
-<option value="todo">To do</option>
-<option value="in-progress">In progress</option>
-<option value="blocked">Blocked</option>
-<option value="done">Done</option>
-</select>
-<button type="button" onClick="{{k.open}}" style="{{t.btnO}}height: 36px; padding: 0 14px; font-size: 14px;">Open</button>
+<span style="font-size: 13px; color: {{t.muted}}">{{k.id}}</span>
+<div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center">
+<sc-if value="{{k.hasDue}}" hint-placeholder-val="{{ false }}"><span style="{{t.pill}}background: {{k.dueBg}};">{{k.dueText}}</span></sc-if>
+<sc-if value="{{k.hasSubs}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: {{t.muted}}">{{k.subsText}}</span></sc-if>
+<sc-if value="{{k.hasNotes}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: {{t.muted}}">{{k.notesText}}</span></sc-if>
+<sc-if value="{{k.hasDoubts}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: {{t.muted}}">{{k.doubtsText}}</span></sc-if>
+<sc-if value="{{k.hasBoards}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: {{t.muted}}">{{k.boardsText}}</span></sc-if>
 </div>
+<div style="display: flex; gap: 8px; align-items: center">
+<button type="button" aria-haspopup="menu" aria-expanded="{{k.menuOpen}}" aria-label="{{k.moveLabel}}" onClick="{{k.toggleMenu}}" style="{{t.btnO}}height: 44px; padding: 0 14px; font-size: 14px; flex: 1 1 auto;">Move to</button>
+<button type="button" onClick="{{k.open}}" style="{{t.btnO}}height: 44px; padding: 0 14px; font-size: 14px;">Open</button>
+</div>
+<sc-if value="{{k.menuOpen}}" hint-placeholder-val="{{ false }}">
+<div role="menu" aria-label="{{k.moveLabel}}" style="display: flex; flex-direction: column; gap: 2px; border: 1px solid {{t.hair}}; border-radius: 10px; padding: 4px">
+<sc-for list="{{k.targets}}" as="m" hint-placeholder-count="3"><button type="button" role="menuitem" onClick="{{m.go}}" style="text-align: left; min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: {{t.ink}}; font-family: Inter, sans-serif; font-size: 14px; cursor: pointer">{{m.label}}</button></sc-for>
+</div>
+</sc-if>
 </div>
 </sc-for>
 <sc-if value="{{c.empty}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 12px 4px; font-size: 14px; color: {{t.muted}}">Drop a task here</p></sc-if>
@@ -150,6 +157,23 @@ a{color:inherit;text-decoration:none}
 <button type="button" onClick="{{addToToday}}" style="{{planStyle}}">{{planLabel}}</button>
 <button type="button" onClick="{{removeTask}}" style="{{t.btnO}}">Delete task</button>
 </div>
+</section>
+
+<section aria-label="Subtasks" style="{{t.card}}display: flex; flex-direction: column; gap: 4px">
+<h2 style="{{t.h2}}margin-bottom: 12px;">Subtasks <span style="font-size: 14px; font-weight: 400; color: {{t.muted}}">{{subsSummary}}</span></h2>
+<form onSubmit="{{addSub}}" style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px">
+<label for="subtext" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">New subtask</label>
+<input id="subtext" type="text" value="{{subText}}" onChange="{{onSubText}}" placeholder="Add a subtask" style="{{t.input}}flex: 1 1 260px; min-width: 0;">
+<button type="submit" style="{{t.btnP}}">Add subtask</button>
+</form>
+<sc-for list="{{subRows}}" as="q" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 10px; padding: 8px 0; {{t.row}}">
+<input type="checkbox" checked="{{q.done}}" onChange="{{q.tick}}" aria-label="{{q.tickLabel}}" style="width: 22px; height: 22px; flex: 0 0 auto">
+<input type="text" value="{{q.text}}" onChange="{{q.edit}}" aria-label="Subtask text" style="{{t.input}}flex: 1 1 auto; min-width: 0; height: 40px;">
+<button type="button" aria-label="{{q.removeLabel}}" onClick="{{q.remove}}" style="width: 44px; height: 44px; border: 0; border-radius: 9999px; background: transparent; color: {{t.muted}}; cursor: pointer">✕</button>
+</div>
+</sc-for>
+<sc-if value="{{noSubs}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 15px; color: {{t.muted}}">No subtasks yet.</p></sc-if>
 </section>
 
 <section style="{{t.card}}display: flex; flex-direction: column; gap: 4px">
@@ -274,20 +298,28 @@ a{color:inherit;text-decoration:none}
 class Component extends DCLogic {
 constructor(props) {
 super(props);
-this.state = { sel: '', newTitle: '', dText: '', dTo: '', dLearning: false, logText: '', nTitle: '', nBody: '', view: 'board', over: '', live: '', locked: '' };
+this.state = { sel: '', newTitle: '', dText: '', dTo: '', dLearning: false, logText: '', nTitle: '', nBody: '', view: 'board', over: '', moveMenu: '', subText: '', live: '', locked: '' };
 this.dragId = '';
 }
 applyStatus(task, status) {
 const id = task.id;
 /* look the task up again: the data may be reloaded while a dialog is open */
-const apply = (reason) => {
+const apply = (reason, tick) => {
 const d = WD.load();
 const cur = d.tasks.find((x) => x.id === id);
 if (!cur) return;
-if (reason) cur.logs.unshift({ id: WD.uid('l'), at: new Date().toISOString(), text: reason, tag: 'Blocked' });
-WD.setTaskStatus(d, cur, status);
+if (tick) (cur.subs || []).forEach((q) => { q.done = true; });
+WD.setTaskStatus(d, cur, status, reason);
 this.commit();
 };
+const open = (task.subs || []).filter((q) => !q.done).length;
+if (status === 'done' && task.status !== 'done' && open) {
+WD.confirm({ title: 'Tick the open subtasks?', message: task.id + ' ' + task.title + ' has ' + open + ' open ' + (open === 1 ? 'subtask' : 'subtasks') + '.', confirmLabel: 'Tick them', alternateLabel: 'Leave them' }).then((answer) => {
+if (answer === false) { this.forceUpdate(); return; }
+apply('', answer === true);
+});
+return;
+}
 if (status === 'blocked' && task.status !== 'blocked') {
 WD.askReason({ title: 'Why is this task blocked?', message: task.id + ' ' + task.title, confirmLabel: 'Mark as blocked', placeholder: 'What is blocking it, or who are you waiting for?' }).then((reason) => {
 if (reason === null) { this.forceUpdate(); return; }
@@ -455,14 +487,38 @@ if (task && task.status !== c[0]) self.applyStatus(task, c[0]);
 },
 cards: items.map((x) => {
 const nd = d.doubts.filter((y) => y.task === x.id && y.status === 'open').length;
+const nn = d.notes.filter((n) => WD.noteTasks(n).indexOf(x.id) >= 0).length;
+const nb = d.boards.filter((b) => b.task === x.id).length;
+const dt = WD.taskDates(x);
+const subs = x.subs || [];
+const subsDone = subs.filter((q) => q.done).length;
+const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+const menuOpen = self.state.moveMenu === x.id;
+const here = colDefs.findIndex((q) => q[0] === x.status);
+const step = (by) => { const to = colDefs[here + by]; if (to) self.applyStatus(x, to[0]); };
 return {
 title: x.title,
-meta: x.id + (nd ? ', ' + nd + ' open ' + (nd === 1 ? 'doubt' : 'doubts') : '') + (WD.taskDates(x).text ? ' · ' + WD.taskDates(x).text + (WD.taskDates(x).state === 'overdue' ? ' (overdue)' : '') : ''),
+id: x.id,
+cardLabel: x.title + ', ' + x.id + ', ' + (colDefs[here] || ['', ''])[1],
+hasDue: !!dt.text,
+dueText: dt.label ? dt.label + ' · ' + dt.text : dt.text,
+dueBg: dt.state === 'overdue' ? '#f4c5a8' : dt.state === 'today' ? '#a8c8e8' : dt.state === 'soon' ? '#f0e0a0' : (dark ? '#44403c' : '#f0efed'),
+hasSubs: subs.length > 0, subsText: subsDone + ' of ' + subs.length + ' subtasks',
+hasNotes: nn > 0, notesText: plural(nn, 'note', 'notes'),
+hasDoubts: nd > 0, doubtsText: plural(nd, 'open doubt', 'open doubts'),
+hasBoards: nb > 0, boardsText: plural(nb, 'board', 'boards'),
 status: x.status,
+menuOpen,
 moveLabel: 'Move ' + x.title + ' to',
+toggleMenu: () => self.setState({ moveMenu: menuOpen ? '' : x.id }),
+targets: colDefs.filter((q) => q[0] !== x.status).map((q) => ({ label: q[1], go: () => { self.setState({ moveMenu: '' }); self.applyStatus(x, q[0]); } })),
+key: (ev) => {
+if (ev.target !== ev.currentTarget && ev.key !== 'Escape') return;
+if (ev.key === 'Escape' && menuOpen) { ev.preventDefault(); self.setState({ moveMenu: '' }); return; }
+if (ev.key === 'ArrowLeft') { ev.preventDefault(); step(-1); } else if (ev.key === 'ArrowRight') { ev.preventDefault(); step(1); }
+},
 dragStart: (ev) => { self.dragId = x.id; try { ev.dataTransfer.setData('text/plain', x.id); ev.dataTransfer.effectAllowed = 'move'; } catch (err) {} },
 dragEnd: () => { self.dragId = ''; if (self.state.over) self.setState({ over: '' }); },
-move: (ev) => { self.applyStatus(x, ev.target.value); },
 open: () => self.setState(Object.assign({ sel: x.id, view: 'list' }, noDrafts))
 };
 })
@@ -488,7 +544,7 @@ pillBg: WD.PILL[x.status],
 flipLabel: x.status === 'open' ? 'Mark answered' : 'Reopen',
 flip: () => { x.status = x.status === 'open' ? 'answered' : 'open'; self.commit(); }
 }));
-const notes = d.notes.filter((x) => x.task === cur.id);
+const notes = d.notes.filter((x) => WD.noteTasks(x).indexOf(cur.id) >= 0);
 const tk = WD.todayKey();
 const inPlan = d.plan.some((p) => p.task === cur.id && p.date === tk);
 return Object.assign(base, WD.captureVals(self, d, t), {
@@ -594,6 +650,28 @@ segs: WD.segs(g.text).map((q) => ({ text: q.kind === 'task' ? '#' + q.text : q.t
 remove: () => { WD.confirm({ title: 'Delete this log entry?', message: g.text }).then((yes) => { if (!yes) return; const task = WD.load().tasks.find((x) => x.id === cur.id); if (task) task.logs = task.logs.filter((x) => x.id !== g.id); self.commit(); }); }
 })),
 noLogs: !(cur.logs && cur.logs.length),
+subText: this.state.subText,
+onSubText: (e) => self.setState({ subText: e.target.value }),
+subsSummary: (cur.subs || []).length ? (cur.subs.filter((q) => q.done).length + ' of ' + cur.subs.length + ' done') : '',
+noSubs: !(cur.subs && cur.subs.length),
+subRows: (cur.subs || []).map((q) => ({
+text: q.text,
+done: q.done,
+tickLabel: (q.done ? 'Mark not done: ' : 'Mark done: ') + q.text,
+removeLabel: 'Remove subtask ' + q.text,
+tick: () => { q.done = !q.done; self.commit(); },
+edit: (e) => { const v = e.target.value.trim(); if (!v) { e.target.value = q.text; return; } q.text = v; self.commit(); },
+remove: () => { cur.subs = cur.subs.filter((x) => x.id !== q.id); self.commit(); }
+})),
+addSub: (e) => {
+if (e && e.preventDefault) e.preventDefault();
+const v = self.state.subText.trim();
+if (!v) return;
+if (!cur.subs) cur.subs = [];
+cur.subs.push({ id: WD.uid('s'), text: v, done: false });
+self.setState({ subText: '' });
+self.commit();
+},
 boardRows: d.boards.filter((b) => b.task === cur.id).map((b) => ({ name: b.name, go: () => WD.setFocus('canvas', b.id) })),
 noBoards: !d.boards.some((b) => b.task === cur.id),
 addLog: (e) => {
@@ -601,7 +679,7 @@ if (e && e.preventDefault) e.preventDefault();
 const v = self.state.logText.trim();
 if (!v) return;
 if (!cur.logs) cur.logs = [];
-cur.logs.unshift({ id: WD.uid('l'), at: new Date().toISOString(), text: v });
+WD.logStatus(cur, v, 'Progress');
 self.setState({ logText: '' });
 self.commit();
 }

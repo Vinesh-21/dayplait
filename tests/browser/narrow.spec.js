@@ -3,7 +3,7 @@
 const { test, expect } = require('./support/app');
 const h = require('./support/editor');
 const f = require('./support/files');
-const { note, workspace, editor, blocks, block, caret, openNotes, openTask } = h;
+const { note, workspace, editor, blocks, block, caret, openNotes, openRichPage, openTask } = h;
 
 const bytes = f.png(900, 300);
 const NAME = require('crypto').createHash('sha256').update(bytes).digest('hex') + '.png';
@@ -65,7 +65,7 @@ for (const width of [340, 700]) {
 
       test('every menu and floating control opens inside the window', async ({ app, page }) => {
         await file(app, dark);
-        await app.open('Notes.dc.html');
+        await openRichPage(app, page);
         await expect(editor(page).locator('.nt-picture img')).toBeVisible();
         const para = block(page, 'ordinary');
         await caret(para, 'end');

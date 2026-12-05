@@ -227,3 +227,87 @@ test('search does not match formatting symbols', async () => {
   assert.equal(await searchNotes('a literal \\*star\\* here', 'literal *star* here'), 1);
 });
 
+
+/* ---------- notes: parent and collection (specs/002-lite-notion-note-page/data-model.md) ---------- */
+const mk = (id, extra) => Object.assign({ id, title: id, body: '', task: '', tags: ['t'], pinned: false, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-02T00:00:00.000Z' }, extra);
+const byId = (d, id) => d.notes.find((n) => n.id === id);
+
+test('every old note gets an empty parent and collection, and keeps everything else', () => {
+  const { d } = open({ notes: [mk('a', { body: 'text\n', tags: ['x', 'y'], task: 'TASK-1', pinned: true }), mk('b')] });
+  assert.equal(d.notes.length, 2);
+  for (const n of d.notes) { assert.equal(n.parent, ''); assert.equal(n.collection, ''); }
+  const a = byId(d, 'a');
+  assert.deepEqual(plain({ body: a.body, tags: a.tags, task: a.task, pinned: a.pinned, updatedAt: a.updatedAt }),
+    { body: 'text\n', tags: ['x', 'y'], task: 'TASK-1', pinned: true, updatedAt: '2026-01-02T00:00:00.000Z' });
+});
+
+test('a bad parent or collection is emptied; a good one is kept', () => {
+  const { d } = open({ collections: [{ id: 'c1', name: 'One' }], notes: [
+    mk('p', { body: '::page[k]\n', collection: 'c1' }), mk('k', { parent: 'p', collection: 'c1' }),
+    mk('self', { parent: 'self' }), mk('gone', { parent: 'nope', collection: 'nope' }), mk('num', { parent: 7, collection: 3 }),
+  ] });
+  assert.equal(byId(d, 'k').parent, 'p');
+  assert.equal(byId(d, 'k').collection, 'c1');
+  for (const id of ['self', 'gone', 'num']) { assert.equal(byId(d, id).parent, '', id); assert.equal(byId(d, id).collection, '', id); }
+});
+
+test('a loop of parents is cut, and no note is lost', () => {
+  const { d } = open({ notes: [mk('a', { parent: 'b' }), mk('b', { parent: 'a' }), mk('c', { parent: 'b' })] });
+  assert.equal(d.notes.length, 3);
+  for (const n of d.notes) { const seen = new Set([n.id]); for (let p = n.parent; p; p = byId(d, p).parent) { assert.ok(!seen.has(p), n.id); seen.add(p); } }
+});
+
+test('a child without a row gets one at the end of its parent, and rows already there are not doubled', () => {
+  const { d } = open({ notes: [mk('p', { body: 'intro\n::page[a]\n' }), mk('a', { parent: 'p' }), mk('b', { parent: 'p' }), mk('t', { body: 'x' })] });
+  assert.equal(byId(d, 'p').body, 'intro\n::page[a]\n::page[b]\n');
+  assert.equal(byId(d, 't').body, 'x');
+});
+
+test('a marker inside a code block does not count as a row', () => {
+  const { d } = open({ notes: [mk('p', { body: '```\n::page[a]\n```\n' }), mk('a', { parent: 'p' })] });
+  assert.equal(byId(d, 'p').body, '```\n::page[a]\n```\n::page[a]\n');
+});
+
+test('migrating twice changes nothing and keeps the edit time', () => {
+  const first = open({ notes: [mk('p', { body: 'x' }), mk('a', { parent: 'p' })] });
+  const once = JSON.stringify(first.d.notes);
+  first.WD.save();
+  const again = page({ cache: first.cache }).WD.load();
+  assert.equal(JSON.stringify(again.notes), once);
+  assert.equal(byId(again, 'p').updatedAt, '2026-01-02T00:00:00.000Z');
+});
+
+test('the store and the tree module repair a note set the same way', async () => {
+  const tree = await import('../note-editor/tree.mjs');
+  let seed = 7;
+  const rnd = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+  const ids = ['a', 'b', 'c', 'd', 'e'];
+  for (let round = 0; round < 300; round++) {
+    const notes = ids.slice(0, 2 + rnd(4)).map((id) => mk(id, {
+      parent: ['', '', 'a', 'b', 'c', 'zz', id][rnd(7)],
+      body: ['', 'x\n', '::page[a]\n', '```\n::page[b]\n```\n', '::page[c]\n::page[a]', '~~~js\n::page[d]\n~~~\n'][rnd(6)],
+    }));
+    const viaStore = plain(open({ notes: JSON.parse(JSON.stringify(notes)) }).d.notes.map((n) => [n.id, n.parent, n.body]));
+    const viaTree = tree.reconcile(JSON.parse(JSON.stringify(notes))).map((n) => [n.id, n.parent, n.body]);
+    assert.deepEqual(viaStore, viaTree, JSON.stringify(notes));
+  }
+});
+
+test('a note linked to tasks keeps `task` as the first of `tasks`, and old notes get a list', () => {
+  const { d } = open({ notes: [mk('old', { task: 'TASK-1' }), mk('many', { task: 'TASK-2', tasks: ['TASK-3', 'TASK-2', 'TASK-3', ''] }), mk('none'), mk('listOnly', { task: '', tasks: ['TASK-9'] })] });
+  assert.deepEqual(plain(byId(d, 'old').tasks), ['TASK-1']);
+  assert.deepEqual(plain(byId(d, 'many').tasks), ['TASK-2', 'TASK-3']);
+  assert.equal(byId(d, 'many').task, 'TASK-2');
+  assert.deepEqual(plain(byId(d, 'none').tasks), []);
+  assert.equal(byId(d, 'listOnly').task, 'TASK-9');
+});
+
+test('deleting a task unlinks it from every note that lists it, and the first remaining task becomes `task`', () => {
+  const { WD, d } = open({ tasks: [task(101), task(102)], notes: [mk('a', { task: 'TASK-101', tasks: ['TASK-101', 'TASK-102'] }), mk('b', { task: 'TASK-102', tasks: ['TASK-102'] })] });
+  WD.removeTask(d, 'TASK-101');
+  assert.deepEqual(plain(byId(d, 'a').tasks), ['TASK-102']);
+  assert.equal(byId(d, 'a').task, 'TASK-102');
+  WD.removeTask(d, 'TASK-102');
+  assert.deepEqual(plain(byId(d, 'b').tasks), []);
+  assert.equal(byId(d, 'b').task, '');
+});

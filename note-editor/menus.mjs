@@ -3,10 +3,10 @@
  * table and the description and size of a picture. Opened by right-click, the Menu key or
  * Shift + F10; Shift + right-click keeps the system's own menu.
  */
-import { NodeSelection, TextSelection } from '@tiptap/pm/state';
+import { NodeSelection, TextSelection, Selection } from '@tiptap/pm/state';
 import { closeHistory } from '@tiptap/pm/history';
 import { addRowBefore, addRowAfter, deleteRow, addColumnBefore, addColumnAfter, deleteColumn, deleteTable } from '@tiptap/pm/tables';
-import { blockFromDoc, tableAt } from './schema.mjs';
+import { blockFromDoc, tableAt, moveBy, unwrapToggle, wrapInToggle } from './schema.mjs';
 import { loadPicture, drawnWidth, widestFor, LIMITS } from './blocks.mjs';
 import { closeInsert } from './insert.mjs';
 import { pasteContent } from './clipboard.mjs';
@@ -173,7 +173,45 @@ export function openActions(s, index, at) {
   item('Copy', false, () => clipboard(s, index, 'copy'));
   item('Paste', readOnly, () => paste(s, index));
 
+  /* moving without dragging: the same move as Alt + Up and Alt + Down */
+  const moveTo = (step) => {
+    const view = s.editor.view;
+    const pos = positionOf(view.state.doc, index);
+    const node = view.state.doc.nodeAt(pos);
+    view.focus();
+    view.dispatch(view.state.tr.setSelection(node.isAtom ? NodeSelection.create(view.state.doc, pos) : Selection.near(view.state.doc.resolve(pos + 1))));
+    moveBy(s.editor, step);
+  };
+  item('Move up', readOnly || index === 0, () => moveTo(-1));
+  item('Move down', readOnly || index === s.editor.state.doc.childCount - 1, () => moveTo(1));
+
   const type = s.editor.state.doc.child(index).type.name;
+  if (type === 'page') {
+    /* the page itself is kept: it moves to the top level of its collection */
+    item('Remove page row', readOnly, () => {
+      const view = s.editor.view;
+      const pos = positionOf(view.state.doc, index);
+      view.focus();
+      view.dispatch(closeHistory(view.state.tr).delete(pos, pos + view.state.doc.child(index).nodeSize));
+      view.dispatch(closeHistory(view.state.tr));
+    });
+  }
+  if (type === 'toggle') {
+    /* the title stays as a line of the same level; what was inside stays where it is */
+    item('Turn into text', readOnly, () => {
+      const view = s.editor.view;
+      view.focus();
+      view.dispatch(closeHistory(unwrapToggle(view.state, index, 'heading')));
+      view.dispatch(closeHistory(view.state.tr));
+    });
+  } else if (wrapInToggle(s.editor.state, index)) {
+    item('Turn into toggle', readOnly, () => {
+      const view = s.editor.view;
+      view.focus();
+      view.dispatch(closeHistory(wrapInToggle(view.state, index)));
+      view.dispatch(closeHistory(view.state.tr));
+    });
+  }
   const cell = type === 'table' && tableAt(s.editor.state);
   if (cell && !readOnly) {
     item('Add row above', false, () => changeTable(s, addRowBefore));

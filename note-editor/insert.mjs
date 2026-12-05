@@ -8,6 +8,7 @@ import { Suggestion, exitSuggestion } from '@tiptap/suggestion';
 import { insertBlocks, choosePictures, blockHandle } from './blocks.mjs';
 import { openActions } from './menus.mjs';
 import { place } from './toolbar.mjs';
+import { endOf, newUid } from './folding.mjs';
 
 /* label, kind of block, its properties, further words it is found by */
 const TYPES = [
@@ -15,15 +16,21 @@ const TYPES = [
   ['Heading 1', 'heading', { level: 1 }, 'h1 title'],
   ['Heading 2', 'heading', { level: 2 }, 'h2'],
   ['Heading 3', 'heading', { level: 3 }, 'h3'],
+  ['Toggle', 'toggle', { level: 0 }, 'fold collapse details dropdown'],
+  ['Toggle H1', 'toggle', { level: 1 }, ''],
+  ['Toggle H2', 'toggle', { level: 2 }, ''],
+  ['Toggle H3', 'toggle', { level: 3 }, ''],
+  ['Toggle H4', 'toggle', { level: 4 }, ''],
   ['Bulleted list', 'item', { kind: 'bullet' }, 'ul point'],
   ['Numbered list', 'item', { kind: 'ordered' }, 'ol ordered'],
   ['To-do list', 'item', { kind: 'todo' }, 'checkbox check'],
   ['Quote', 'quote', {}, 'blockquote'],
   ['Code block', 'codeBlock', {}, 'pre'],
-  ['Divider', 'divider', {}, 'line rule'],
-  ['Table', 'table', {}, 'grid'],
-  ['Image', 'picture', {}, 'picture photo'],
-  ['Note link', 'noteLink', {}, 'page'],
+  ['Divider', 'divider', {}, 'line rule', 'full'],
+  ['Table', 'table', {}, 'grid', 'full'],
+  ['Image', 'picture', {}, 'picture photo', 'full'],
+  ['Page', 'page', {}, 'subpage sub page new note', 'notes'],
+  ['Note link', 'noteLink', {}, 'note'],
   ['Task reference', 'taskRef', {}, ''],
 ];
 const INLINE = ['noteLink', 'taskRef'];
@@ -32,10 +39,12 @@ const simple = (text) => String(text).toLowerCase().replace(/[\s-]+/g, '');
 
 const inCell = (node) => /cell/.test(node.type.spec.tableRole || '');
 
-/* the choices for a search; a table cell holds one line, so only links go into it */
-function typesFor(query, cell) {
+/* the choices for a search; a table cell holds one line, so only links go into it. The Notes page
+   (options.blocks === 'notes') offers pages as well as every other block; other pages have no Page entry. */
+function typesFor(query, cell, mode) {
   const q = simple(query);
-  return TYPES.filter(([label, type, , words]) => (!cell || INLINE.includes(type))
+  const wanted = mode === 'notes' ? ['', 'full', 'notes'] : ['', 'full'];
+  return TYPES.filter(([label, type, , words, scope = '']) => wanted.includes(scope) && (!cell || INLINE.includes(type))
     && (!q || simple(label).includes(q) || words.split(' ').some((w) => w && w.startsWith(q))))
     .map(([label, type, attrs]) => ({ label, type, attrs }));
 }
@@ -168,6 +177,39 @@ function makeBlock(view, { type, attrs }, pos, typed) {
   const at = typed ? tr.doc.resolve(typed.from).before(1) : pos;
   const node = tr.doc.nodeAt(at);
   const name = node.type.name;
+  /* a toggle turned into another kind of line leaves its contents where they are */
+  if (name === 'toggle' && type !== 'toggle') {
+    const closing = endOf(tr.doc, tr.doc.resolve(at).index(0));
+    if (closing >= 0) {
+      let from = 0;
+      for (let i = 0; i < closing; i++) from += tr.doc.child(i).nodeSize;
+      tr.delete(from, from + tr.doc.child(closing).nodeSize);
+    }
+  }
+  if (type === 'toggle') {
+    const made = () => schema.nodes.toggle.create({ level: attrs.level, uid: newUid() });
+    if (name === 'toggle') {
+      tr.setNodeMarkup(at, schema.nodes.toggle, { ...node.attrs, level: attrs.level });
+      tr.setSelection(Selection.near(tr.doc.resolve(Math.min(typed ? typed.from : at + node.nodeSize - 1, tr.doc.content.size)), -1));
+      view.dispatch(tr.scrollIntoView());
+      view.dispatch(closeHistory(view.state.tr));
+      view.focus();
+      return;
+    }
+    if (node.isTextblock && name !== 'codeBlock' && name !== 'plain') {
+      tr.setNodeMarkup(at, schema.nodes.toggle, { level: attrs.level, sid: node.attrs.sid ?? null, uid: newUid() });
+      tr.insert(at + node.nodeSize, schema.nodes.toggleEnd.create());
+      tr.setSelection(Selection.near(tr.doc.resolve(Math.min(typed ? typed.from : at + node.nodeSize - 1, tr.doc.content.size)), -1));
+    } else {
+      const after = at + node.nodeSize;
+      tr.insert(after, [made(), schema.nodes.toggleEnd.create()]);
+      tr.setSelection(Selection.near(tr.doc.resolve(after + 1), 1));
+    }
+    view.dispatch(tr.scrollIntoView());
+    view.dispatch(closeHistory(view.state.tr));
+    view.focus();
+    return;
+  }
   const wanted = (extra) => {
     if (type !== 'item') return { ...attrs, ...extra };
     const was = name === 'item' ? node.attrs : {};
@@ -253,7 +295,13 @@ function openPicker(s, type, typed, anchor) {
 function choose(s, entry, pos, typed) {
   const view = s.editor.view;
   if (s.dead || s.options.readOnly) return;
-  if (entry.type === 'picture') choosePictures(s, pos, typed);
+  if (entry.type === 'page') {
+    /* a new untitled note under this one; its row goes in at the cursor */
+    const id = s.options.createPage?.();
+    if (!id) return;
+    view.focus();
+    insertBlocks(view, pos, [view.state.schema.nodes.page.create({ id })], typed);
+  } else if (entry.type === 'picture') choosePictures(s, pos, typed);
   else if (INLINE.includes(entry.type)) {
     const place = typed ? typed.from : view.state.selection.from;
     openPicker(s, entry.type, typed, () => view.coordsAtPos(Math.min(place, view.state.doc.content.size)));
@@ -295,7 +343,7 @@ export function slashPlugins(s) {
         menu = listMenu(s, {
           label: 'Insert a block',
           anchor: () => view.coordsAtPos(range.from),
-          entries: (query) => typesFor(query, cell()),
+          entries: (query) => typesFor(query, cell(), s.options.blocks),
           cancel: () => exitSuggestion(view, slashKey),
           pick: (entry) => {
             const typed = { ...range };
@@ -380,8 +428,16 @@ export function insertButton(s) {
       button.addEventListener('click', () => {
         if (s.dead || s.options.readOnly) return;
         closeInsert(s);
-        const pos = target();
-        const node = view.state.doc.nodeAt(pos);
+        let pos = target();
+        let node = view.state.doc.nodeAt(pos);
+        /* the Notes page: "+" adds an empty line below the block, and the menu then fills that line */
+        if (s.options.blocks === 'notes' && !(node.type.name === 'paragraph' && !node.content.size)) {
+          const below = pos + node.nodeSize;
+          view.dispatch(closeHistory(view.state.tr).insert(below, view.state.schema.nodes.paragraph.create()));
+          view.dispatch(closeHistory(view.state.tr));
+          pos = below;
+          node = view.state.doc.nodeAt(pos);
+        }
         /* links go at the cursor when it is in this line, else at the line's end */
         const { from } = view.state.selection;
         if (!(from > pos && from < pos + node.nodeSize)) {
@@ -394,7 +450,7 @@ export function insertButton(s) {
           label: 'Insert a block',
           search: true,
           anchor: () => button.getBoundingClientRect(),
-          entries: (query) => typesFor(query, cell),
+          entries: (query) => typesFor(query, cell, s.options.blocks),
           cancel: close,
           pick: (entry) => { closeInsert(s); choose(s, entry, pos, null); },
         });

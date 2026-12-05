@@ -156,6 +156,8 @@ export function inlineTools(s) {
     return found;
   };
   function drawBar() {
+    /* the Notes page has no toolbar; shortcuts and the link card still work */
+    if (s.options.toolbar === false) { dropBar(); return; }
     if (!bar) {
       bar = el('div', 'nt-bar');
       bar.setAttribute('role', 'toolbar');

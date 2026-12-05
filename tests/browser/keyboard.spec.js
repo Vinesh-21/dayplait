@@ -3,7 +3,7 @@
 const { test, expect } = require('./support/app');
 const h = require('./support/editor');
 const f = require('./support/files');
-const { note, workspace, editor, blocks, block, stored, expectBody, openNotes, openTask, STAMP } = h;
+const { note, workspace, editor, blocks, block, stored, expectBody, openNotes, openRichPage, openTask, STAMP } = h;
 
 const MOD = 'ControlOrMeta';
 const bytes = f.png(200, 100);
@@ -21,6 +21,13 @@ const card = (page) => page.locator('.nt-linkcard');
 const focused = (page) => page.evaluate(() => { const e = document.activeElement; return (e.getAttribute('aria-label') || e.textContent || e.getAttribute('placeholder') || '').trim(); });
 
 /* opens a note and reaches its text with Tab alone */
+/* the full editor, with its toolbar and every block type, on the Task page */
+async function openFull(app, page, body) {
+  await app.desktop(two(body));
+  app.disk.images[NAME] = bytes.toString('base64');
+  await openRichPage(app, page);
+  await enter(page);
+}
 async function open(app, page, body) {
   await app.desktop(two(body));
   app.disk.images[NAME] = bytes.toString('base64');
@@ -104,7 +111,7 @@ test.describe('the keyboard table', () => {
   });
 
   test('Alt + F10 reaches the toolbar, and in a table its buttons', async ({ app, page }) => {
-    await open(app, page, 'word\n\n| a |\n| --- |\n');
+    await openFull(app, page, 'word\n\n| a |\n| --- |\n');
     await goTo(page, 0);
     await times(page, 'Shift+ArrowRight', 4);
     await pause(page);
@@ -301,7 +308,7 @@ async function labelled(page, where) {
 }
 
 test('each user story can be done with the keyboard alone, with labelled controls', async ({ app, page }) => {
-  await open(app, page, '');
+  await openFull(app, page, '');
   await labelled(page, 'empty note');
   /* story 3: blocks from the menu */
   const insert = async (search) => { await page.keyboard.type('/' + search); await expect(slash(page)).toBeVisible(); await labelled(page, 'insert menu'); await keys(page, 'Enter'); };

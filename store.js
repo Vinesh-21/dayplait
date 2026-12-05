@@ -24,6 +24,12 @@
   /* whole calendar days since then: anything from yesterday evening is 1 */
   function ageDays(iso) { var t = new Date(iso); if (isNaN(t.getTime())) return 0; return Math.round((keyToDate(todayKey()) - keyToDate(dayKey(t))) / 86400000); }
   function ageLabel(iso) { var n = ageDays(iso); return n <= 0 ? 'today' : n === 1 ? 'yesterday' : n + ' days ago'; }
+  /* the tasks a note is linked to: `tasks` is the list, and `task` stays as its first, so older copies of the app still read it */
+  function noteTasks(n) {
+    var out = [];
+    [n && n.task].concat(n && Array.isArray(n.tasks) ? n.tasks : []).forEach(function (k) { k = typeof k === 'string' ? k.trim() : ''; if (k && out.indexOf(k) < 0) out.push(k); });
+    return out;
+  }
   function uid(p) { return p + Math.random().toString(36).slice(2, 8); }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function weekStart(key) { var d = keyToDate(key); var wd = (d.getDay() + 6) % 7; d.setDate(d.getDate() - wd); return dayKey(d); }
@@ -54,7 +60,7 @@
     d.boards = d.boards.filter(function (b) { return !(b.id === 'b1' && b.name === 'Kafka retry flow'); });
     /* anything of yours that pointed at a removed sample task is unlinked */
     d.doubts.forEach(function (x) { if (x.task && gone[x.task]) x.task = ''; });
-    d.notes.forEach(function (n) { if (n.task && gone[n.task]) n.task = ''; });
+    d.notes.forEach(function (n) { if (n.task && gone[n.task]) n.task = ''; if (n.tasks) n.tasks = n.tasks.filter(function (k) { return !gone[k]; }); });
     d.boards.forEach(function (b) { if (b.task && gone[b.task]) b.task = ''; });
     d.plan.forEach(function (p) { if (p.task && gone[p.task]) p.task = ''; });
     d.reviewSample = true;
@@ -107,14 +113,19 @@
       if (x.dateMode !== 'single' && x.dateMode !== 'range') x.dateMode = 'none';
       ['date', 'start', 'end'].forEach(function (k) { if (x[k] !== undefined && !isDay(x[k])) x[k] = ''; });
       x.logs = objs(x.logs);
+      x.subs = objs(x.subs);
+      x.subs.forEach(function (q) { q.text = str(q.text); q.done = !!q.done; });
+      uniqueIds(x.subs, function () { return uid('s'); });
       x.logs.forEach(function (g) { g.text = str(g.text); g.at = when(g.at, now); if (g.tag !== undefined) g.tag = str(g.tag); });
       uniqueIds(x.logs, function () { return uid('l'); });
     });
     d.taskSeq = maxTaskNumber(d);
     d.plan = d.plan.filter(function (p) { return str(p.title) || str(p.task); });
     d.plan.forEach(function (p) { p.title = str(p.title) || str(p.task); p.task = str(p.task); p.done = !!p.done; if (!isDay(p.date)) p.date = tk; if (p.reason !== undefined) p.reason = str(p.reason); });
-    d.doubts.forEach(function (x) { x.text = str(x.text); x.task = str(x.task); x.answer = str(x.answer); x.askedTo = people(x.askedTo); x.askedAt = when(x.askedAt, now); if (x.status !== 'answered') x.status = 'open'; });
-    d.notes.forEach(function (n) { n.title = str(n.title); n.body = str(n.body); n.task = str(n.task); n.tags = strs(n.tags); n.createdAt = when(n.createdAt, now); n.updatedAt = when(n.updatedAt, n.createdAt); });
+    d.doubts.forEach(function (x) { x.text = str(x.text); x.task = str(x.task); x.answer = str(x.answer); x.askedTo = people(x.askedTo); x.askedAt = when(x.askedAt, now); if (x.status !== 'answered') x.status = 'open';
+      ['nudgedAt', 'answeredAt'].forEach(function (k) { if (x[k] !== undefined && when(x[k], '') === '') delete x[k]; });
+      x.keptNote = str(x.keptNote); x.keptLog = str(x.keptLog); });
+    d.notes.forEach(function (n) { n.title = str(n.title); n.body = str(n.body); n.task = str(n.task); n.tasks = noteTasks(n); n.task = n.tasks[0] || ''; n.tags = strs(n.tags); n.createdAt = when(n.createdAt, now); n.updatedAt = when(n.updatedAt, n.createdAt); });
     d.boards.concat(d.templates).forEach(function (b) {
       b.name = str(b.name); b.els = objs(b.els);
       b.links = Array.isArray(b.links) ? b.links.filter(function (l) { return Array.isArray(l) && l.length >= 2; }) : [];
@@ -141,6 +152,40 @@
       add.push({ id: id, title: p.title, task: p.task, done: false, date: tk, carried: true });
     });
     if (add.length) d.plan = d.plan.concat(add);
+  }
+
+  /* ---------- sub pages ----------
+     A note's place in the tree is its `parent` plus the page rows in the parent's body: a line that is
+     exactly ::page[<noteId>]. Bad values are emptied and a child with no row gets one at the end of its
+     parent's body; nothing else is changed. The same rules are in note-editor/tree.mjs (reconcile), and
+     tests/data.test.js checks that the two agree. Safe to run again. */
+  var PAGE_ROW = /^::page\[([A-Za-z0-9_-]+)\]$/;
+  function pageRows(body) {
+    var ids = [], fence = '', lines = String(body || '').split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      var t = lines[i].replace(/\r$/, ''), m;
+      if (fence) { if (fence === '```' ? /^```/.test(t) : t === fence) fence = ''; continue; }
+      if (/^```/.test(t)) { fence = '```'; continue; }
+      if ((m = /^(~{3,})[A-Za-z0-9{]/.exec(t))) { fence = m[1]; continue; }
+      if ((m = PAGE_ROW.exec(t)) && ids.indexOf(m[1]) < 0) ids.push(m[1]);
+    }
+    return ids;
+  }
+  function repairTree(notes) {
+    var byId = {};
+    notes.forEach(function (n) { byId[n.id] = n; });
+    notes.forEach(function (n) { if (typeof n.parent !== 'string' || n.parent === n.id || !byId[n.parent]) n.parent = ''; });
+    notes.forEach(function (n) {
+      var seen = {}, p = n.parent;
+      seen[n.id] = 1;
+      while (p) { if (seen[p]) { n.parent = ''; break; } seen[p] = 1; p = byId[p].parent; }
+    });
+    notes.forEach(function (n) {
+      var parent = n.parent && byId[n.parent];
+      if (!parent || pageRows(parent.body).indexOf(n.id) >= 0) return;
+      var text = String(parent.body || ''), eol = /\r\n/.test(text) ? '\r\n' : '\n';
+      parent.body = (text.trim() ? text + (/\n$/.test(text) ? '' : eol) : '') + '::page[' + n.id + ']' + eol;
+    });
   }
 
   var rolledOn = '';
@@ -181,6 +226,8 @@
     d.boards.forEach(function (b) { if (typeof b.collection !== 'string') b.collection = ''; if (typeof b.task !== 'string') b.task = ''; });
     var cids = {}; d.collections = d.collections.filter(function (c) { if (c.id) cids[c.id] = 1; return c.id; });
     d.boards.forEach(function (b) { if (b.collection && !cids[b.collection]) b.collection = ''; });
+    d.notes.forEach(function (n) { if (typeof n.collection !== 'string' || (n.collection && !cids[n.collection])) n.collection = ''; });
+    repairTree(d.notes);
     cleanSample(d);
     carryOver(d, tk);
     rolledOn = tk;
@@ -641,10 +688,55 @@
 
   /* ---------- plan rules ---------- */
   /* a task's status applies to today and later; earlier days keep their own record */
-  function setTaskStatus(d, task, status) {
-    var tk = todayKey();
+  /* the one writer of tagged progress-log entries (Started, Blocked, Unblocked, Done, Reopened, Moved out of today, Progress) */
+  function logStatus(task, text, tag) {
+    if (!task.logs) task.logs = [];
+    var g = { id: uid('l'), at: new Date().toISOString(), text: text };
+    if (tag) g.tag = tag;
+    task.logs.unshift(g);
+    return g;
+  }
+  function statusTag(from, to) {
+    if (to === 'done') return 'Done';
+    if (from === 'done') return 'Reopened';
+    if (to === 'blocked') return 'Blocked';
+    if (from === 'blocked') return 'Unblocked';
+    if (to === 'in-progress') return 'Started';
+    return 'Progress';
+  }
+  /* changes a task's status and writes one tagged log entry. `reason` is the person's words for Blocked. */
+  function setTaskStatus(d, task, status, reason) {
+    var tk = todayKey(), from = task.status;
+    if (from !== status) logStatus(task, status === 'blocked' && reason ? reason : 'Status changed: ' + STATUS_LABEL[from] + ' to ' + STATUS_LABEL[status] + '.', statusTag(from, status));
     task.status = status;
     d.plan.forEach(function (p) { if (p.task === task.id && p.date >= tk) p.done = status === 'done'; });
+  }
+  /* when a doubt was last chased: the later of asked and nudged */
+  function lastAsk(x) { return x.nudgedAt || x.askedAt; }
+  /* the day a carried-over plan item first started from, found by walking back through the items it was carried from */
+  function carriedFrom(plan, item) {
+    var day = '', cur = item, guard = 0;
+    while (cur && cur.carried && guard++ < 400) {
+      var c = cur, prev = plan.filter(function (q) { return q !== c && q.carriedOn === c.date && q.title === c.title && q.task === c.task; })[0];
+      if (!prev) break;
+      day = prev.date; cur = prev;
+    }
+    return day;
+  }
+  /* keeping an answered doubt: as a note (a main page in the current shape) or as an entry in its task's log */
+  function keepAnswerAsNote(d, x) {
+    var now = new Date().toISOString();
+    var note = { id: uid('n'), title: 'Answer: ' + str(x.text).replace(/#TASK-\d+/g, '').trim().slice(0, 60), tags: [], task: x.task || '', tasks: x.task ? [x.task] : [], parent: '', collection: '', pinned: false, body: '**Question:** ' + str(x.text) + '\n\n**Answer:** ' + str(x.answer), createdAt: now, updatedAt: now };
+    d.notes.unshift(note);
+    x.keptNote = note.id;
+    return note;
+  }
+  function keepAnswerInLog(d, x) {
+    var task = d.tasks.filter(function (q) { return q.id === x.task; })[0];
+    if (!task) return null;
+    var g = logStatus(task, 'Answer to "' + str(x.text) + '": ' + str(x.answer), 'Progress');
+    x.keptLog = task.id;
+    return g;
   }
   function removeTask(d, id) {
     var tk = todayKey();
@@ -652,6 +744,7 @@
     d.tasks = d.tasks.filter(function (x) { return x.id !== id; });
     d.plan = d.plan.filter(function (p) { return !(p.task === id && p.date >= tk && !p.done); });
     [d.plan, d.doubts, d.notes, d.boards].forEach(function (list) { list.forEach(function (x) { if (x.task === id) x.task = ''; }); });
+    d.notes.forEach(function (n) { if (n.tasks) { n.tasks = n.tasks.filter(function (k) { return k !== id; }); n.task = n.tasks[0] || ''; } });
   }
   /* totals for the seven days from weekStartKey. Work carried to a later day of the same week counts once. */
   function weekStats(d, ws) {
@@ -665,7 +758,15 @@
       });
       return { key: k, items: items, done: items.filter(function (p) { return p.done; }).length, moved: items.filter(function (p) { return !p.done && p.carriedOn; }).length };
     });
-    return { keys: keys, days: days, total: total, done: done, unplanned: unplanned, reasons: reasons };
+    /* what the week held, from the stored plan rows and tagged log entries */
+    var inWeek = function (iso) { var k = dayKey(new Date(iso)); return k >= keys[0] && k <= keys[6]; };
+    var blocked = 0, movedOut = 0;
+    (d.tasks || []).forEach(function (x) { (x.logs || []).forEach(function (g) { if (!g.at || !inWeek(g.at)) return; if (g.tag === 'Blocked') blocked++; else if (g.tag === 'Moved out of today') movedOut++; }); });
+    var carried = days.reduce(function (n, x) { return n + x.moved; }, 0);
+    var interruptions = Object.keys(reasons).map(function (r) { return { label: r, count: reasons[r] }; });
+    if (movedOut) interruptions.push({ label: 'Taken out of today', count: movedOut });
+    interruptions.sort(function (a, b) { return b.count - a.count; });
+    return { keys: keys, days: days, total: total, done: done, unplanned: unplanned, reasons: reasons, carried: carried, blocked: blocked, movedOut: movedOut, interruptions: interruptions };
   }
 
   /* inline segments: **bold**, `code`, [[note]], #TASK-123 */
@@ -689,37 +790,36 @@
     return out;
   }
 
-  function standup(d) {
+  /* the standup as separate parts (Yesterday, Today, Blockers), each with its own text */
+  function standupParts(d) {
     var tk = todayKey();
     var prevKeys = {};
     d.plan.forEach(function (p) { if (p.done && p.date < tk) prevKeys[p.date] = true; });
     d.tasks.forEach(function (x) { (x.logs || []).forEach(function (g) { var k = dayKey(new Date(g.at)); if (k < tk) prevKeys[k] = true; }); });
     var keys = Object.keys(prevKeys).sort();
     var prev = keys.length ? keys[keys.length - 1] : '';
-    var lines = [];
-    lines.push('Yesterday' + (prev ? ' (' + fmtDay(prev) + ')' : '') + ':');
+    var y = ['Yesterday' + (prev ? ' (' + fmtDay(prev) + ')' : '') + ':'];
     var did = d.plan.filter(function (p) { return p.date === prev && p.done; });
     var any = false;
-    did.forEach(function (p) { lines.push('- ' + p.title + (p.task ? ' (' + p.task + ')' : '')); any = true; });
-    d.tasks.forEach(function (x) { (x.logs || []).forEach(function (g) { if (prev && dayKey(new Date(g.at)) === prev) { lines.push('- ' + x.id + ': ' + g.text); any = true; } }); });
-    if (!any) lines.push('- Nothing logged');
-    lines.push('');
-    lines.push('Today:');
+    did.forEach(function (p) { y.push('- ' + p.title + (p.task ? ' (' + p.task + ')' : '')); any = true; });
+    d.tasks.forEach(function (x) { (x.logs || []).forEach(function (g) { if (prev && dayKey(new Date(g.at)) === prev) { y.push('- ' + x.id + ': ' + g.text); any = true; } }); });
+    if (!any) y.push('- Nothing logged');
+    var t = ['Today:'];
     var todo = d.plan.filter(function (p) { return p.date === tk && !p.done; });
-    if (!todo.length) lines.push('- Nothing planned');
-    todo.forEach(function (p) { lines.push('- ' + p.title + (p.task ? ' (' + p.task + ')' : '')); });
-    lines.push('');
-    lines.push('Blockers:');
-    var bl = [];
+    if (!todo.length) t.push('- Nothing planned');
+    todo.forEach(function (p) { t.push('- ' + p.title + (p.task ? ' (' + p.task + ')' : '')); });
+    var bl = ['Blockers:'];
+    var n = bl.length;
     d.tasks.forEach(function (x) {
       if (x.status !== 'blocked') return;
       var why = (x.logs || []).filter(function (g) { return g.tag === 'Blocked'; }).sort(function (a, b) { return a.at < b.at ? 1 : -1; })[0];
       bl.push('- ' + x.id + ' is blocked: ' + x.title + (why ? ' (' + why.text + ')' : ''));
     });
     d.doubts.forEach(function (x) { if (x.status === 'open' && x.askedTo.length) bl.push('- Waiting on ' + x.askedTo.join(', ') + ': ' + x.text); });
-    if (!bl.length) bl.push('- None');
-    return lines.concat(bl).join('\n');
+    if (bl.length === n) bl.push('- None');
+    return [{ id: 'yesterday', title: 'Yesterday', text: y.join('\n') }, { id: 'today', title: 'Today', text: t.join('\n') }, { id: 'blockers', title: 'Blockers', text: bl.join('\n') }];
   }
+  function standup(d) { return standupParts(d).map(function (p) { return p.text; }).join('\n\n'); }
 
   /* `address` gives the body of a note as it should stand in the exported file */
   function exportMarkdown(d, address) {
@@ -740,7 +840,7 @@
       o.push('- [' + (x.status === 'answered' ? 'x' : ' ') + '] ' + x.text + (x.task ? ' (' + x.task + ')' : '') + (x.askedTo.length ? ', asked to ' + x.askedTo.join(', ') : '') + ', ' + fmtDateTime(x.askedAt) + (x.answer ? '\n  Answer: ' + x.answer : ''));
     });
     o.push('', '## Notes', '');
-    d.notes.forEach(function (n) { o.push('### ' + n.title, '', 'Tags: ' + n.tags.join(', ') + (n.task ? '  \nTask: ' + n.task : ''), '', address ? address(n.body) : n.body, ''); });
+    d.notes.forEach(function (n) { o.push('### ' + n.title, '', 'Tags: ' + n.tags.join(', ') + (noteTasks(n).length ? '  \nTask: ' + noteTasks(n).join(', ') : ''), '', address ? address(n.body) : n.body, ''); });
     return o.join('\n');
   }
 
@@ -942,7 +1042,7 @@
     }
     return { text: text, state: state, label: label };
   }
-  var TAG_BG = { 'Blocked': '#f4c5a8', 'Moved out of today': '#c8b8e0' };
+  var TAG_BG = { 'Started': '#a8c8e8', 'Blocked': '#f4c5a8', 'Unblocked': '#a7e5d3', 'Done': '#b6e0b6', 'Reopened': '#f0e0a0', 'Moved out of today': '#c8b8e0', 'Progress': '#e7e5e4' };
 
   /* ---------- a dialog that insists on a reason ---------- */
   /* WD.askReason({ title, message, confirmLabel, placeholder }) -> Promise<string | null>   (null = cancelled) */
@@ -958,6 +1058,16 @@
       ov.querySelector('.wd-ask-sub').textContent = o.message || '';
       var ta = ov.querySelector('textarea'), ok = ov.querySelector('.wd-ask-ok'), cancel = ov.querySelector('.wd-ask-cancel');
       ta.placeholder = o.placeholder || 'Write the reason here';
+      /* optional ready-made reasons (o.suggestions): choosing one fills the box */
+      if (o.suggestions && o.suggestions.length) {
+        var chips = document.createElement('div'); chips.className = 'wd-ask-chips'; chips.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin-top:8px';
+        o.suggestions.forEach(function (label) {
+          var c = document.createElement('button'); c.type = 'button'; c.className = 'wd-ask-cancel'; c.textContent = label; c.style.minHeight = '44px';
+          c.addEventListener('click', function () { ta.value = label; ok.disabled = false; ta.focus(); });
+          chips.appendChild(c);
+        });
+        ta.parentNode.insertBefore(chips, ta.nextSibling);
+      }
       ok.textContent = o.confirmLabel || 'Confirm';
       function close(v) { document.removeEventListener('keydown', onKey, true); ov.remove(); try { if (prev && prev.focus) prev.focus(); } catch (e) {} resolve(v); }
       function submit() { var v = ta.value.trim(); if (v) close(v); }
@@ -965,7 +1075,7 @@
         if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(null); }
         else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submit(); }
         else if (e.key === 'Tab') {
-          var f = [ta, cancel, ok].filter(function (x) { return !x.disabled; }), i = f.indexOf(document.activeElement);
+          var f = [ta].concat([].slice.call(ov.querySelectorAll('.wd-ask-chips button')), [cancel, ok]).filter(function (x) { return !x.disabled; }), i = f.indexOf(document.activeElement);
           e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus();
         }
       }
@@ -990,11 +1100,16 @@
       function close(v) { document.removeEventListener('keydown', onKey, true); ov.remove(); try { if (prev && prev.focus) prev.focus(); } catch (e) {} resolve(v); }
       var cancel = button('Cancel', 'wd-ask-cancel', function () { close(false); });
       var ok = button(o.confirmLabel || 'Delete', 'wd-ask-ok', function () { close(true); });
-      var row = el('div', 'wd-ask-actions'); row.appendChild(cancel); row.appendChild(ok); card.appendChild(row);
+      var row = el('div', 'wd-ask-actions'); row.appendChild(cancel);
+      /* an optional middle choice (o.alternateLabel) resolves 'alt'; Escape and Cancel still resolve false */
+      var alt = o.alternateLabel ? button(o.alternateLabel, 'wd-ask-cancel', function () { close('alt'); }) : null;
+      if (alt) row.appendChild(alt);
+      row.appendChild(ok); card.appendChild(row);
+      var ring = alt ? [cancel, alt, ok] : [cancel, ok];
       function onKey(e) {
         e.stopPropagation();
         if (e.key === 'Escape') { e.preventDefault(); close(false); }
-        else if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === ok ? cancel : ok).focus(); }
+        else if (e.key === 'Tab') { e.preventDefault(); var at = ring.indexOf(document.activeElement); ring[(at + (e.shiftKey ? ring.length - 1 : 1)) % ring.length].focus(); }
       }
       document.addEventListener('keydown', onKey, true);
       ov.appendChild(card); document.body.appendChild(ov);
@@ -1205,12 +1320,31 @@
     }
   };
 
-  function toast(msg) {
+  /* toast(message, action): `action` is { label, run }, shown as a button that stays for 10 seconds */
+  /* What a collection holds, and deleting one: nothing in it is ever deleted, its boards and notes just lose it. */
+  function collectionUse(id) {
+    var d = load();
+    return { boards: d.boards.filter(function (b) { return b.collection === id; }).length, notes: d.notes.filter(function (n) { return n.collection === id; }).length };
+  }
+  function deleteCollection(id) {
+    var d = load();
+    d.collections = d.collections.filter(function (c) { return c.id !== id; });
+    d.boards.forEach(function (b) { if (b.collection === id) b.collection = ''; });
+    d.notes.forEach(function (n) { if (n.collection === id) n.collection = ''; });
+    save();
+  }
+  function toast(msg, action) {
     try {
       var old = document.getElementById('wd-toast'); if (old) old.remove();
       var t = document.createElement('div'); t.id = 'wd-toast'; t.setAttribute('role', 'status'); t.textContent = msg;
       t.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2000;background:#292524;color:#fff;padding:10px 16px;border-radius:10px;font:14px Inter,sans-serif;max-width:90vw;box-shadow:0 8px 24px rgba(0,0,0,.3)';
-      document.body.appendChild(t); setTimeout(function () { if (t.parentNode) t.remove(); }, 4000);
+      if (action) {
+        var b = document.createElement('button'); b.type = 'button'; b.textContent = action.label;
+        b.style.cssText = 'margin-left:14px;background:transparent;color:#fff;border:1px solid #a8a29e;border-radius:6px;padding:4px 10px;font:inherit;cursor:pointer;';
+        b.addEventListener('click', function () { t.remove(); action.run(); });
+        t.appendChild(b);
+      }
+      document.body.appendChild(t); setTimeout(function () { if (t.parentNode) t.remove(); }, action ? 10000 : 4000);
     } catch (e) {}
   }
   function hasFiles(e) { return !!(e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0); }
@@ -1239,11 +1373,11 @@
 
   window.WD = {
     load: load, save: save, uid: uid, onChange: onChange, isDark: isDark, theme: theme, nav: nav,
-    PILL: PILL, STATUS_LABEL: STATUS_LABEL, groupOpenByPerson: groupOpenByPerson, nextTaskId: nextTaskId,
+    PILL: PILL, STATUS_LABEL: STATUS_LABEL, noteTasks: noteTasks, groupOpenByPerson: groupOpenByPerson, nextTaskId: nextTaskId,
     dayKey: dayKey, todayKey: todayKey, addDays: addDays, keyToDate: keyToDate, fmtDay: fmtDay, fmtLong: fmtLong, fmtDateTime: fmtDateTime,
     ageDays: ageDays, ageLabel: ageLabel, weekStart: weekStart, clone: clone,
-    setFocus: setFocus, takeFocus: takeFocus, navCollapsed: navCollapsed, setNavCollapsed: setNavCollapsed, people: people, setTaskStatus: setTaskStatus, removeTask: removeTask, weekStats: weekStats,
-    isBackup: isBackup, images: images, confirm: confirmDialog, flush: flush, status: status, recover: recover, snapshot: snapshot, noteEditorReady: noteEditorReady, noteText: noteText, noteVars: noteVars, openLink: openLink, segs: segs, standup: standup,
+    setFocus: setFocus, takeFocus: takeFocus, navCollapsed: navCollapsed, setNavCollapsed: setNavCollapsed, people: people, setTaskStatus: setTaskStatus, logStatus: logStatus, lastAsk: lastAsk, carriedFrom: carriedFrom, keepAnswerAsNote: keepAnswerAsNote, keepAnswerInLog: keepAnswerInLog, removeTask: removeTask, weekStats: weekStats,
+    isBackup: isBackup, images: images, confirm: confirmDialog, flush: flush, status: status, recover: recover, snapshot: snapshot, noteEditorReady: noteEditorReady, collectionUse: collectionUse, deleteCollection: deleteCollection, noteText: noteText, noteVars: noteVars, openLink: openLink, segs: segs, standup: standup, standupParts: standupParts,
     exportMarkdown: exportMarkdown, exportMarkdownFile: exportMarkdownFile, download: download, taskDates: taskDates, TAG_BG: TAG_BG, askReason: askReason, libs: libs, toast: toast, reloadFromStorage: reloadFromStorage, resetAll: resetAll, copyText: copyText, captureVals: captureVals, replaceAll: replaceAll,
     exportNotesToFolder: function () {
       if (typeof window !== 'undefined' && window.TauriBridge && typeof window.TauriBridge.exportNotesToMarkdownFolder === 'function') {

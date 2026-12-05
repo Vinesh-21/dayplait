@@ -41,10 +41,25 @@ async function openNotes(app, page, file) {
   await expect(editor(page)).toHaveAttribute('contenteditable', 'true');
 }
 
-async function openTask(app, page, file, id = 'TASK-101') {
-  await app.desktop(file);
+async function openTaskPage(app, page, id = 'TASK-101') {
   await page.addInitScript((task) => { if (!window.sessionStorage.getItem('opened')) { window.sessionStorage.setItem('opened', '1'); window.sessionStorage.setItem('dayplait-focus', JSON.stringify({ page: 'task', id: task })); } }, id);
   await app.open('Task.dc.html');
+}
+async function openTask(app, page, file, id = 'TASK-101') {
+  await app.desktop(file);
+  await openTaskPage(app, page, id);
+}
+
+/** The full editor, with its toolbar and every block type, on the Task page (the Notes page has neither:
+    specs/002-lite-notion-note-page). The data file is already in place; the first note is opened for typing. */
+async function openRichPage(app, page) {
+  await openTaskPage(app, page);
+  await page.locator('.nt-static:not(.nt-draft)').first().locator('.nt-block').last().click();
+  await expect(editor(page)).toHaveAttribute('contenteditable', 'true');
+}
+async function openRich(app, page, file) {
+  await app.desktop(file);
+  await openRichPage(app, page);
 }
 
 /** The names of the copies made before the editor first changed anything. */
@@ -60,4 +75,4 @@ async function changeElsewhere(app, page, change) {
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
 }
 
-module.exports = { note, workspace, EVERYTHING, editor, blocks, block, caret, stored, expectBody, openNotes, openTask, firstUseCopies, changeElsewhere, STAMP };
+module.exports = { note, workspace, EVERYTHING, editor, blocks, block, caret, stored, expectBody, openNotes, openTask, openRich, openRichPage, firstUseCopies, changeElsewhere, STAMP };

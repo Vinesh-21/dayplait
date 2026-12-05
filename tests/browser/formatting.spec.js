@@ -1,7 +1,7 @@
 // User Story 2: formatting by toolbar, shortcut and typing, and to-dos (scenarios 1 to 6 and 9).
 const { test, expect } = require('./support/app');
 const h = require('./support/editor');
-const { note, workspace, editor, blocks, block, caret, stored, expectBody, openNotes, openTask, STAMP } = h;
+const { note, workspace, editor, blocks, block, caret, stored, expectBody, openNotes, openRich, openTask, STAMP } = h;
 
 const one = (body) => workspace([note('n1', 'Garden plan', body)]);
 const bar = (page) => page.locator('.nt-bar');
@@ -24,7 +24,7 @@ const FORMATS = [
 
 for (const [name, keys, tag, expected] of FORMATS) {
   test(`${name} from the toolbar shows at once, and the toolbar shows it as active (scenarios 1 and 2)`, async ({ app, page }) => {
-    await openNotes(app, page, one('water the beds now\n'));
+    await openRich(app, page, one('water the beds now\n'));
     await select(page, 'water', 10, 4);
     await expect(bar(page)).toBeVisible();
     await expect(tool(page, name)).toHaveAttribute('aria-pressed', 'false');
@@ -49,7 +49,7 @@ for (const [name, keys, tag, expected] of FORMATS) {
 }
 
 test('formats combined on the same text look the same after reopening (FR-004)', async ({ app, page }) => {
-  await openNotes(app, page, one('water the beds now\n'));
+  await openRich(app, page, one('water the beds now\n'));
   await select(page, 'water', 10, 4);
   for (const [, keys] of FORMATS) await page.keyboard.press(keys);
   await tool(page, 'Link').click();
@@ -66,7 +66,7 @@ test('formats combined on the same text look the same after reopening (FR-004)',
 });
 
 test('a link can be added from the toolbar and by Ctrl or Cmd + K (scenario 3)', async ({ app, page }) => {
-  await openNotes(app, page, one('read the guide now\n'));
+  await openRich(app, page, one('read the guide now\n'));
   await select(page, 'read', 9, 5);
   await tool(page, 'Link').click();
   const field = page.getByRole('textbox', { name: 'Link address' });
@@ -105,7 +105,7 @@ test('Ctrl or Cmd + K with nothing selected opens Quick capture, as before (scen
 });
 
 test('the toolbar is reached with Alt + F10, moved along with arrows and left with Escape', async ({ app, page }) => {
-  await openNotes(app, page, one('water the beds now\n'));
+  await openRich(app, page, one('water the beds now\n'));
   await select(page, 'water', 10, 4);
   await page.keyboard.press('Alt+F10');
   await expect(tool(page, 'Bold')).toBeFocused();
@@ -119,7 +119,7 @@ test('the toolbar is reached with Alt + F10, moved along with arrows and left wi
 
 test('the toolbar stays inside a narrow window and goes away with the selection', async ({ app, page }) => {
   await page.setViewportSize({ width: 340, height: 700 });
-  await openNotes(app, page, one('water\n'));
+  await openRich(app, page, one('water\n'));
   await select(page, 'water', 0, 5);
   const box = await bar(page).boundingBox();
   expect(box.x).toBeGreaterThanOrEqual(0);

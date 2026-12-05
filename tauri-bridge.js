@@ -142,7 +142,7 @@ export const TauriBridge = {
           '# ' + (note.title || 'Untitled note'),
           '',
           'Tags: ' + (note.tags || []).join(', '),
-          note.task ? 'Task: ' + note.task : '',
+          (note.tasks && note.tasks.length ? 'Task: ' + note.tasks.join(', ') : note.task ? 'Task: ' + note.task : ''),
           'Updated: ' + (note.updatedAt || ''),
           '',
           '---',

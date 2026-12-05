@@ -144,7 +144,7 @@ export function openSource(s, index) {
 }
 
 /* ---------- blocks that hold no text ---------- */
-const STANDALONE = ['picture', 'table', 'divider'];
+const STANDALONE = ['picture', 'table', 'divider', 'page'];
 
 /** Puts blocks in place of the empty line at `pos`, or after the block there, as one change that one
     Undo takes back. `replace` is a stretch to remove in the same change. A line to type on follows. */
@@ -158,7 +158,9 @@ export function insertBlocks(view, pos, nodes, replace) {
   tr.replaceWith(from, empty ? at + node.nodeSize : from, nodes);
   const end = from + nodes.reduce((n, b) => n + b.nodeSize, 0);
   const next = tr.doc.nodeAt(end);
-  if (STANDALONE.includes(nodes[nodes.length - 1].type.name) && (!next || !next.isTextblock)) {
+  /* a new page always gets its own line after it, so the person can keep writing */
+  const last = nodes[nodes.length - 1].type.name;
+  if (STANDALONE.includes(last) && (last === 'page' || !next || !next.isTextblock)) {
     tr.insert(end, view.state.schema.nodes.paragraph.create());
   }
   tr.setSelection(Selection.near(tr.doc.resolve(nodes[0].type.name === 'table' ? from : end), 1));
@@ -450,10 +452,15 @@ export function blockHandle(s, view, target, open) {
       const boxes = [];
       for (let i = 0, pos = 0; i < doc.childCount; pos += doc.child(i++).nodeSize) boxes.push(view.nodeDOM(pos).getBoundingClientRect());
       let best = null;
+      /* a block that a closed toggle hides has no box; nothing can land inside a closed toggle */
+      const shown = (i) => i >= 0 && i < boxes.length && (boxes[i].height > 0 || boxes[i].width > 0);
       for (let t = 0; t <= doc.childCount; t++) {
         const stays = t === start || t === after;
         if (!stays && !canLand(doc, start, after, t)) continue;
-        const y = t < boxes.length ? boxes[t].top - 3 : boxes[t - 1].bottom + 3;
+        const marker = t < doc.childCount && doc.child(t).type.name === 'toggleEnd';
+        if (t < doc.childCount && !marker && !shown(t)) continue;
+        const y = shown(t) ? boxes[t].top - 3 : shown(t - 1) ? boxes[t - 1].bottom + 3 : null;
+        if (y === null) continue;
         if (!best || Math.abs(y - at.y) < Math.abs(best.y - at.y)) best = { t, y, stays };
       }
       line.style.top = best.y - root.top - 1 + 'px';
@@ -657,3 +664,64 @@ export function tableTools(s) {
     },
   });
 }
+
+/* ---------- sub page rows ---------- */
+const PAGE_SYMBOL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>';
+
+/* the row shows the child's title as it is now; a note that is gone shows "Missing page" */
+function drawPage(box, id, options) {
+  const note = (options.notes?.() || []).find((n) => n.id === id);
+  const title = note ? (note.title || 'Untitled') : '';
+  box.textContent = '';
+  const row = document.createElement('button');
+  row.type = 'button';
+  row.className = 'nt-page-row' + (note ? '' : ' nt-page-missing');
+  row.insertAdjacentHTML('beforeend', PAGE_SYMBOL);
+  const label = document.createElement('span');
+  label.className = 'nt-page-title';
+  label.textContent = note ? title : 'Missing page';
+  row.append(label);
+  row.setAttribute('aria-label', note ? 'Open page: ' + title : 'Missing page');
+  if (!note) row.setAttribute('aria-disabled', 'true');
+  row.addEventListener('mousedown', (e) => e.preventDefault());
+  row.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (note) options.openPage?.(id);
+  });
+  box.append(row);
+}
+
+function pageView(s) {
+  return (first) => {
+    let node = first;
+    const box = document.createElement('div');
+    box.className = 'nt-block nt-subpage';
+    box.dataset.blockType = 'page';
+    box.dataset.id = node.attrs.id;
+    box.contentEditable = 'false';
+    const draw = () => drawPage(box, node.attrs.id, s.options);
+    box.ntRedraw = draw;
+    draw();
+    return {
+      dom: box,
+      update(next) {
+        if (next.type !== node.type) return false;
+        const same = next.attrs.id === node.attrs.id;
+        node = next;
+        box.dataset.id = node.attrs.id;
+        if (!same) draw();
+        return true;
+      },
+      /* a click on the row opens the page; the actions menu (right-click) is still the editor's */
+      stopEvent: (event) => event.type !== 'contextmenu' && !!event.target.closest?.('.nt-page-row'),
+      ignoreMutation: () => true,
+    };
+  };
+}
+
+export const pageViews = (s) => new Plugin({ props: { nodeViews: { page: pageView(s) } } });
+
+/** Draws every page row again, for a title that changed. */
+export const redrawPages = (root) => root.querySelectorAll('.nt-subpage').forEach((box) => box.ntRedraw?.());
+export { drawPage };

@@ -6,17 +6,27 @@ import './shims.mjs';
 import { Editor, getSchema } from '@tiptap/core';
 import { DOMSerializer } from '@tiptap/pm/model';
 import { extensions, blocksToDoc, docToBlocks, currentBlock, toggleTodo, storedDoc, TextSelection } from './schema.mjs';
+import { setOpen } from './folding.mjs';
 import { inlineTools, openAddress, linkCard, place, stepThrough } from './toolbar.mjs';
 import { read, write, remember, plain, plainLinks } from './markdown.mjs';
-import { sourcePlugin, openSource, pictureViews, tableTools, drawPicture, droppedFiles, addPictures } from './blocks.mjs';
+import { sourcePlugin, openSource, pictureViews, pageViews, redrawPages, drawPage, tableTools, drawPicture, droppedFiles, addPictures } from './blocks.mjs';
 import { openActions, closeActions } from './menus.mjs';
 import { slashPlugins, insertButton, closeInsert } from './insert.mjs';
 import { clipboardPlugin } from './clipboard.mjs';
+import * as tree from './tree.mjs';
 
 const FELL_BACK = 'Part of this note could not be stored as formatted, so it was kept as plain text.';
 
 /* every note's editor, by its id: it is kept, with its Undo history, while the page stays open */
 const sessions = new Map();
+/* which toggles of each note are closed: view state, kept until the app is closed (FR-011), never in
+   the note's text */
+const remembered = new Map();
+const foldsOf = (options) => options.folds ?? remembered.get(options.id) ?? [];
+function keepFolds(options, list) {
+  if (list.length) remembered.set(options.id, list); else remembered.delete(options.id);
+  options.onFold?.(list);
+}
 
 /* Touch: known from the start where the system reports a screen that can be touched, and otherwise
    from the first touch or pen. The larger controls come with it (class "nt-touch"). */
@@ -80,6 +90,8 @@ function build(options) {
       open: (link) => (link.noteLink !== undefined ? s.options.openNote?.(link.noteLink) : s.options.openTask?.(link.taskRef)),
       link: () => !!s.tools?.link(),
       toolbar: () => !!s.tools?.toolbar() || !!s.tableTools?.focus(),
+      folds: foldsOf(options),
+      onFold: (list) => keepFolds(s.options, list),
     }),
     content: blocksToDoc(read(body)),
     editable: !options.readOnly,
@@ -105,9 +117,11 @@ function build(options) {
         return true;
       },
       handleDOMEvents: {
+        /* a toggle's arrow is a button: Enter and Space press it, and the editor leaves them alone */
+        keydown: (view, event) => !!event.target.closest?.('.nt-arrow') && (event.key === 'Enter' || event.key === ' '),
         mousedown: (view, event) => {
           /* ticking a box, or opening a link at once, does not move the cursor */
-          if (event.target.closest?.('.nt-check') || (opensAtOnce(event) && event.target.closest?.('.nt-link'))) {
+          if (event.target.closest?.('.nt-check, .nt-arrow') || (opensAtOnce(event) && event.target.closest?.('.nt-link'))) {
             event.preventDefault();
             return true;
           }
@@ -135,6 +149,13 @@ function build(options) {
         auxclick: (view, event) => { if (event.target.closest?.('.nt-link')) event.preventDefault(); return false; },
         click: (view, event) => {
           if (event.button !== 0) return false;
+          const arrow = event.target.closest?.('.nt-arrow');
+          if (arrow) {
+            event.preventDefault();
+            const index = blockIndexAt(view, arrow);
+            if (index >= 0) setOpen(view, positionOf(view.state.doc, index));
+            return true;
+          }
           const box = event.target.closest?.('.nt-check');
           if (box) {
             event.preventDefault();
@@ -168,6 +189,7 @@ function build(options) {
   s.editor.registerPlugin(sourcePlugin());
   s.editor.registerPlugin(inlineTools(s));
   s.editor.registerPlugin(pictureViews(s));
+  s.editor.registerPlugin(pageViews(s));
   s.editor.registerPlugin(clipboardPlugin(s));
   s.editor.registerPlugin(insertButton(s));
   s.editor.registerPlugin(tableTools(s));
@@ -221,7 +243,9 @@ function controller(host, first) {
     /** The stored text changed elsewhere: load it afresh, before anything more is typed. The cursor
         is not put back, so keys still being typed cannot land in the version that has just arrived. */
     setBody(body) {
-      if (s.dead || String(body || '') === s.last) return;
+      if (s.dead) return;
+      redrawPages(s.root);
+      if (String(body || '') === s.last) return;
       const options = Object.assign({}, s.options, { body: String(body || '') });
       dispose(s);
       s = build(options);
@@ -296,6 +320,7 @@ function forget(id) {
   const s = sessions.get(id);
   if (!s) return;
   sessions.delete(id);
+  remembered.delete(id);
   dispose(s);
 }
 
@@ -362,6 +387,41 @@ function staticCard(host, link, message) {
   card.querySelector('button').focus();
 }
 
+/* toggles in a note drawn without an editor: the same hiding, kept by number and title like the editor's */
+function staticFolds(root, options) {
+  const shut = new Set(options.folds || []);
+  const keys = () => {
+    let n = 0;
+    return Array.from(root.querySelectorAll(':scope > .nt-toggle')).map((el) => ({ el, key: ++n + '\u0000' + (el.querySelector('.nt-text')?.textContent || '') }));
+  };
+  const paint = () => {
+    const stack = [];
+    const named = new Map(keys().map((k) => [k.el, k.key]));
+    for (const el of root.children) {
+      if (el.classList.contains('nt-toggle-end')) { stack.pop(); el.classList.add('nt-folded'); continue; }
+      const hidden = stack.some((x) => x);
+      el.classList.toggle('nt-folded', hidden);
+      if (stack.length) el.dataset.fold = String(stack.length); else delete el.dataset.fold;
+      if (named.has(el)) {
+        const closed = shut.has(named.get(el));
+        el.dataset.open = closed ? 'false' : 'true';
+        el.querySelector(':scope > .nt-arrow')?.setAttribute('aria-expanded', String(!closed));
+        stack.push(closed || hidden);
+      }
+    }
+  };
+  paint();
+  return {
+    toggle(el) {
+      const found = keys().find((k) => k.el === el);
+      if (!found) return;
+      if (shut.has(found.key)) shut.delete(found.key); else shut.add(found.key);
+      paint();
+      options.onFold?.(keys().filter((k) => shut.has(k.key)).map((k) => k.key));
+    },
+  };
+}
+
 /** The note drawn as the editor draws it, without an editor. */
 function view(host, options) {
   const body = String(options.body || '');
@@ -378,7 +438,8 @@ function view(host, options) {
     root.append(DOMSerializer.fromSchema(schema).serializeFragment(doc.content));
     root.querySelectorAll('.nt-plain').forEach(linkPlainLine);
     /* an empty line still takes up its line */
-    root.querySelectorAll('.nt-block').forEach((b) => { if (!b.textContent && b.tagName !== 'HR' && !b.matches('.nt-table, .nt-picture')) (b.querySelector('.nt-text') || b).append(document.createElement('br')); });
+    root.querySelectorAll('.nt-block').forEach((b) => { if (!b.textContent && b.tagName !== 'HR' && !b.matches('.nt-table, .nt-picture, .nt-subpage')) (b.querySelector('.nt-text') || b).append(document.createElement('br')); });
+    root.querySelectorAll('.nt-subpage').forEach((b) => drawPage(b, b.dataset.id, options));
     root.querySelectorAll('.nt-picture').forEach((b) => drawPicture(b, { name: b.dataset.name, alt: b.dataset.alt, width: Number(b.dataset.width) || null }, options.images));
     root.addEventListener('drop', (event) => {
       const dropped = droppedFiles(host.ntOptions.images, event);
@@ -390,7 +451,15 @@ function view(host, options) {
     });
     root.querySelectorAll('.nt-ref, .nt-check').forEach((r) => { r.tabIndex = 0; });
     const items = () => Array.from(root.children);
+    const folds = staticFolds(root, { folds: foldsOf(options), onFold: (list) => keepFolds(host.ntOptions, list) });
     const follow = (event) => {
+      const arrow = event.target.closest?.('.nt-arrow');
+      if (arrow) {
+        /* opening or closing a toggle does not start editing */
+        event.stopPropagation();
+        if (event.type === 'click' && event.button === 0) { event.preventDefault(); folds.toggle(arrow.closest('.nt-toggle')); }
+        return;
+      }
       const box = event.target.closest?.('.nt-check');
       if (box) {
         if (event.type === 'keydown' ? event.key !== ' ' : event.button !== 0) return;
@@ -428,4 +497,4 @@ function view(host, options) {
   return { destroy() { host.textContent = ''; delete host.ntBody; } };
 }
 
-if (typeof window !== 'undefined') window.WDNotes = Object.assign(window.WDNotes || {}, { create, view, forget, plain });
+if (typeof window !== 'undefined') window.WDNotes = Object.assign(window.WDNotes || {}, { create, view, forget, plain, tree });

@@ -483,3 +483,95 @@
   .nt-touch .nt-item[data-depth="3"] { margin-left: 12px; }
   .nt-touch .nt-item[data-depth="4"] { margin-left: 18px; }
 }
+
+/* ---------- sub page rows ---------- */
+.nt-subpage { white-space: normal; line-height: 1.4; margin: 2px 0; }
+.nt-page-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--nt-ink, #0c0a09);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.nt-page-row:hover { background: var(--nt-chip, #f0efed); }
+.nt-page-row:focus-visible { outline: 2px solid var(--nt-ink, #0c0a09); outline-offset: 1px; }
+.nt-page-row svg { flex: none; color: var(--nt-muted, #6b655e); }
+.nt-page-title { font-weight: 500; text-decoration: underline; text-decoration-color: var(--nt-line, #d6d3d1); text-underline-offset: 3px; overflow-wrap: anywhere; }
+.nt-page-missing { cursor: default; color: var(--nt-muted, #6b655e); }
+.nt-page-missing .nt-page-title { text-decoration: none; font-style: italic; font-weight: 400; }
+.nt-subpage.ProseMirror-selectednode .nt-page-row { border-color: var(--nt-muted, #6b655e); }
+
+/* ---------- toggles (specs/003-toggle-blocks) ---------- */
+.nt-toggle { display: flex; flex-wrap: wrap; gap: 4px; align-items: flex-start; }
+.nt-toggle > .nt-text { flex: 1 1 0; min-width: 0; }
+.nt-arrow {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 1.6em;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--nt-muted, #6b655e);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.nt-arrow::before {
+  content: '';
+  border-style: solid;
+  border-width: 5px 0 5px 8px;
+  border-color: transparent transparent transparent currentColor;
+  transition: transform 0.12s ease;
+}
+.nt-toggle[data-open="true"] > .nt-arrow::before { transform: rotate(90deg); }
+.nt-arrow:hover { background: var(--nt-chip, rgba(120, 113, 108, 0.14)); }
+.nt-arrow:focus-visible { outline: 2px solid var(--nt-muted, #6b655e); outline-offset: 1px; }
+.nt-touch .nt-arrow { width: 44px; height: 44px; }
+.nt-t1 > .nt-text, .nt-t2 > .nt-text, .nt-t3 > .nt-text, .nt-t4 > .nt-text { color: var(--nt-ink, #0c0a09); }
+.nt-t1, .nt-t2, .nt-t3, .nt-t4 { margin-top: 10px; }
+.nt-t1 > .nt-text { font-family: Newsreader, 'Times New Roman', serif; font-weight: 300; font-size: clamp(22px, 2.6vw, 28px); line-height: 1.25; }
+.nt-t2 > .nt-text { font-family: Newsreader, 'Times New Roman', serif; font-weight: 400; font-size: clamp(19px, 2vw, 22px); line-height: 1.3; }
+.nt-t3 > .nt-text { font-size: 17px; font-weight: 600; }
+.nt-t4 > .nt-text { font-size: 16px; font-weight: 600; }
+.nt-t1 > .nt-arrow { height: 1.25em; }
+.nt-t2 > .nt-arrow { height: 1.3em; }
+/* an open toggle with nothing in it says so */
+.nt-toggle[data-open="true"]:has(+ .nt-toggle-end)::after {
+  content: 'Empty toggle. Press Enter to add a line inside it.';
+  flex: 0 0 100%;
+  padding-left: 28px;
+  color: var(--nt-muted, #6b655e);
+  font-size: 14px;
+}
+.nt-toggle-end, .nt-folded { display: none !important; }
+/* what is inside a toggle is set in by one step for each toggle around it */
+.nt [data-fold="1"]:not(.nt-item) { margin-left: 28px; }
+.nt [data-fold="2"]:not(.nt-item) { margin-left: 56px; }
+.nt [data-fold="3"]:not(.nt-item) { margin-left: 84px; }
+.nt [data-fold="4"]:not(.nt-item) { margin-left: 112px; }
+.nt .nt-item[data-fold="1"] { padding-left: 28px; }
+.nt .nt-item[data-fold="2"] { padding-left: 56px; }
+.nt .nt-item[data-fold="3"] { padding-left: 84px; }
+.nt .nt-item[data-fold="4"] { padding-left: 112px; }
+@media (max-width: 480px) {
+  .nt [data-fold="1"]:not(.nt-item) { margin-left: 18px; }
+  .nt [data-fold="2"]:not(.nt-item) { margin-left: 36px; }
+  .nt [data-fold="3"]:not(.nt-item) { margin-left: 54px; }
+  .nt [data-fold="4"]:not(.nt-item) { margin-left: 72px; }
+  .nt .nt-item[data-fold="1"] { padding-left: 18px; }
+  .nt .nt-item[data-fold="2"] { padding-left: 36px; }
+  .nt .nt-item[data-fold="3"] { padding-left: 54px; }
+  .nt .nt-item[data-fold="4"] { padding-left: 72px; }
+}

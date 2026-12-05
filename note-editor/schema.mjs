@@ -25,6 +25,7 @@ import { closeHistory } from '@tiptap/pm/history';
 import { tableEditing, goToNextCell, TableMap, CellSelection } from '@tiptap/pm/tables';
 import { read, split, plainLinks, isEmpty, depthAfter } from './markdown.mjs';
 import { shown } from './links.mjs';
+import { folding, newUid, endOf, startOf, enclosing, foldKey, isClosed, setOpen } from './folding.mjs';
 
 const MAX_DEPTH = 4;
 
@@ -109,6 +110,90 @@ const Divider = quiet(HorizontalRule, {
   addAttributes: () => ({ sid: hidden(null) }),
   parseHTML: () => [{ tag: 'hr' }],
   renderHTML: () => ['hr', blockAttributes('divider', 'nt-divider')],
+});
+
+/* ---------- toggles: a title with an arrow; the blocks up to its closing marker fold under it ---------- */
+const Toggle = Node.create({
+  name: 'toggle',
+  group: 'block',
+  content: 'inline*',
+  defining: true,
+  addAttributes: () => ({ level: kept(0), sid: hidden(null), uid: hidden(null) }),
+  parseHTML: () => [{
+    tag: 'div[data-block-type="toggle"]',
+    contentElement: '.nt-text',
+    getAttrs: (el) => ({ level: Math.min(4, Math.max(0, Number(el.dataset.level) || 0)) }),
+  }],
+  /* drawn by hand so that the arrow's open state can change without the editor reading it as an edit */
+  addNodeView: () => ({ node, decorations }) => {
+    const dom = document.createElement('div');
+    const arrow = document.createElement('button');
+    const text = document.createElement('div');
+    arrow.type = 'button';
+    arrow.className = 'nt-arrow';
+    arrow.contentEditable = 'false';
+    arrow.setAttribute('aria-label', 'Toggle');
+    text.className = 'nt-text';
+    dom.append(arrow, text);
+    const draw = (current, decos) => {
+      const { level } = current.attrs;
+      for (const name of Array.from(dom.classList)) if (/^nt-t\d$/.test(name)) dom.classList.remove(name);
+      dom.classList.add('nt-block', 'nt-toggle', 'nt-t' + level);
+      dom.dataset.blockType = 'toggle';
+      dom.dataset.level = String(level);
+      if (level) { text.setAttribute('role', 'heading'); text.setAttribute('aria-level', String(level + 1)); } else { text.removeAttribute('role'); text.removeAttribute('aria-level'); }
+      const shut = (decos || []).some((d) => d.spec && d.spec.closed);
+      const value = String(!shut);
+      if (arrow.getAttribute('aria-expanded') !== value) arrow.setAttribute('aria-expanded', value);
+    };
+    draw(node, decorations);
+    return {
+      dom,
+      contentDOM: text,
+      update(updated, decos) {
+        if (updated.type !== node.type) return false;
+        draw(updated, decos);
+        return true;
+      },
+      ignoreMutation: (mutation) => arrow.contains(mutation.target) || (mutation.type === 'attributes' && mutation.target === dom),
+    };
+  },
+  renderHTML({ node }) {
+    const { level } = node.attrs;
+    const attributes = Object.assign(blockAttributes('toggle', 'nt-toggle nt-t' + level), { 'data-level': String(level) });
+    const text = { class: 'nt-text' };
+    if (level) Object.assign(text, { role: 'heading', 'aria-level': String(level + 1) });
+    return ['div', attributes,
+      ['button', { class: 'nt-arrow', type: 'button', contenteditable: 'false', 'aria-label': 'Toggle', 'aria-expanded': 'true' }],
+      ['div', text, 0]];
+  },
+});
+
+/* the marker that ends a toggle: never shown, never selected */
+const ToggleEnd = Node.create({
+  name: 'toggleEnd',
+  group: 'block',
+  atom: true,
+  selectable: false,
+  draggable: false,
+  addAttributes: () => ({ sid: hidden(null) }),
+  parseHTML: () => [{ tag: 'div[data-block-type="toggleEnd"]' }],
+  renderHTML: () => ['div', { class: 'nt-toggle-end', 'data-block-type': 'toggleEnd', 'aria-hidden': 'true' }],
+  renderText: () => '',
+});
+
+/* ---------- sub pages: one row, shown with the child's title (specs/002-lite-notion-note-page) ---------- */
+const PAGE_ID = /^[A-Za-z0-9_-]+$/;
+const PageRow = Node.create({
+  name: 'page',
+  group: 'block',
+  atom: true,
+  selectable: true,
+  draggable: false,
+  addAttributes: () => ({ id: kept(''), sid: hidden(null) }),
+  parseHTML: () => [{ tag: 'div[data-block-type="page"]', getAttrs: (el) => (PAGE_ID.test(el.dataset.id || '') ? { id: el.dataset.id } : false) }],
+  renderHTML: ({ node }) => ['div', Object.assign(blockAttributes('page', 'nt-subpage'), { 'data-id': node.attrs.id })],
+  renderText: ({ node }) => `::page[${node.attrs.id}]`,
 });
 
 /* ---------- tables: rows of cells holding one line each; the first row is the header ---------- */
@@ -274,6 +359,9 @@ export function blockToDoc(b) {
     case 'plain': return { type: 'plain', attrs: { sid }, content: textContent(b.text) };
     case 'codeBlock': return { type: 'codeBlock', attrs: { info: b.info || '', fence: b.fence || '```', closed: b.closed !== false, sid }, content: textContent(b.text) };
     case 'divider': return { type: 'divider', attrs: { sid } };
+    case 'page': return { type: 'page', attrs: { id: b.id, sid } };
+    case 'toggle': return { type: 'toggle', attrs: { level: b.level || 0, sid, uid: newUid() }, content: inlineToDoc(b.content) };
+    case 'toggleEnd': return { type: 'toggleEnd', attrs: { sid } };
     case 'table': return tableToDoc(b, sid);
     case 'picture': return { type: 'picture', attrs: { name: b.name, alt: b.alt || '', width: b.width || null, sid } };
     default: return { type: 'paragraph', attrs: { sid }, content: inlineToDoc(b.content) };
@@ -318,6 +406,9 @@ export function blockFromDoc(node) {
     case 'plain': return { type: 'plain', text: node.textContent, ...sid };
     case 'codeBlock': return { type: 'codeBlock', info: a.info, fence: a.fence, closed: a.closed, text: node.textContent, ...sid };
     case 'divider': return { type: 'divider', ...sid };
+    case 'page': return { type: 'page', id: a.id, ...sid };
+    case 'toggle': return { type: 'toggle', level: a.level, content: inlineFromDoc(node), ...sid };
+    case 'toggleEnd': return { type: 'toggleEnd', ...sid };
     case 'table': return { ...tableFromDoc(node), ...sid };
     case 'picture': return { type: 'picture', name: a.name, alt: a.alt, width: a.width, ...sid };
     default: return { type: 'paragraph', content: inlineFromDoc(node), ...sid };
@@ -359,6 +450,82 @@ function nextKind(node) {
   return ['paragraph', {}];
 }
 
+/* the blocks from `index` to the end of the toggle that holds it leave it together: its closing
+   marker moves to just before the block (research R6) */
+function leaveToggle(view, index) {
+  const { state } = view;
+  const { doc } = state;
+  const holder = enclosing(doc, index);
+  if (holder < 0) return false;
+  const end = endOf(doc, holder);
+  if (end < 0) return false;
+  const marker = doc.child(end);
+  const at = positionOfBlock(doc, index);
+  const from = positionOfBlock(doc, end);
+  const tr = state.tr.delete(from, from + marker.nodeSize).insert(at, marker);
+  view.dispatch(tr.scrollIntoView());
+  return true;
+}
+
+/* Tab on a block right after a toggle takes it into that toggle */
+function enterToggle(view, index) {
+  const { state } = view;
+  const { doc } = state;
+  if (index < 1 || doc.child(index - 1).type.name !== 'toggleEnd') return false;
+  const marker = doc.child(index - 1);
+  const [, last] = unitAt(doc, index);
+  const from = positionOfBlock(doc, index - 1);
+  const to = positionOfBlock(doc, last);
+  const tr = state.tr.insert(to, marker).delete(from, from + marker.nodeSize);
+  view.dispatch(tr.scrollIntoView());
+  return true;
+}
+
+/* a toggle turned into an ordinary line: its closing marker goes, what was inside stays */
+export function unwrapToggle(state, index, type) {
+  const { doc } = state;
+  const node = doc.child(index);
+  const end = endOf(doc, index);
+  const tr = state.tr;
+  if (end >= 0) { const from = positionOfBlock(doc, end); tr.delete(from, from + doc.child(end).nodeSize); }
+  const pos = positionOfBlock(doc, index);
+  const sid = { sid: node.attrs.sid };
+  const level = node.attrs.level;
+  if (type === 'heading' && level >= 1 && level <= 3) tr.setNodeMarkup(pos, state.schema.nodes.heading, { ...sid, level });
+  else if (type === 'heading' && level === 4) tr.replaceWith(pos, pos + node.nodeSize, state.schema.nodes.plain.create(sid, state.schema.text('#### ' + storedText(node.content, '<br>'))));
+  else tr.setNodeMarkup(pos, state.schema.nodes.paragraph, sid);
+  return tr;
+}
+
+/** The positions [from, to) of the toggle at `pos` and everything inside it, up to its closing marker. */
+export function toggleSpan(doc, pos) {
+  const node = doc.nodeAt(pos);
+  const index = doc.resolve(pos).index(0);
+  const end = node && node.type.name === 'toggle' ? endOf(doc, index) : -1;
+  if (end < 0) return [pos, pos + (node ? node.nodeSize : 0)];
+  return [pos, positionOfBlock(doc, end + 1)];
+}
+
+/** A text line, heading or line shown as `#### text` turned into a toggle of the same level, with
+    its text as the title. The toggle starts out with nothing inside. Null for any other block. */
+export function wrapInToggle(state, index) {
+  const { doc, schema } = state;
+  const node = doc.child(index);
+  const pos = positionOfBlock(doc, index);
+  const sid = node.attrs.sid ?? null;
+  let level, content;
+  if (node.type.name === 'paragraph') { level = 0; content = node.content; }
+  else if (node.type.name === 'heading') { level = node.attrs.level; content = node.content; }
+  else if (node.type.name === 'plain' && /^#### /.test(node.textContent) && !/\n/.test(node.textContent)) {
+    level = 4;
+    const text = node.textContent.slice(5).replace(/<br>/g, '\n');
+    const parts = text.split('\n').flatMap((t, i) => [...(i ? [schema.nodes.hardBreak.create()] : []), ...(t ? [schema.text(t)] : [])]);
+    content = parts.length ? schema.nodes.paragraph.create(null, parts).content : null;
+  } else return null;
+  const made = schema.nodes.toggle.create({ level, sid, uid: newUid() }, content);
+  return state.tr.replaceWith(pos, pos + node.nodeSize, [made, schema.nodes.toggleEnd.create()]);
+}
+
 function enter(editor) {
   const view = editor.view;
   if (view.composing) return false;
@@ -388,6 +555,13 @@ function enter(editor) {
   const { node, pos, offset } = block;
   const name = node.type.name;
   const { schema } = state;
+  /* inside a toggle, Enter on an empty line takes the line out of it */
+  if (name === 'paragraph' && !node.content.size && enclosing(state.doc, block.index) >= 0) return leaveToggle(view, block.index);
+  /* at the end of a closed toggle's title, the new line goes after the toggle, not into it */
+  if (name === 'toggle' && offset === node.content.size && isClosed(state, node.attrs.uid)) {
+    const after = endOf(state.doc, block.index);
+    if (after >= 0) return paragraphAt(view, positionOfBlock(state.doc, after + 1));
+  }
   /* Enter on an empty item or quote line ends the list or quote */
   if ((name === 'item' || name === 'quote') && !node.content.size) {
     view.dispatch(state.tr.setNodeMarkup(pos, schema.nodes.paragraph, { sid: node.attrs.sid }));
@@ -500,11 +674,22 @@ export function deleteBackward(state, dispatch) {
   const name = node.type.name;
   const { schema, doc } = state;
   const send = (tr) => { dispatch?.(tr.scrollIntoView()); return true; };
+  if (name === 'toggle') return send(unwrapToggle(state, index));
   if (name === 'heading' || name === 'item' || name === 'quote' || (name === 'codeBlock' && !node.content.size)) {
     return send(state.tr.setNodeMarkup(pos, schema.nodes.paragraph, { sid: node.attrs.sid }));
   }
   if (name === 'codeBlock' || index === 0) return true;
   const previous = doc.child(index - 1);
+  /* just after a toggle, the cursor goes back into it and nothing is removed */
+  if (previous.type.name === 'toggleEnd') {
+    const start = startOf(doc, index - 1);
+    let target = index - 2;
+    if (start >= 0 && isClosed(state, doc.child(start).attrs.uid)) target = start;
+    while (target > 0 && doc.child(target).type.name === 'toggleEnd') target--;
+    const node2 = doc.child(target);
+    if (!node2.isTextblock) return true;
+    return send(state.tr.setSelection(TextSelection.create(doc, positionOfBlock(doc, target) + 1 + node2.content.size)));
+  }
   if (previous.isTextblock) return send(join(state, index - 1, pos));
   /* a picture, table or divider above is selected; a second Backspace removes it */
   const start = pos - previous.nodeSize;
@@ -522,6 +707,8 @@ export function deleteForward(state, dispatch) {
   const { node, pos, index } = block;
   if (index === state.doc.childCount - 1) return true;
   const next = state.doc.child(index + 1);
+  /* a toggle and its closing marker are not joined onto the line above or removed by a key */
+  if (next.type.name === 'toggleEnd' || next.type.name === 'toggle') return true;
   const after = pos + node.nodeSize;
   const send = (tr) => { dispatch?.(tr.scrollIntoView()); return true; };
   if (next.isTextblock) return send(join(state, index, after));
@@ -618,6 +805,7 @@ const Keys = Extension.create({
         const link = linkAtCursor(editor.state);
         if (link) { options.open(link); return true; }
         const block = currentBlock(editor.state);
+        if (block && !block.selected && block.node.type.name === 'toggle') return setOpen(editor.view, block.pos);
         if (block && (block.node.type.name === 'codeBlock' || block.node.type.name === 'table')) return paragraphAt(editor.view, block.pos + block.node.nodeSize);
         if (block) return toggleTodo(editor.view, block.pos);
         return false;
@@ -634,8 +822,18 @@ const Keys = Extension.create({
       'Alt-ArrowDown': () => moveBy(editor, 1),
       ...deleteKeys(editor),
       /* in a table, Tab moves between cells; past the first or last cell it leaves the editor */
-      Tab: () => (tableAt(editor.state) ? goToNextCell(1)(editor.state, editor.view.dispatch) : indent(editor, 1)),
-      'Shift-Tab': () => (tableAt(editor.state) ? goToNextCell(-1)(editor.state, editor.view.dispatch) : indent(editor, -1)),
+      Tab: () => {
+        if (tableAt(editor.state)) return goToNextCell(1)(editor.state, editor.view.dispatch);
+        const block = currentBlock(editor.state);
+        if (block && !block.selected && editor.isEditable && enterToggle(editor.view, block.index)) return true;
+        return indent(editor, 1);
+      },
+      'Shift-Tab': () => {
+        if (tableAt(editor.state)) return goToNextCell(-1)(editor.state, editor.view.dispatch);
+        const block = currentBlock(editor.state);
+        if (block && editor.isEditable && enclosing(editor.state.doc, block.index) >= 0 && (block.node.type.name !== 'item' || block.node.attrs.depth === 1)) return leaveToggle(editor.view, block.index);
+        return indent(editor, -1);
+      },
       ArrowUp: () => pastEdge(editor, -1),
       ArrowDown: () => pastEdge(editor, 1),
     };
@@ -656,7 +854,10 @@ const positionOfBlock = (doc, index) => {
 export function unitAt(doc, index) {
   const node = doc.child(index);
   let end = index + 1;
-  if (node.type.name === 'item') {
+  if (node.type.name === 'toggle') {
+    const closing = endOf(doc, index);
+    if (closing >= 0) end = closing + 1;
+  } else if (node.type.name === 'item') {
     for (let i = index + 1; i < doc.childCount; i++) {
       const child = doc.child(i);
       if (child.type.name === 'item' && child.attrs.depth > node.attrs.depth) end = i + 1;
@@ -762,7 +963,7 @@ export function moveTransaction(state, start, end, target) {
 }
 
 /* moves the blocks that hold the selection one place up (-1) or down (+1) */
-function moveBy(editor, step) {
+export function moveBy(editor, step) {
   const view = editor.view;
   const { state } = view;
   if (!editor.isEditable || view.composing) return false;
@@ -773,7 +974,11 @@ function moveBy(editor, step) {
   /* a selection over several blocks moves them all */
   const to = selection.empty ? start : Math.min(last, doc.resolve(Math.max(selection.from, selection.to - 1)).index(0));
   for (let i = start + 1; i <= to; i++) end = Math.max(end, unitAt(doc, i)[1]);
-  for (let target = step < 0 ? start - 1 : end + 1; target >= 0 && target <= doc.childCount; target += step) {
+  let first = step < 0 ? start - 1 : end + 1;
+  /* a whole toggle is passed in one step, not entered */
+  if (step < 0 && first >= 0 && doc.child(first).type.name === 'toggleEnd') first = Math.max(0, startOf(doc, first));
+  if (step > 0 && end < doc.childCount && doc.child(end).type.name === 'toggle') first = unitAt(doc, end)[1];
+  for (let target = first; target >= 0 && target <= doc.childCount; target += step) {
     if (!canLand(doc, start, end, target)) continue;
     view.dispatch(closeHistory(moveTransaction(state, start, end, target)).scrollIntoView());
     view.dispatch(closeHistory(view.state.tr));
@@ -1022,16 +1227,17 @@ const Behaviour = Extension.create({
 });
 
 /** Everything the editor is made of. `open` is called for a note link or task opened by keyboard. */
-export function extensions({ open, link, toolbar } = {}) {
+export function extensions({ open, link, toolbar, folds, onFold } = {}) {
   return [
-    Document, Text, NoteParagraph, NoteHeading, Item, Quote, NoteCode, PlainText, Divider, NoteTable, NoteRow, NoteHeaderCell, NoteCell, NotePicture,
+    Document, Text, NoteParagraph, NoteHeading, Item, Quote, NoteCode, PlainText, Divider, PageRow, Toggle, ToggleEnd, NoteTable, NoteRow, NoteHeaderCell, NoteCell, NotePicture,
     NoteLink, TaskRef, LineBreak,
     quiet(Bold), quiet(Italic), quiet(Strike), NoteCodeMark, WebLink,
     /* one Undo reverses one change: what is typed without a pause counts as one */
     UndoRedo.configure({ depth: 200, newGroupDelay: 500 }),
     Keys.configure({ open: open || (() => {}), link: link || (() => false), toolbar: toolbar || (() => false) }),
     Behaviour,
+    Extension.create({ name: 'noteFolding', addProseMirrorPlugins: () => [folding({ closed: folds || [], onFold })] }),
   ];
 }
 
-export { Selection, TextSelection, NodeSelection };
+export { Selection, TextSelection, NodeSelection, foldKey };

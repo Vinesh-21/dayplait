@@ -6,7 +6,7 @@
 import { Plugin, Selection, TextSelection, NodeSelection } from '@tiptap/pm/state';
 import { closeHistory } from '@tiptap/pm/history';
 import { CellSelection } from '@tiptap/pm/tables';
-import { blockToDoc, blockFromDoc } from './schema.mjs';
+import { blockToDoc, blockFromDoc, toggleSpan } from './schema.mjs';
 import { read, looksLikeMarkdown, isEmpty } from './markdown.mjs';
 import { addPictures, pictureData, leftOut, AT_ONCE } from './blocks.mjs';
 
@@ -204,6 +204,19 @@ export function htmlToBlocks(html) {
     if (node.hasAttribute('data-wd-empty')) { flush(spec); blocks.push({ type: 'paragraph', content: [] }); return; }
     if (node.hasAttribute('data-wd-plain')) { flush(spec); words = true; blocks.push({ type: 'plain', text: node.textContent }); return; }
     if (tag === 'hr') { flush(spec); words = true; blocks.push({ type: 'divider' }); return; }
+    if (tag === 'details') {
+      /* a toggle: its title, what is inside it, and the marker that closes it */
+      flush(spec);
+      const summary = Array.from(node.children).find((c) => c.localName === 'summary');
+      const level = Number(node.getAttribute('data-wd-level')) || 0;
+      const title = summary ? oneLine(summary, next).content : [];
+      words = true;
+      blocks.push({ type: 'toggle', level: level >= 1 && level <= 4 ? level : 0, content: title });
+      for (const child of node.childNodes) if (child !== summary) visit(child, next, spec, false, list);
+      flush(spec);
+      blocks.push({ type: 'toggleEnd' });
+      return;
+    }
     if (tag === 'pre') {
       flush(spec);
       const copy = node.cloneNode(true);
@@ -561,6 +574,8 @@ function blockHtml(b) {
     case 'quote': return `<blockquote><p>${inlineHtml(b.content)}</p></blockquote>`;
     case 'codeBlock': return `<pre><code${b.info ? ` class="language-${escape(b.info)}"` : ''}>${escape(b.text)}</code></pre>`;
     case 'divider': return '<hr>';
+    case 'page': return `<p data-wd-plain>::page[${escape(b.id)}]</p>`;
+    case 'toggle': return `<details data-wd-level="${b.level || 0}"><summary>${inlineHtml(b.content)}</summary>`;
     case 'plain': return `<p data-wd-plain>${escape(b.text)}</p>`;
     case 'picture': {
       const data = pictureData(b.name);
@@ -579,7 +594,10 @@ function toHtml(blocks) {
   let out = '';
   const open = [];
   const close = (to) => { while (open.length > to) out += `</li></${open.pop()}>`; };
+  let toggles = 0;
   for (const b of blocks) {
+    if (b.type === 'toggleEnd') { close(0); if (toggles) { toggles--; out += '</details>'; } continue; }
+    if (b.type === 'toggle') toggles++;
     if (b.type !== 'item') { close(0); out += blockHtml(b); continue; }
     const tag = b.kind === 'ordered' ? 'ol' : 'ul';
     close(b.depth);
@@ -595,16 +613,17 @@ function toHtml(blocks) {
     out += inlineHtml(b.content);
   }
   close(0);
-  return out;
+  return out + '</details>'.repeat(toggles);
 }
 
 /* the words as a person reads them: lists keep a dash or number, and table cells are set apart by tabs */
 function toText(blocks) {
-  return blocks.map((b) => {
+  return blocks.filter((b) => b.type !== 'toggleEnd').map((b) => {
     if (b.type === 'item') return '  '.repeat(b.depth - 1) + (b.kind === 'ordered' ? b.number + '. ' : '- ') + inlineText(b.content);
     if (b.type === 'table') return b.rows.map((r) => r.map(inlineText).join('\t')).join('\n');
     if (b.type === 'picture') return b.alt || '';
     if (b.type === 'divider') return '';
+    if (b.type === 'page') return `::page[${b.id}]`;
     return b.content ? inlineText(b.content) : b.text || '';
   }).join('\n');
 }
@@ -628,6 +647,13 @@ function copied(state) {
     return { html: toHtml([block]), text: toText([block]) };
   }
   if (selection instanceof NodeSelection) {
+    if (selection.node.type.name === 'toggle') {
+      /* a toggle is copied with everything inside it, up to its closing marker */
+      const [from, to] = toggleSpan(doc, selection.from);
+      const list = [];
+      doc.nodesBetween(from, to, (node, pos) => { if (pos >= from && pos < to) list.push(blockFromDoc(node)); return false; });
+      return { html: toHtml(list), text: toText(list) };
+    }
     if (selection.node.isBlock) { const b = blockFromDoc(selection.node); return { html: toHtml([b]), text: toText([b]) }; }
     const content = blockFromDoc(state.schema.nodes.paragraph.create(null, selection.node)).content;
     return { html: `<span>${inlineHtml(content)}</span>`, text: inlineText(content) };
@@ -662,7 +688,12 @@ function copy(s, view, event, cut) {
   event.preventDefault();
   event.clipboardData.setData('text/html', '<meta charset="utf-8">' + got.html);
   event.clipboardData.setData('text/plain', got.text);
-  if (cut && view.editable) apply(view, view.state.tr.deleteSelection().scrollIntoView());
+  if (cut && view.editable) {
+    const { selection } = view.state;
+    const whole = selection instanceof NodeSelection && selection.node.type.name === 'toggle';
+    const [from, to] = whole ? toggleSpan(view.state.doc, selection.from) : [0, 0];
+    apply(view, (whole ? view.state.tr.delete(from, to) : view.state.tr.deleteSelection()).scrollIntoView());
+  }
   return true;
 }
 
