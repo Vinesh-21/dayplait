@@ -64,12 +64,11 @@ a{color:inherit;text-decoration:none}
 </div>
 <ul style="position: relative; list-style: none; margin: 0; padding: 0">
 <sc-for list="{{planRows}}" as="p" hint-placeholder-count="4">
-<li draggable="true" onKeyDown="{{p.key}}" onDragStart="{{p.dragStart}}" onDragOver="{{p.over}}" onDrop="{{p.drop}}" onDragEnd="{{p.dragEnd}}" style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 0; {{t.row}}{{p.dropStyle}}">
+<li draggable="true" onKeyDown="{{p.key}}" onDragStart="{{p.dragStart}}" onDragOver="{{p.over}}" onDrop="{{p.drop}}" onDragEnd="{{p.dragEnd}}" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 10px 0; {{t.row}}{{p.dropStyle}}">
 <input type="checkbox" aria-label="{{p.title}}" checked="{{p.done}}" onChange="{{p.toggle}}" style="width: 18px; height: 18px; margin: 0; accent-color: {{t.btn}}; flex-shrink: 0">
-<span style="flex: 1 1 220px; min-width: 0; font-size: 16px; {{p.titleStyle}}">{{p.title}}</span>
-<div style="display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; margin-left: auto; max-width: 100%">
-<span style="font-size: 13px; color: {{t.muted}}">{{p.tag}}</span>
-<span style="{{t.pill}}background: {{p.pillBg}};">{{p.pillLabel}}</span>
+<span style="flex: 1 1 140px; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; overflow-wrap: anywhere; {{p.titleStyle}}">{{p.title}}</span><span style="font-size: 13px; color: {{t.muted}}; overflow-wrap: anywhere">{{p.tag}}</span></span>
+<div style="display: flex; flex-wrap: nowrap; justify-content: flex-end; align-items: center; gap: 4px; margin-left: auto; flex: 0 0 auto">
+<span style="{{t.pill}}background: {{p.pillBg}}; white-space: nowrap; margin-right: 4px;">{{p.pillLabel}}</span>
 <button type="button" aria-haspopup="menu" aria-expanded="{{p.menuOpen}}" aria-label="{{p.moveLabel}}" onClick="{{p.toggleMenu}}" style="min-width: 44px; height: 44px; padding: 0 10px; border: 0; border-radius: 9999px; background: transparent; color: {{t.body}}; cursor: pointer; font-family: Inter, sans-serif; font-size: 14px">Move…</button>
 <button type="button" aria-label="{{p.removeLabel}}" title="{{p.removeLabel}}" onClick="{{p.remove}}" style="width: 44px; height: 44px; border: 0; border-radius: 9999px; background: transparent; color: {{t.muted}}; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
 </div>

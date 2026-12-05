@@ -83,3 +83,16 @@ test('an empty plan says so', async ({ app, page }) => {
   await open(app, page, plan([]));
   await expect(page.getByText('Nothing planned.')).toBeVisible();
 });
+
+test('on a desktop window each plan row keeps its title, tag and buttons on one line', async ({ app, page }) => {
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await open(app, page, plan([item('a', 'Prepare the garden plan', { task: 'TASK-101' }), item('b', 'Write notes')]));
+  for (const row of await page.locator('li[draggable="true"]').all()) {
+    const title = (await row.locator('input[type=checkbox]').boundingBox());
+    const move = await row.getByRole('button', { name: /^Move .* in today/ }).boundingBox();
+    const remove = await row.getByRole('button', { name: /out of today|^Remove/ }).boundingBox();
+    const mid = (b) => b.y + b.height / 2;
+    expect(Math.abs(mid(move) - mid(remove))).toBeLessThan(4);
+    expect(Math.abs(mid(move) - mid(title))).toBeLessThan(24);
+  }
+});
