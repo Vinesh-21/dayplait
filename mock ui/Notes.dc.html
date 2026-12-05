@@ -1,0 +1,828 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dayplait: Notes</title>
+<script src="./support.js"></script>
+<script src="./store.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Newsreader:opsz,wght@6..72,300&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+.gut,.acts,.racts{opacity:0;transition:opacity 0.12s}
+.blk:hover .gut,.blk:focus-within .gut,.grp:hover .acts,.grp:focus-within .acts,.rw:hover .racts,.rw:focus-within .racts{opacity:1}
+.gbtn{box-sizing:border-box;width:24px;height:28px;padding:0;border:0;border-radius:6px;background:transparent;color:inherit;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.gbtn:hover{background:rgba(120,113,108,0.18)}
+.nrow:hover{background:rgba(120,113,108,0.12)}
+.ghost{border:0;background:transparent;cursor:pointer;font-family:Inter,sans-serif}
+.ghost:hover{background:rgba(120,113,108,0.14)}
+input.bare,textarea.bare{outline:none}
+</style>
+</helmet>
+<div tabIndex="-1" onKeyDown="{{rootKey}}" style="min-height: 900px; display: flex; flex-wrap: wrap; font-family: 'Inter', sans-serif; letter-spacing: 0.15px; {{t.root}}">
+
+<nav aria-label="Workspace" style="{{railRoot}}">
+<div style="{{brandRow}}">
+<span aria-hidden="true" style="flex: none; width: 44px; height: 44px; border-radius: 12px; background: {{t.btn}}; color: {{t.btnInk}}; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18c0-7 4-11 12-12 0 8-4 12-12 12zM6 18l6-6"></path></svg></span>
+<sc-if value="{{expanded}}" hint-placeholder-val="{{ false }}"><span style="font-family: 'Newsreader', 'Times New Roman', serif; font-weight: 300; font-size: 26px; letter-spacing: -0.3px">Dayplait</span></sc-if>
+</div>
+<button type="button" aria-label="{{railToggleLabel}}" aria-expanded="{{expanded}}" onClick="{{toggleRail}}" style="{{iconBtn}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4zM9 5v14"></path></svg><sc-if value="{{expanded}}" hint-placeholder-val="{{ false }}"><span>Collapse</span></sc-if></button>
+<div style="height: 12px"></div>
+<sc-for list="{{nav}}" as="n" hint-placeholder-count="6"><a href="{{n.href}}" aria-label="{{n.label}}" title="{{n.label}}" aria-current="{{n.on}}" style="{{n.style}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.d}}"></path></svg><sc-if value="{{expanded}}" hint-placeholder-val="{{ false }}"><span>{{n.label}}</span></sc-if></a></sc-for>
+<div style="flex-grow: 1; min-height: 32px"></div>
+<sc-for list="{{bottom}}" as="b" hint-placeholder-count="3"><button type="button" aria-label="{{b.label}}" title="{{b.label}}" onClick="{{b.go}}" style="{{b.style}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{b.d}}"></path></svg><sc-if value="{{expanded}}" hint-placeholder-val="{{ false }}"><span>{{b.label}}</span></sc-if></button></sc-for>
+</nav>
+
+<sc-if value="{{sideOpen}}" hint-placeholder-val="{{ true }}">
+<aside aria-label="Notes sidebar" style="flex: 0 0 288px; box-sizing: border-box; background: {{t.soft}}; border-right: 1px solid {{t.hair}}; padding: 24px 14px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; gap: 2px; padding: 0 4px">
+<h2 style="{{t.h3}}flex: 1 1 auto; font-size: 26px;">Notes</h2>
+<button type="button" class="ghost" aria-label="New collection" title="New collection" onClick="{{newCollection}}" style="width: 34px; height: 34px; border-radius: 8px; color: {{t.body}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2zM12 10.5v5M9.5 13h5"></path></svg></button>
+<button type="button" class="ghost" aria-label="New note" title="New note" onClick="{{newNote}}" style="width: 34px; height: 34px; border-radius: 8px; color: {{t.body}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+<button type="button" class="ghost" aria-label="Collapse notes sidebar" title="Collapse notes sidebar" onClick="{{toggleSide}}" style="width: 34px; height: 34px; border-radius: 8px; color: {{t.body}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 7l-5 5 5 5M18 7l-5 5 5 5"></path></svg></button>
+</div>
+<label for="nq" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Filter notes</label>
+<input id="nq" type="text" value="{{q}}" onChange="{{onQ}}" placeholder="Filter notes" style="{{t.input}}width: 100%; height: 38px; padding: 8px 12px; font-size: 15px;">
+<div style="display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto">
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+<div class="grp" onDragOver="{{g.dragOver}}" onDrop="{{g.drop}}" style="{{g.boxStyle}}">
+<div style="display: flex; align-items: center; gap: 2px; min-height: 34px">
+<sc-if value="{{g.isColl}}" hint-placeholder-val="{{ true }}"><button type="button" class="ghost" aria-label="{{g.toggleLabel}}" aria-expanded="{{g.open}}" onClick="{{g.toggle}}" style="flex: none; width: 26px; height: 26px; border-radius: 6px; color: {{t.muted}}; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="{{g.chev}}"><path d="M9 6l6 6-6 6"></path></svg></button></sc-if>
+<sc-if value="{{g.renaming}}" hint-placeholder-val="{{ false }}"><input class="bare" type="text" aria-label="Collection name" autoFocus="{{g.yes}}" value="{{g.name}}" onChange="{{g.onRename}}" onKeyDown="{{g.renameKey}}" onBlur="{{g.endRename}}" style="flex: 1 1 auto; min-width: 0; box-sizing: border-box; height: 30px; padding: 0 8px; border-radius: 6px; border: 1px solid {{t.line}}; background: {{t.cardBg}}; color: {{t.ink}}; font-family: Inter, sans-serif; font-size: 15px; font-weight: 600"></sc-if>
+<sc-if value="{{g.notRenaming}}" hint-placeholder-val="{{ true }}"><span style="{{g.nameStyle}}">{{g.name}}</span></sc-if>
+<span style="flex: none; font-size: 12px; color: {{t.muted}}; padding: 0 4px">{{g.count}}</span>
+<sc-if value="{{g.isColl}}" hint-placeholder-val="{{ true }}"><span class="acts" style="flex: none; display: flex; align-items: center; color: {{t.muted}}">
+<button type="button" class="gbtn" aria-label="Add a note to this collection" title="Add a note here" onClick="{{g.addNote}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+<button type="button" class="gbtn" aria-label="Rename collection" title="Rename" onClick="{{g.startRename}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"></path></svg></button>
+<button type="button" class="gbtn" aria-label="Delete collection" title="Delete collection" onClick="{{g.askDelete}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"></path></svg></button>
+</span></sc-if>
+</div>
+<sc-if value="{{g.open}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 1px; padding: 0 0 0 {{g.indent}}px">
+<sc-for list="{{g.rows}}" as="n" hint-placeholder-count="3">
+<div class="rw nrow" onDragOver="{{n.dragOver}}" onDrop="{{n.drop}}" style="{{n.wrapStyle}}">
+<sc-if value="{{n.hasKids}}" hint-placeholder-val="{{ false }}"><button type="button" class="ghost" aria-label="{{n.toggleLabel}}" aria-expanded="{{n.expanded}}" onClick="{{n.toggle}}" style="flex: none; width: 22px; height: 26px; border-radius: 6px; color: {{t.muted}}; display: flex; align-items: center; justify-content: center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="{{n.chev}}"><path d="M9 6l6 6-6 6"></path></svg></button></sc-if>
+<sc-if value="{{n.noKids}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="flex: none; width: 22px"></span></sc-if>
+<button type="button" draggable="true" onClick="{{n.pick}}" onDragStart="{{n.dragStart}}" onDragEnd="{{n.dragEnd}}" aria-current="{{n.on}}" style="text-align: left; flex: 1 1 auto; min-width: 0; background: transparent; border: 0; padding: 8px 4px; cursor: pointer; color: {{t.ink}}; font-family: 'Inter', sans-serif; font-size: 15px; display: flex; align-items: center; gap: 8px; opacity: {{n.dim}}">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{t.muted}}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M7 3h7l4 4v14H7zM14 3v4h4"></path></svg>
+<span style="flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500">{{n.title}}</span>
+<sc-if value="{{n.pinned}}" hint-placeholder-val="{{ false }}"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Pinned" style="flex: none; color: {{t.muted}}"><path d="M12 17v5M9 10.76a2 2 0 01-1.11 1.79l-1.78.9A2 2 0 005 15.24V16a1 1 0 001 1h12a1 1 0 001-1v-.76a2 2 0 00-1.11-1.79l-1.78-.9A2 2 0 0115 10.76V7a1 1 0 011-1 2 2 0 000-4H8a2 2 0 000 4 1 1 0 011 1z"></path></svg></sc-if>
+<sc-if value="{{n.hasTask}}" hint-placeholder-val="{{ false }}"><span style="flex: none; font-size: 11px; color: {{t.muted}}">{{n.task}}</span></sc-if>
+</button>
+</div>
+</sc-for>
+<sc-if value="{{g.showHint}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 6px 10px 8px; font-size: 13px; color: {{t.muted}}">{{g.hint}}</p></sc-if>
+</div>
+</sc-if>
+</div>
+</sc-for>
+<sc-if value="{{noGroups}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 8px 10px; font-size: 14px; color: {{t.muted}}">No notes match.</p></sc-if>
+</div>
+</aside>
+</sc-if>
+
+<main style="flex: 999 1 480px; min-width: 0; box-sizing: border-box; background: {{t.cardBg}}; display: flex; flex-direction: column">
+
+<div style="display: flex; align-items: center; gap: 6px; padding: 14px 24px; border-bottom: 1px solid {{t.hairSoft}}">
+<sc-if value="{{sideClosed}}" hint-placeholder-val="{{ false }}"><button type="button" class="ghost" aria-label="Open notes sidebar" title="Open notes sidebar" onClick="{{toggleSide}}" style="width: 34px; height: 34px; border-radius: 8px; color: {{t.body}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4zM9 5v14"></path></svg></button></sc-if>
+<nav aria-label="Breadcrumb" style="flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 2px; overflow: hidden; white-space: nowrap">
+<sc-for list="{{crumbs}}" as="c" hint-placeholder-count="2">
+<sc-if value="{{c.canGo}}" hint-placeholder-val="{{ false }}"><button type="button" class="ghost" onClick="{{c.go}}" style="padding: 4px 6px; border-radius: 6px; font-size: 14px; color: {{t.muted}}; white-space: nowrap">{{c.label}}</button></sc-if>
+<sc-if value="{{c.noGo}}" hint-placeholder-val="{{ true }}"><span style="padding: 4px 6px; font-size: 14px; color: {{c.color}}; overflow: hidden; text-overflow: ellipsis">{{c.label}}</span></sc-if>
+<sc-if value="{{c.sep}}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="font-size: 14px; color: {{t.muted}}">/</span></sc-if>
+</sc-for>
+</nav>
+<sc-if value="{{hasNote}}" hint-placeholder-val="{{ true }}">
+<button type="button" class="ghost" aria-label="{{pinLabel}}" title="{{pinLabel}}" aria-pressed="{{pinned}}" onClick="{{togglePin}}" style="width: 34px; height: 34px; border-radius: 8px; color: {{t.ink}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="{{pinFill}}" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5M9 10.76a2 2 0 01-1.11 1.79l-1.78.9A2 2 0 005 15.24V16a1 1 0 001 1h12a1 1 0 001-1v-.76a2 2 0 00-1.11-1.79l-1.78-.9A2 2 0 0115 10.76V7a1 1 0 011-1 2 2 0 000-4H8a2 2 0 000 4 1 1 0 011 1z"></path></svg></button>
+<button type="button" class="ghost" onClick="{{askDeleteNote}}" style="height: 34px; padding: 0 12px; border-radius: 8px; font-size: 14px; font-weight: 500; color: {{t.ink}}">Delete</button>
+</sc-if>
+</div>
+
+<sc-if value="{{hasNote}}" hint-placeholder-val="{{ true }}">
+<div style="width: 100%; max-width: 860px; margin: 0 auto; box-sizing: border-box; padding: 48px 56px 96px; display: flex; flex-direction: column; gap: 8px">
+
+<label for="ntitle" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Title</label>
+<input id="ntitle" class="bare" type="text" value="{{title}}" onChange="{{onTitle}}" placeholder="Untitled" style="box-sizing: border-box; width: 100%; padding: 0 0 0 36px; border: 0; background: transparent; color: {{t.ink}}; font-family: 'Newsreader', 'Times New Roman', serif; font-weight: 300; font-size: 44px; line-height: 1.15; letter-spacing: -0.8px">
+
+<div style="display: flex; flex-direction: column; padding: 12px 0 12px 36px; margin-bottom: 8px; border-bottom: 1px solid {{t.hairSoft}}">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; min-height: 40px; padding: 4px 0">
+<span style="flex: none; width: 104px; font-size: 14px; color: {{t.muted}}; padding-top: 7px">Tasks</span>
+<div style="flex: 1 1 280px; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<sc-for list="{{taskChips}}" as="k" hint-placeholder-count="2">
+<span style="display: inline-flex; align-items: center; max-width: 100%; box-sizing: border-box; border-radius: 8px; border: 1px solid {{t.hair}}; background: {{t.soft}}; color: {{t.ink}}; font-size: 14px">
+<a href="Task.dc.html" onClick="{{k.open}}" style="display: inline-flex; align-items: center; gap: 10px; min-width: 0; padding: 6px 4px 6px 12px; color: inherit"><span style="font-weight: 600">{{k.id}}</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{k.title}}</span><span style="{{t.pill}}background: {{k.bg}}; letter-spacing: 0.5px; font-size: 11px; padding: 3px 8px;">{{k.status}}</span></a>
+<button type="button" class="ghost" aria-label="{{k.unlinkLabel}}" title="{{k.unlinkLabel}}" onClick="{{k.unlink}}" style="flex: none; width: 28px; height: 28px; margin-right: 4px; border-radius: 6px; color: {{t.muted}}; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</span>
+</sc-for>
+<button type="button" class="ghost" onClick="{{askLink}}" style="height: 32px; padding: 0 12px; border-radius: 8px; font-size: 14px; color: {{t.muted}}">{{linkLabel}}</button>
+</div>
+</div>
+<sc-if value="{{isTop}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 40px">
+<label for="ncoll" style="flex: none; width: 104px; font-size: 14px; color: {{t.muted}}">Collection</label>
+<select id="ncoll" value="{{collId}}" onChange="{{onColl}}" style="box-sizing: border-box; height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid {{t.hair}}; background: {{t.cardBg}}; color: {{t.ink}}; font-family: Inter, sans-serif; font-size: 14px">
+<option value="">Unsorted</option>
+<sc-for list="{{collOpts}}" as="o" hint-placeholder-count="2"><option value="{{o.id}}">{{o.name}}</option></sc-for>
+</select>
+</div>
+</sc-if>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 40px">
+<span style="flex: none; width: 104px; font-size: 14px; color: {{t.muted}}">Edited</span>
+<span style="font-size: 14px; color: {{t.body}}">{{stamp}}</span>
+</div>
+</div>
+
+<div aria-label="Note text" style="display: flex; flex-direction: column; padding: 0 0 0 36px; min-width: 0">
+<sc-for list="{{blocks}}" as="b" hint-placeholder-count="5">
+<div class="blk" onDragOver="{{b.dragOver}}" onDrop="{{b.drop}}" style="position: relative; padding: {{b.pad}}; opacity: {{b.dim}}">
+<div class="gut" style="position: absolute; left: -36px; top: {{b.gutTop}}px; display: flex; align-items: center; color: {{t.muted}}">
+<button type="button" class="gbtn" aria-label="Add a line below" title="Add a line below" onMouseDown="{{b.keepFocus}}" onClick="{{b.addBelow}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+<button type="button" class="gbtn" draggable="true" aria-label="Edit this block as Markdown. Drag to move it." title="Drag to move, click to edit as Markdown" onDragStart="{{b.dragStart}}" onDragEnd="{{b.dragEnd}}" onClick="{{b.edit}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"></circle><circle cx="15" cy="6" r="1.6"></circle><circle cx="9" cy="12" r="1.6"></circle><circle cx="15" cy="12" r="1.6"></circle><circle cx="9" cy="18" r="1.6"></circle><circle cx="15" cy="18" r="1.6"></circle></svg></button>
+</div>
+<sc-if value="{{b.editing}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<textarea class="bare" aria-label="Edit block as Markdown" autoFocus="{{b.focus}}" rows="{{b.rows}}" value="{{b.editText}}" onChange="{{b.onEdit}}" onKeyDown="{{b.onKey}}" onBlur="{{b.onBlur}}" onFocus="{{b.onFocus}}" style="box-sizing: border-box; width: 100%; padding: 8px 12px; border-radius: 8px; border: 1px solid {{t.line}}; background: {{t.soft}}; color: {{t.ink}}; font-family: ui-monospace, Menlo, monospace; font-size: 14px; line-height: 1.5; resize: none"></textarea>
+<sc-if value="{{b.hasSlash}}" hint-placeholder-val="{{ false }}">
+<div role="listbox" aria-label="Block types" style="display: flex; flex-direction: column; padding: 6px; border-radius: 12px; border: 1px solid {{t.hair}}; background: {{t.cardBg}}; box-shadow: 0 8px 28px rgba(0,0,0,0.14); max-width: 320px">
+<sc-for list="{{b.slash}}" as="s" hint-placeholder-count="4"><button type="button" class="nrow" onMouseDown="{{b.keepFocus}}" onClick="{{s.pick}}" style="text-align: left; border: 0; background: transparent; padding: 8px 10px; border-radius: 8px; cursor: pointer; color: {{t.ink}}; font-family: Inter, sans-serif; font-size: 14px; display: flex; align-items: center; gap: 10px"><span style="flex: none; width: 30px; font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: {{t.muted}}">{{s.hint}}</span><span style="font-weight: 500">{{s.label}}</span></button></sc-for>
+</div>
+</sc-if>
+<sc-if value="{{b.noSlash}}" hint-placeholder-val="{{ true }}"><span style="font-size: 12px; color: {{t.muted}}">Type / for block types. Enter adds a line, Shift+Enter breaks a line, Esc finishes.</span></sc-if>
+</div>
+</sc-if>
+<sc-if value="{{b.reading}}" hint-placeholder-val="{{ true }}">
+<div onClick="{{b.rowClick}}" style="{{b.rowStyle}}">
+<sc-if value="{{b.isLi}}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="flex: none; width: 10px; line-height: 1.6; color: {{t.muted}}">•</span></sc-if>
+<sc-if value="{{b.isOli}}" hint-placeholder-val="{{ false }}"><span style="flex: none; min-width: 18px; line-height: 1.6; color: {{t.muted}}">{{b.num}}.</span></sc-if>
+<sc-if value="{{b.isCheck}}" hint-placeholder-val="{{ false }}"><input type="checkbox" aria-label="Toggle item" checked="{{b.checked}}" onChange="{{b.toggle}}" onClick="{{b.stop}}" style="flex: none; width: 18px; height: 18px; margin: 4px 0 0; accent-color: {{t.btn}}"></sc-if>
+<sc-if value="{{b.isCodeBlock}}" hint-placeholder-val="{{ false }}"><pre style="margin: 0; width: 100%; box-sizing: border-box; padding: 12px 14px; border-radius: 8px; background: {{t.chip}}; color: {{t.ink}}; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.5; overflow-x: auto; white-space: pre-wrap">{{b.text}}</pre></sc-if>
+<sc-if value="{{b.isPageBlock}}" hint-placeholder-val="{{ false }}"><span class="nrow" title="Open page" style="display: inline-flex; align-items: center; gap: 10px; margin-left: -6px; padding: 3px 8px; border-radius: 8px; cursor: pointer; font-family: Inter, sans-serif; font-size: 16px; font-weight: 500; line-height: 1.5; color: {{t.ink}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{t.muted}}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"></path></svg><span style="text-decoration: underline; text-decoration-color: {{t.line}}; text-underline-offset: 3px">{{b.pageTitle}}</span></span></sc-if>
+<sc-if value="{{b.hasSegs}}" hint-placeholder-val="{{ true }}"><span style="{{b.style}}"><sc-for list="{{b.segs}}" as="s" hint-placeholder-count="2">
+<sc-if value="{{s.isPlain}}" hint-placeholder-val="{{ true }}"><span style="{{s.style}}">{{s.text}}</span></sc-if>
+<sc-if value="{{s.isNote}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{s.go}}" style="background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer">{{s.text}}</button></sc-if>
+<sc-if value="{{s.isTask}}" hint-placeholder-val="{{ false }}"><a href="Task.dc.html" onClick="{{s.go}}" style="text-decoration: underline">{{s.text}}</a></sc-if>
+</sc-for></span></sc-if>
+</div>
+</sc-if>
+</div>
+</sc-for>
+<sc-if value="{{emptyBody}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{startWriting}}" style="text-align: left; background: none; border: 0; padding: 8px 0; cursor: text; font: inherit; font-size: 16px; color: {{t.muted}}">Start writing. Type / for block types, or [[ ]] to link a note.</button></sc-if>
+</div>
+
+<sc-if value="{{hasBacklinks}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 2px; margin: 32px 0 0 36px; padding-top: 16px; border-top: 1px solid {{t.hairSoft}}">
+<h2 style="{{t.h3}}font-size: 20px; margin-bottom: 6px;">Linked from</h2>
+<sc-for list="{{backlinks}}" as="b" hint-placeholder-count="2"><button type="button" class="nrow" onClick="{{b.pick}}" style="text-align: left; background: none; border: 0; padding: 8px 10px; margin: 0 -10px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 15px; color: {{t.ink}}">{{b.title}}</button></sc-for>
+</div>
+</sc-if>
+</div>
+</sc-if>
+<sc-if value="{{noNote}}" hint-placeholder-val="{{ false }}">
+<div style="width: 100%; max-width: 860px; margin: 0 auto; box-sizing: border-box; padding: 96px 56px; display: flex; flex-direction: column; gap: 16px; align-items: flex-start">
+<h1 style="{{t.h2}}">No note open</h1>
+<p style="margin: 0; font-size: 16px; color: {{t.muted}}">Pick a note from the sidebar, or start a new one.</p>
+<button type="button" onClick="{{newNote}}" style="{{t.btnP}}">New note</button>
+</div>
+</sc-if>
+
+</main>
+
+<sc-if value="{{dlgOpen}}" hint-placeholder-val="{{ false }}">
+<div onMouseDown="{{closeDlg}}" style="position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: rgba(12,10,9,0.45); display: flex; align-items: flex-start; justify-content: center; padding: 96px 16px 16px; box-sizing: border-box; z-index: 60">
+<div role="dialog" aria-modal="true" aria-label="{{dTitle}}" onMouseDown="{{stopClick}}" onKeyDown="{{dlgKey}}" style="{{t.card}}width: 100%; max-width: 520px; padding: 24px; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 16px 48px rgba(0,0,0,0.25); background: {{t.cardBg}}">
+<h2 style="{{t.h3}}">{{dTitle}}</h2>
+<sc-if value="{{dIsPick}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<input type="text" aria-label="Search tasks" autoFocus="{{capYes}}" value="{{dq}}" onChange="{{onDq}}" placeholder="Search tasks" style="{{t.input}}width: 100%;">
+<div style="display: flex; flex-direction: column; max-height: 320px; overflow-y: auto">
+<sc-for list="{{dTasks}}" as="x" hint-placeholder-count="3"><button type="button" class="nrow" onClick="{{x.pick}}" style="text-align: left; border: 0; background: transparent; padding: 12px 10px; border-radius: 8px; cursor: pointer; color: {{t.ink}}; font-family: Inter, sans-serif; display: flex; align-items: center; gap: 12px"><span style="flex: none; font-size: 14px; font-weight: 600; width: 74px">{{x.id}}</span><span style="flex: 1 1 auto; min-width: 0; font-size: 15px">{{x.title}}</span><span style="{{t.pill}}flex: none; background: {{x.bg}}; font-size: 11px; letter-spacing: 0.5px; padding: 3px 8px;">{{x.status}}</span></button></sc-for>
+<sc-if value="{{dNoTasks}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 8px 10px; font-size: 15px; color: {{t.muted}}">No tasks match.</p></sc-if>
+</div>
+</div>
+<div style="display: flex; justify-content: flex-end"><button type="button" onClick="{{closeDlg}}" style="{{t.btnO}}">Cancel</button></div>
+</sc-if>
+<sc-if value="{{dIsConfirm}}" hint-placeholder-val="{{ true }}">
+<p style="margin: 0; font-size: 16px; line-height: 1.55; color: {{t.body}}">{{dBody}}</p>
+<sc-if value="{{dCard}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 12px; border: 1px solid {{t.hair}}; background: {{t.soft}}">
+<span style="font-size: 15px; font-weight: 500; color: {{t.ink}}">{{dNote}}</span>
+<span style="display: flex; align-items: center; gap: 10px; font-size: 14px; color: {{t.body}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M13.5 10.5l-3 3M9 15l-2 2a3 3 0 01-4-4l3-3a3 3 0 014 0M15 9l2-2a3 3 0 014 4l-3 3a3 3 0 01-4 0"></path></svg><span style="font-weight: 600">{{dTaskId}}</span><span style="flex: 1 1 auto; min-width: 0">{{dTaskTitle}}</span></span>
+</div>
+</sc-if>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end">
+<sc-if value="{{dBack}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{dGoBack}}" style="{{t.btnO}}margin-right: auto;">Back</button></sc-if>
+<button type="button" onClick="{{closeDlg}}" style="{{t.btnO}}">Cancel</button>
+<button type="button" autoFocus="{{capYes}}" onClick="{{dRun}}" style="{{dBtn}}">{{dConfirm}}</button>
+</div>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{capOpen}}" hint-placeholder-val="{{ false }}">
+<div onMouseDown="{{closeCap}}" style="position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: rgba(12,10,9,0.45); display: flex; align-items: flex-start; justify-content: center; padding: 72px 16px 16px; box-sizing: border-box; z-index: 50">
+<div role="dialog" aria-modal="true" aria-label="Quick capture and search" onMouseDown="{{stopClick}}" onKeyDown="{{dialogKey}}" style="{{t.card}}width: 100%; max-width: 560px; padding: 24px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 16px 48px rgba(0,0,0,0.25)">
+<div style="display: flex; gap: 8px">
+<sc-for list="{{capTabs}}" as="x" hint-placeholder-count="2"><button type="button" aria-pressed="{{x.on}}" onClick="{{x.pick}}" style="{{x.style}}">{{x.label}}</button></sc-for>
+<div style="flex-grow: 1"></div>
+<button type="button" onClick="{{closeCap}}" style="{{t.btnO}}height: 36px; padding: 0 14px; font-size: 14px;">Close</button>
+</div>
+<sc-if value="{{isCapture}}" hint-placeholder-val="{{ true }}">
+<form onSubmit="{{submitCap}}" style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{capKinds}}" as="k" hint-placeholder-count="5"><button type="button" aria-pressed="{{k.on}}" onClick="{{k.pick}}" style="{{k.style}}">{{k.label}}</button></sc-for>
+</div>
+<label for="captext" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Text</label>
+<input id="captext" type="text" autoFocus="{{capYes}}" value="{{capText}}" onChange="{{onCapText}}" placeholder="{{capPlaceholder}}" style="{{t.input}}width: 100%;">
+<sc-if value="{{showTo}}" hint-placeholder-val="{{ true }}"><input type="text" aria-label="Ask whom" value="{{capTo}}" onChange="{{onCapTo}}" placeholder="Ask whom (Ravi, Priya), or leave empty" style="{{t.input}}width: 100%;"></sc-if>
+<sc-if value="{{showTask}}" hint-placeholder-val="{{ true }}">
+<select aria-label="Task" value="{{capTask}}" onChange="{{onCapTask}}" style="{{t.input}}width: 100%;">
+<option value="">No task</option>
+<sc-for list="{{capTaskOpts}}" as="o" hint-placeholder-count="3"><option value="{{o.id}}">{{o.label}}</option></sc-for>
+</select>
+</sc-if>
+<sc-if value="{{showLearning}}" hint-placeholder-val="{{ true }}"><label style="display: flex; gap: 8px; align-items: center; font-size: 15px"><input type="checkbox" checked="{{capLearning}}" onChange="{{onCapLearning}}" style="width: 18px; height: 18px; margin: 0; accent-color: {{t.btn}}">Learning question</label></sc-if>
+<div style="display: flex; align-items: center; gap: 12px"><button type="submit" style="{{t.btnP}}">Add</button><span aria-live="polite" style="font-size: 14px; color: {{t.muted}}">{{capMsg}}</span></div>
+</form>
+</sc-if>
+<sc-if value="{{isSearch}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<input type="text" aria-label="Search" autoFocus="{{capYes}}" value="{{searchQ}}" onChange="{{onSearchQ}}" placeholder="Search tasks, logs, doubts, notes and boards" style="{{t.input}}width: 100%;">
+<div style="display: flex; flex-direction: column; max-height: 320px; overflow-y: auto">
+<sc-for list="{{results}}" as="r" hint-placeholder-count="3">
+<a href="{{r.href}}" onClick="{{r.go}}" style="display: flex; gap: 12px; align-items: center; padding: 12px 0; color: {{t.ink}}; {{t.row}}"><span style="{{t.pill}}background: {{t.chip}}; color: {{t.ink}};">{{r.kind}}</span><span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 500">{{r.title}}</span><span style="font-size: 13px; color: {{t.muted}}">{{r.sub}}</span></span></a>
+</sc-for>
+<sc-if value="{{noResults}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 8px 0; font-size: 15px; color: {{t.muted}}">No matches.</p></sc-if>
+</div>
+</div>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":1360,"height":900}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { selId: '', q: '', wide: false, side: true, editLine: -1, editEnd: -1, drag: null, ndrag: '', over: '#none', renaming: '', dlg: null };
+}
+componentDidMount() {
+const f = WD.takeFocus('notes');
+if (f) this.setState({ selId: f.id });
+WD.onChange(() => this.forceUpdate());
+}
+commit() {
+WD.save();
+this.forceUpdate();
+}
+renderVals() {
+const self = this;
+const d = WD.load();
+const dark = WD.isDark(d, this.props);
+const t = WD.theme(dark);
+const on = 'height: 40px; padding: 0 18px; border-radius: 9999px; border: 0; background: ' + t.btn + '; color: ' + t.btnInk + '; font-family: Inter, sans-serif; font-size: 15px; font-weight: 500; cursor: pointer;';
+const notes = d.notes;
+const colls = d.collections;
+let cur = notes.find((n) => n.id === this.state.selId);
+if (!cur && notes.length && !this.state.selId) cur = notes.slice().sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''))[0];
+const touch = () => { if (cur) cur.updatedAt = new Date().toISOString(); };
+const stop = (ev) => { if (ev && ev.stopPropagation) ev.stopPropagation(); };
+const wide = this.state.wide;
+const noEdit = { editLine: -1, editEnd: -1 };
+
+// tree + task helpers
+const byId = (id) => notes.find((n) => n.id === id);
+const isRoot = (n) => !n.parent || !byId(n.parent);
+const parentOf = (n) => (isRoot(n) ? null : byId(n.parent));
+const collOf = (n) => { let x = n; let g = 0; while (!isRoot(x) && g++ < 40) x = byId(x.parent); return x.collection || ''; };
+const pageTag = (id) => '::page[' + id + ']';
+const kidsOf = (id) => {
+const p = byId(id);
+const lines = p ? (p.body || '').split('\n').map((l) => l.trim()) : [];
+const pos = (k) => { const i = lines.indexOf(pageTag(k.id)); return i < 0 ? 1e9 : i; };
+return notes.filter((k) => k.parent === id).sort((a, b) => pos(a) - pos(b));
+};
+// a sub page lives in its parent as a page block; attach adds that block, detach removes it
+const attach = (child, parent, at) => {
+const tag = pageTag(child.id);
+if (at === undefined || at < 0) { const base = (parent.body || '').replace(/\n+$/, ''); parent.body = (base ? base + '\n' : '') + tag; return; }
+const arr = (parent.body || '').split('\n');
+arr.splice(at, 0, tag);
+parent.body = arr.join('\n');
+};
+const detach = (child) => {
+const p = child.parent ? byId(child.parent) : null;
+if (!p) return;
+const tag = pageTag(child.id);
+p.body = (p.body || '').split('\n').filter((l) => l.trim() !== tag).join('\n');
+};
+const descIds = (id) => {
+const out = []; const seen = {}; seen[id] = true; const st = [id];
+while (st.length) { const x = st.pop(); kidsOf(x).forEach((k) => { if (!seen[k.id]) { seen[k.id] = true; out.push(k.id); st.push(k.id); } }); }
+return out;
+};
+const tasksOf = (n) => (n.tasks ? n.tasks : (n.task ? [n.task] : []));
+const setTasks = (n, arr) => { n.tasks = arr; n.task = arr[0] || ''; };
+const go = (id) => self.setState(Object.assign({ selId: id }, noEdit));
+// a sub page whose page block was deleted from its parent moves out to the top level
+let healed = false;
+notes.forEach((n) => {
+const p = n.parent ? byId(n.parent) : null;
+if (!p) return;
+if (cur && p.id === cur.id && self.state.editLine >= 0) return;
+if ((p.body || '').split('\n').every((l) => l.trim() !== pageTag(n.id))) { n.collection = collOf(p); n.parent = ''; healed = true; }
+});
+if (healed) WD.save();
+
+// rail
+const sq = 'box-sizing: border-box; height: 48px; border-radius: 12px; border: 1px solid transparent; background: transparent; color: ' + t.body + '; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; font-family: Inter, sans-serif; font-size: 15px; font-weight: 500; text-decoration: none; ' + (wide ? 'width: 100%; justify-content: flex-start; gap: 12px; padding: 0 13px;' : 'width: 48px;');
+const navItems = WD.nav('Notes.dc.html', t).map((n) => {
+const act = n.href === 'Notes.dc.html';
+return { href: n.href, label: n.label, d: n.d, on: act, style: sq + (act ? 'background: ' + t.navOn + '; border-color: ' + t.hair + '; color: ' + t.ink + ';' : '') };
+});
+const openCap = (tab) => () => self.setState({ cap: Object.assign({ kind: 'doubt', text: '', to: '', task: '', learning: false, q: '' }, self.state.cap || {}, { open: true, tab: tab, msg: '' }) });
+const bottom = [
+{ label: 'Quick capture', d: 'M12 5v14M5 12h14', go: openCap('capture'), style: sq + 'background: ' + t.btn + '; border-color: ' + t.btn + '; color: ' + t.btnInk + ';' },
+{ label: 'Search', d: 'M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4', go: openCap('search'), style: sq + 'border-color: ' + t.line + ';' },
+{ label: dark ? 'Light mode' : 'Dark mode', d: dark ? 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4' : 'M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z', go: () => { d.dark = !dark; WD.save(); self.forceUpdate(); }, style: sq + 'border-color: ' + t.line + ';' }
+];
+
+// helpers for notes
+const newNoteIn = (collId) => {
+const nowIso = new Date().toISOString();
+const nn = { id: WD.uid('n'), title: 'Untitled note', tags: [], task: '', tasks: [], parent: '', collection: collId || '', pinned: false, body: '', createdAt: nowIso, updatedAt: nowIso };
+notes.unshift(nn);
+if (collId) { const c = colls.find((x) => x.id === collId); if (c) c.open = true; }
+WD.save();
+self.setState(Object.assign({ selId: nn.id, q: '' }, noEdit));
+};
+const openByTitle = (title) => {
+const hit = notes.find((n) => (n.title || '').toLowerCase() === title.toLowerCase());
+if (hit) { self.setState(Object.assign({ selId: hit.id }, noEdit)); return; }
+const nowIso = new Date().toISOString();
+const nn = { id: WD.uid('n'), title: title, tags: [], task: '', tasks: [], parent: '', collection: cur ? collOf(cur) : '', pinned: false, body: '', createdAt: nowIso, updatedAt: nowIso };
+notes.unshift(nn);
+WD.save();
+self.setState(Object.assign({ selId: nn.id }, noEdit));
+};
+
+// sidebar groups
+const ql = this.state.q.trim().toLowerCase();
+const matches = (n) => !ql || ((n.title || '') + ' ' + (n.body || '')).toLowerCase().indexOf(ql) >= 0;
+const byRecent = (a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.updatedAt || '').localeCompare(a.updatedAt || '');
+const overId = this.state.over;
+// drop zones: top edge = before, bottom edge = after, middle = inside (sub page)
+const zoneFrom = (ev, allowIn) => {
+try {
+const r = ev.currentTarget.getBoundingClientRect();
+const y = ev.clientY - r.top;
+if (allowIn) return y < r.height * 0.28 ? 'before' : y > r.height * 0.72 ? 'after' : 'in';
+return y < r.height * 0.5 ? 'before' : 'after';
+} catch (x) { return allowIn ? 'in' : 'after'; }
+};
+const zoneStyle = (key) => {
+if (overId === key + ':before') return 'box-shadow: inset 0 2px 0 0 ' + t.ink + ';';
+if (overId === key + ':after') return 'box-shadow: inset 0 -2px 0 0 ' + t.ink + ';';
+if (overId === key + ':in') return 'outline: 2px solid ' + t.ink + '; outline-offset: -2px;';
+return '';
+};
+const rowOver = (key, n, allowIn) => (ev) => {
+const id = self.state.ndrag;
+if (!id || id === n.id) return;
+if (ev && ev.preventDefault) ev.preventDefault();
+stop(ev);
+const k = key + ':' + zoneFrom(ev, allowIn);
+if (self.state.over !== k) self.setState({ over: k });
+};
+const moveNote = (srcId, tgt, zone) => {
+const src = byId(srcId);
+if (!src || !tgt || src.id === tgt.id || descIds(src.id).indexOf(tgt.id) >= 0) return;
+if (zone === 'in') {
+if (src.parent === tgt.id) return;
+detach(src);
+src.parent = tgt.id;
+attach(src, tgt, -1);
+tgt.exp = true;
+self.commit();
+return;
+}
+const np = isRoot(tgt) ? null : parentOf(tgt);
+const coll = collOf(tgt);
+detach(src);
+if (np) {
+src.parent = np.id;
+const ti = (np.body || '').split('\n').findIndex((l) => l.trim() === pageTag(tgt.id));
+attach(src, np, ti < 0 ? -1 : (zone === 'after' ? ti + 1 : ti));
+np.exp = true;
+} else {
+src.parent = '';
+src.collection = coll;
+const i = notes.indexOf(src);
+notes.splice(i, 1);
+let j = notes.indexOf(tgt);
+if (zone === 'after') j++;
+notes.splice(j, 0, src);
+}
+self.commit();
+};
+const rowDrop = (n, allowIn) => (ev) => {
+if (ev && ev.preventDefault) ev.preventDefault();
+stop(ev);
+const id = self.state.ndrag;
+const zone = zoneFrom(ev, allowIn);
+self.setState({ ndrag: '', over: '#none' });
+moveNote(id, n, zone);
+};
+const ancestors = {};
+if (cur) { let x = parentOf(cur); let g = 0; while (x && g++ < 40) { ancestors[x.id] = true; x = parentOf(x); } }
+const mkRow = (n, depth, nkids, expanded) => {
+const tk = tasksOf(n);
+return {
+title: n.title || 'Untitled', pinned: !!n.pinned, hasTask: tk.length > 0, task: tk.length > 1 ? tk[0] + ' +' + (tk.length - 1) : (tk[0] || ''),
+on: !!cur && cur.id === n.id,
+dim: this.state.ndrag === n.id ? 0.4 : 1,
+hasKids: nkids > 0, noKids: nkids === 0, expanded: expanded,
+chev: 'transform: rotate(' + (expanded ? 90 : 0) + 'deg); transition: transform 0.12s;',
+toggleLabel: (expanded ? 'Collapse ' : 'Expand ') + (n.title || 'Untitled'),
+toggle: () => { n.exp = !expanded; self.commit(); },
+wrapStyle: 'display: flex; align-items: center; border-radius: 8px; padding-left: ' + (depth * 16) + 'px; background: ' + (cur && cur.id === n.id ? t.chip : 'transparent') + ';' + zoneStyle('n:' + n.id),
+pick: () => go(n.id),
+dragStart: (ev) => { try { ev.dataTransfer.setData('text/plain', n.id); ev.dataTransfer.effectAllowed = 'move'; } catch (x) {} self.setState({ ndrag: n.id }); },
+dragEnd: () => self.setState({ ndrag: '', over: '#none' }),
+dragOver: rowOver('n:' + n.id, n, true),
+drop: rowDrop(n, true)
+};
+};
+const walk = (n, depth, out, seen) => {
+if (seen[n.id]) return;
+seen[n.id] = true;
+const kids = kidsOf(n.id);
+const expanded = n.exp === true || (n.exp === undefined && !!ancestors[n.id]);
+out.push(mkRow(n, depth, kids.length, expanded));
+if (expanded) kids.forEach((k) => walk(k, depth + 1, out, seen));
+};
+const rowsFor = (gid) => {
+if (ql) return notes.filter((n) => collOf(n) === gid && matches(n)).sort(byRecent).map((n) => mkRow(n, 0, 0, false));
+const out = []; const seen = {};
+notes.filter((n) => isRoot(n) && (n.collection || '') === gid).forEach((n) => walk(n, 0, out, seen));
+return out;
+};
+const dropOn = (gid) => (ev) => {
+if (ev && ev.preventDefault) ev.preventDefault();
+const id = self.state.ndrag;
+self.setState({ ndrag: '', over: '#none' });
+const n = byId(id);
+if (!n || (isRoot(n) && (n.collection || '') === gid)) return;
+detach(n);
+n.parent = '';
+n.collection = gid;
+if (gid) { const c = colls.find((x) => x.id === gid); if (c) c.open = true; }
+self.commit();
+};
+const overOn = (gid) => (ev) => {
+if (!self.state.ndrag) return;
+if (ev && ev.preventDefault) ev.preventDefault();
+if (self.state.over !== gid) self.setState({ over: gid });
+};
+const boxStyle = (gid) => 'display: flex; flex-direction: column; border-radius: 10px; padding: 2px 4px; ' + (overId === gid ? 'outline: 2px solid ' + t.ink + '; outline-offset: -2px; background: ' + t.chip + ';' : '');
+const nameBase = 'flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; ';
+const collIds = {};
+colls.forEach((c) => { collIds[c.id] = true; });
+let groups = colls.map((c) => {
+const all = notes.filter((n) => collOf(n) === c.id);
+const rows = rowsFor(c.id);
+const open = ql ? true : c.open !== false;
+return {
+id: c.id, isColl: true, name: c.name, count: all.length, rows: rows, open: open, indent: 18,
+chev: 'transform: rotate(' + (open ? 90 : 0) + 'deg); transition: transform 0.12s;',
+toggleLabel: (open ? 'Collapse ' : 'Expand ') + c.name,
+toggle: () => { c.open = !(c.open !== false); self.commit(); },
+renaming: this.state.renaming === c.id, notRenaming: this.state.renaming !== c.id, yes: true,
+nameStyle: nameBase + 'font-size: 15px; font-weight: 600; color: ' + t.ink + ';',
+onRename: (ev) => { c.name = ev.target.value; WD.save(); self.forceUpdate(); },
+renameKey: (ev) => { if (ev.key === 'Enter' || ev.key === 'Escape') { ev.preventDefault(); if (!c.name.trim()) c.name = 'Untitled collection'; WD.save(); self.setState({ renaming: '' }); } },
+endRename: () => { if (!c.name.trim()) c.name = 'Untitled collection'; WD.save(); if (self.state.renaming === c.id) self.setState({ renaming: '' }); },
+startRename: () => self.setState({ renaming: c.id }),
+addNote: () => newNoteIn(c.id),
+askDelete: () => self.setState({ dlg: { kind: 'delcoll', collId: c.id } }),
+showHint: open && rows.length === 0 && !ql,
+hint: 'Drag a note here',
+boxStyle: boxStyle(c.id), dragOver: overOn(c.id), drop: dropOn(c.id)
+};
+});
+const loose = notes.filter((n) => !collIds[collOf(n)]);
+const looseRows = rowsFor('');
+groups.push({
+id: '', isColl: false, name: 'Unsorted', count: loose.length, rows: looseRows, open: true, indent: 4,
+chev: '', toggleLabel: '', toggle: () => {},
+renaming: false, notRenaming: true, yes: true,
+nameStyle: nameBase + 'font-size: 12px; font-weight: 600; letter-spacing: 0.96px; text-transform: uppercase; color: ' + t.muted + '; padding-left: 6px;',
+onRename: () => {}, renameKey: () => {}, endRename: () => {}, startRename: () => {}, addNote: () => {}, askDelete: () => {},
+showHint: looseRows.length === 0 && !ql, hint: 'Nothing here. Drop a note to take it out of a collection.',
+boxStyle: boxStyle(''), dragOver: overOn(''), drop: dropOn('')
+});
+if (ql) groups = groups.filter((g) => g.rows.length > 0);
+
+// body editing helpers
+const bodyLines = () => ((cur && cur.body) || '').split('\n');
+const setLines = (arr) => { cur.body = arr.join('\n'); touch(); WD.save(); };
+const finishEdit = () => {
+const L = self.state.editLine, E = self.state.editEnd;
+if (L >= 0 && cur) {
+const arr = bodyLines();
+const txt = arr.slice(L, E + 1).join('\n');
+if (txt.trim() === '' || /^\s*(?:[-*] (?:\[[ xX]\] )?|\d+\. )$/.test(txt)) { arr.splice(L, E - L + 1); setLines(arr); }
+}
+self.setState(noEdit);
+};
+const SLASH = [
+{ label: 'Text', hint: 'Aa', key: 'text', prefix: '' },
+{ label: 'Heading 1', hint: '#', key: 'h1', prefix: '# ' },
+{ label: 'Heading 2', hint: '##', key: 'h2', prefix: '## ' },
+{ label: 'Heading 3', hint: '###', key: 'h3', prefix: '### ' },
+{ label: 'Bulleted list', hint: '-', key: 'bullet', prefix: '- ' },
+{ label: 'Numbered list', hint: '1.', key: 'number', prefix: '1. ' },
+{ label: 'To-do', hint: '[ ]', key: 'todo', prefix: '- [ ] ' },
+{ label: 'Quote', hint: '>', key: 'quote', prefix: '> ' },
+{ label: 'Page', hint: 'Sub', key: 'page', prefix: '' },
+{ label: 'Code block', hint: '```', key: 'code', prefix: '```\n\n```', caret: 4 }
+];
+const slashFor = (txt) => {
+const m = /^\/(\w*)$/.exec(txt);
+if (!m) return [];
+const w = m[1].toLowerCase();
+return SLASH.filter((i) => !w || i.key.indexOf(w) === 0 || i.label.toLowerCase().indexOf(w) >= 0);
+};
+const applySlash = (it) => {
+const L = self.state.editLine, E = self.state.editEnd;
+const arr = bodyLines();
+if (it.key === 'page') {
+if (!cur) return;
+const nowIso = new Date().toISOString();
+const child = { id: WD.uid('n'), title: 'Untitled page', tags: [], task: '', tasks: [], parent: cur.id, collection: '', pinned: false, body: '', createdAt: nowIso, updatedAt: nowIso };
+notes.unshift(child);
+arr.splice(L, E - L + 1, pageTag(child.id), '');
+setLines(arr);
+cur.exp = true;
+self.setState({ editLine: L + 1, editEnd: L + 1 });
+return;
+}
+const nl = it.prefix.split('\n');
+arr.splice(L, E - L + 1, ...nl);
+setLines(arr);
+self.setState({ editEnd: L + nl.length - 1 });
+setTimeout(() => {
+try {
+const ta = document.querySelector('textarea[aria-label="Edit block as Markdown"]');
+if (ta) { ta.focus(); const p = it.caret !== undefined ? it.caret : ta.value.length; ta.setSelectionRange(p, p); }
+} catch (x) {}
+}, 0);
+};
+
+const body = cur ? (cur.body || '') : '';
+const el = this.state.editLine, ee = this.state.editEnd;
+const endOf = (b) => (b.end !== undefined ? b.end : b.line);
+let seq = WD.mdBlocks(body);
+if (cur && el >= 0) {
+seq = seq.filter((b) => !(b.line > el && b.line <= ee));
+if (!seq.some((b) => b.line === el)) {
+const v = { kind: 'p', segs: [], line: el, end: ee };
+const at = seq.findIndex((b) => b.line > el);
+if (at < 0) seq.push(v); else seq.splice(at, 0, v);
+}
+}
+const mkSegs = (arr) => arr.map((s) => ({
+text: s.kind === 'task' ? '#' + s.text : s.text,
+isPlain: s.kind === 'text' || s.kind === 'bold' || s.kind === 'code',
+isNote: s.kind === 'note', isTask: s.kind === 'task',
+style: s.kind === 'bold' ? 'font-weight: 600; color: ' + t.ink + ';' : s.kind === 'code' ? 'font-family: ui-monospace, Menlo, monospace; font-size: 0.88em; padding: 2px 6px; border-radius: 6px; background: ' + t.chip + '; color: ' + t.ink + ';' : '',
+go: s.kind === 'note' ? (ev) => { stop(ev); openByTitle(s.ref); } : (ev) => { stop(ev); WD.setFocus('task', s.ref); }
+}));
+const serif = "font-family: 'Newsreader', 'Times New Roman', serif; font-weight: 300; color: " + t.ink + "; letter-spacing: -0.3px; line-height: 1.2;";
+const drag = this.state.drag;
+const blocks = seq.map((b) => {
+const end = el === b.line ? Math.max(ee, endOf(b)) : endOf(b);
+const editing = el === b.line;
+const editText = bodyLines().slice(b.line, end + 1).join('\n');
+const slash = editing ? slashFor(editText) : [];
+let style = 'font-family: Inter, sans-serif; font-size: 16px; line-height: 1.6; color: ' + t.body + ';';
+let pad = '6px 0';
+let gutTop = 5;
+if (b.kind === 'h1') { style = serif + 'font-size: 32px;'; pad = '16px 0 6px'; gutTop = 20; }
+else if (b.kind === 'h2') { style = serif + 'font-size: 26px;'; pad = '14px 0 4px'; gutTop = 16; }
+else if (b.kind === 'h3') { style = serif + 'font-size: 20px;'; pad = '10px 0 2px'; gutTop = 10; }
+else if (b.kind === 'quote') style += 'border-left: 3px solid ' + t.line + '; padding-left: 14px; color: ' + t.muted + ';';
+else if (b.kind === 'check' && b.checked) style += 'text-decoration: line-through; color: ' + t.muted + ';';
+const ind = (b.ind || 0) * 24;
+const child = b.kind === 'page' ? byId(b.ref) : null;
+const startEdit = () => self.setState({ editLine: b.line, editEnd: endOf(b) });
+return {
+isPageBlock: b.kind === 'page',
+pageTitle: child ? (child.title || 'Untitled') : 'Page not found',
+rowClick: b.kind === 'page' ? () => { if (child) go(child.id); } : startEdit,
+editing: editing, reading: !editing, focus: true,
+pad: pad, gutTop: gutTop,
+dim: drag && drag.line === b.line ? 0.4 : 1,
+rowStyle: 'display: flex; align-items: flex-start; gap: 12px; cursor: text; margin-left: ' + ind + 'px;',
+style: style + 'flex: 1 1 auto; min-width: 0;',
+isLi: b.kind === 'li', isOli: b.kind === 'oli', isCheck: b.kind === 'check', isCodeBlock: b.kind === 'code',
+hasSegs: b.kind !== 'code' && b.kind !== 'page',
+segs: b.segs ? mkSegs(b.segs) : [],
+num: b.num, text: b.text, checked: !!b.checked,
+editText: editText,
+rows: Math.max(1, end - b.line + 1),
+hasSlash: slash.length > 0, noSlash: slash.length === 0,
+slash: slash.map((it) => ({ label: it.label, hint: it.hint, pick: () => applySlash(it) })),
+stop: stop,
+keepFocus: (ev) => { if (ev && ev.preventDefault) ev.preventDefault(); },
+edit: () => self.setState({ editLine: b.line, editEnd: endOf(b) }),
+addBelow: () => {
+const arr = bodyLines();
+const at = end + 1;
+arr.splice(at, 0, '');
+setLines(arr);
+self.setState({ editLine: at, editEnd: at });
+},
+onEdit: (ev) => {
+const L = self.state.editLine, E = self.state.editEnd;
+if (L < 0) return;
+const nl = ev.target.value.split('\n');
+const arr = bodyLines();
+arr.splice(L, E - L + 1, ...nl);
+setLines(arr);
+self.setState({ editEnd: L + nl.length - 1 });
+},
+onKey: (ev) => {
+const L = self.state.editLine, E = self.state.editEnd;
+if (ev.key === 'Escape') { ev.preventDefault(); finishEdit(); return; }
+if (ev.key === 'Enter' && !ev.shiftKey) {
+const arr = bodyLines();
+const txt = arr.slice(L, E + 1).join('\n');
+const sl = slashFor(txt);
+if (sl.length) { ev.preventDefault(); applySlash(sl[0]); return; }
+if (/^```/.test(txt)) return;
+ev.preventDefault();
+const m = /^(\s*)([-*] \[[ xX]\] |[-*] |(\d+)\. )(.*)$/.exec(txt);
+if (m && m[4] === '') { finishEdit(); return; }
+let prefix = '';
+if (m) prefix = m[1] + (m[3] ? (parseInt(m[3], 10) + 1) + '. ' : m[2].replace(/\[[xX]\]/, '[ ]'));
+arr.splice(E + 1, 0, prefix);
+setLines(arr);
+self.setState({ editLine: E + 1, editEnd: E + 1 });
+}
+},
+onBlur: () => { if (self.state.editLine === b.line) finishEdit(); },
+onFocus: (ev) => { try { const n = ev.target.value.length; ev.target.setSelectionRange(n, n); } catch (x) {} },
+toggle: (ev) => {
+stop(ev);
+const arr = bodyLines();
+arr[b.line] = b.checked ? arr[b.line].replace(/\[(x|X)\]/, '[ ]') : arr[b.line].replace('[ ]', '[x]');
+setLines(arr);
+self.forceUpdate();
+},
+dragStart: (ev) => {
+try { ev.dataTransfer.setData('text/plain', String(b.line)); ev.dataTransfer.effectAllowed = 'move'; } catch (x) {}
+self.setState({ drag: { line: b.line, end: end } });
+},
+dragEnd: () => self.setState({ drag: null }),
+dragOver: (ev) => { if (self.state.drag && ev && ev.preventDefault) ev.preventDefault(); },
+drop: (ev) => {
+if (ev && ev.preventDefault) ev.preventDefault();
+const f = self.state.drag;
+self.setState({ drag: null });
+if (!f || (b.line >= f.line && b.line <= f.end)) return;
+const arr = bodyLines();
+const moved = arr.splice(f.line, f.end - f.line + 1);
+const to = b.line > f.line ? b.line - moved.length : b.line;
+arr.splice(to, 0, ...moved);
+setLines(arr);
+self.forceUpdate();
+}
+};
+});
+
+const backlinks = cur ? notes.filter((n) => n.id !== cur.id && (n.body || '').toLowerCase().indexOf('[[' + (cur.title || '').toLowerCase() + ']]') >= 0).map((n) => ({ title: n.title || 'Untitled', pick: () => self.setState(Object.assign({ selId: n.id }, noEdit)) })) : [];
+
+// linked tasks
+const linkedIds = cur ? tasksOf(cur) : [];
+const taskChips = linkedIds.map((id) => d.tasks.find((x) => x.id === id)).filter(Boolean).map((x) => ({
+id: x.id, title: x.title, status: WD.STATUS_LABEL[x.status] || x.status, bg: WD.PILL[x.status] || t.chip,
+open: () => WD.setFocus('task', x.id),
+unlinkLabel: 'Unlink ' + x.id,
+unlink: () => self.setState({ dlg: { kind: 'unlink', taskId: x.id } })
+}));
+const curParent = cur ? parentOf(cur) : null;
+const curColl = cur ? colls.find((c) => c.id === collOf(cur)) : null;
+const chain = [];
+if (cur) { let x = cur; let g = 0; while (x && g++ < 40) { chain.unshift(x); x = parentOf(x); } }
+const crumbs = cur
+? [{ label: curColl ? curColl.name : 'Unsorted', canGo: false, noGo: true, sep: true, color: t.muted, go: () => {} }].concat(chain.map((a, i) => ({ label: a.title || 'Untitled', canGo: i < chain.length - 1, noGo: i === chain.length - 1, sep: i < chain.length - 1, color: t.ink, go: () => go(a.id) })))
+: [{ label: 'Notes', canGo: false, noGo: true, sep: false, color: t.muted, go: () => {} }];
+
+// dialogs
+const dlg = this.state.dlg;
+const closeDlg = () => self.setState({ dlg: null });
+const dTaskObj = dlg && dlg.taskId ? d.tasks.find((x) => x.id === dlg.taskId) : null;
+const dColl = dlg && dlg.collId ? colls.find((c) => c.id === dlg.collId) : null;
+let dv = { dlgOpen: false, dIsPick: false, dIsConfirm: false, dTitle: '', dBody: '', dConfirm: '', dCard: false, dBack: false, dBtn: t.btnP, dRun: closeDlg, dq: '', dTasks: [], dNoTasks: false, dNote: '', dTaskId: '', dTaskTitle: '' };
+if (dlg && (cur || dlg.kind === 'delcoll')) {
+dv.dlgOpen = true;
+dv.dq = dlg.q || '';
+if (dlg.kind === 'pick') {
+dv.dIsPick = true;
+dv.dTitle = 'Link a task';
+const dq = (dlg.q || '').trim().toLowerCase();
+dv.dTasks = d.tasks.filter((x) => linkedIds.indexOf(x.id) < 0 && (!dq || (x.id + ' ' + x.title).toLowerCase().indexOf(dq) >= 0)).map((x) => ({
+id: x.id, title: x.title, status: WD.STATUS_LABEL[x.status] || x.status, bg: WD.PILL[x.status] || t.chip,
+pick: () => self.setState({ dlg: { kind: 'link', taskId: x.id } })
+}));
+dv.dNoTasks = dv.dTasks.length === 0;
+} else {
+dv.dIsConfirm = true;
+if (dlg.kind === 'link' && dTaskObj) {
+dv.dTitle = 'Link this note to a task?';
+dv.dBody = 'The note will show on the task page, and the task will show on the note.' + (linkedIds.length ? ' This note already has ' + linkedIds.length + ' linked task' + (linkedIds.length === 1 ? '' : 's') + '; this one is added to them.' : '');
+dv.dCard = true; dv.dNote = cur.title || 'Untitled'; dv.dTaskId = dTaskObj.id; dv.dTaskTitle = dTaskObj.title;
+dv.dConfirm = 'Link task'; dv.dBack = true;
+dv.dRun = () => { if (linkedIds.indexOf(dTaskObj.id) < 0) setTasks(cur, linkedIds.concat([dTaskObj.id])); touch(); self.setState({ dlg: null }); self.commit(); };
+} else if (dlg.kind === 'unlink') {
+dv.dTitle = 'Unlink this task?';
+dv.dBody = 'The note stays. It will no longer show on ' + (dlg.taskId || 'the task') + '.';
+dv.dConfirm = 'Unlink';
+dv.dRun = () => { setTasks(cur, linkedIds.filter((x) => x !== dlg.taskId)); touch(); self.setState({ dlg: null }); self.commit(); };
+} else if (dlg.kind === 'delnote') {
+const nsub = descIds(cur.id).length;
+dv.dTitle = 'Delete this note?';
+dv.dBody = '"' + (cur.title || 'Untitled') + '" will be deleted' + (nsub ? ' along with its ' + nsub + ' sub page' + (nsub === 1 ? '' : 's') : '') + '. This cannot be undone.';
+dv.dConfirm = nsub ? 'Delete note and sub pages' : 'Delete note'; dv.dBtn = t.btnP + 'background: #b42318; color: #ffffff;';
+dv.dRun = () => { detach(cur); const gone = descIds(cur.id).concat([cur.id]); d.notes = d.notes.filter((n) => gone.indexOf(n.id) < 0); self.setState(Object.assign({ dlg: null, selId: '' }, noEdit)); self.commit(); };
+} else if (dlg.kind === 'delcoll' && dColl) {
+const cnt = notes.filter((n) => n.collection === dColl.id).length;
+dv.dTitle = 'Delete this collection?';
+dv.dBody = '"' + dColl.name + '" will be removed. Its ' + cnt + ' note' + (cnt === 1 ? '' : 's') + ' will move to Unsorted and will not be deleted.';
+dv.dConfirm = 'Delete collection'; dv.dBtn = t.btnP + 'background: #b42318; color: #ffffff;';
+dv.dRun = () => { notes.forEach((n) => { if (n.collection === dColl.id) n.collection = ''; }); d.collections = d.collections.filter((c) => c.id !== dColl.id); self.setState({ dlg: null }); self.commit(); };
+} else { dv.dlgOpen = false; }
+}
+}
+dv.closeDlg = closeDlg;
+dv.dGoBack = () => self.setState({ dlg: { kind: 'pick', q: '' } });
+dv.onDq = (ev) => self.setState({ dlg: Object.assign({}, self.state.dlg, { q: ev.target.value }) });
+dv.dlgKey = (ev) => { if (ev.key === 'Escape') closeDlg(); };
+
+const base = {
+t, dark,
+expanded: wide,
+railRoot: 'flex: 0 0 ' + (wide ? '232px' : '96px') + '; box-sizing: border-box; padding: 24px ' + (wide ? '16px' : '0') + '; border-right: 1px solid ' + t.hair + '; display: flex; flex-direction: column; gap: 8px; align-items: ' + (wide ? 'stretch' : 'center') + ';',
+brandRow: 'display: flex; align-items: center; gap: 12px; padding: 0 ' + (wide ? '2px' : '0') + ' 12px;',
+iconBtn: sq,
+railToggleLabel: wide ? 'Collapse sidebar' : 'Expand sidebar',
+toggleRail: () => self.setState({ wide: !wide }),
+nav: navItems,
+bottom: bottom,
+sideOpen: this.state.side, sideClosed: !this.state.side,
+toggleSide: () => self.setState({ side: !self.state.side }),
+q: this.state.q,
+onQ: (e) => self.setState({ q: e.target.value }),
+groups: groups, noGroups: groups.length === 0,
+newNote: () => newNoteIn(''),
+newCollection: () => {
+const c = { id: WD.uid('c'), name: 'New collection', open: true };
+colls.push(c);
+WD.save();
+self.setState({ renaming: c.id });
+},
+crumbs: crumbs,
+hasNote: !!cur, noNote: !cur,
+title: cur ? cur.title : '',
+onTitle: (e) => { if (!cur) return; cur.title = e.target.value; touch(); self.commit(); },
+taskChips: taskChips,
+linkLabel: taskChips.length ? 'Link another task' : 'Link a task',
+askLink: () => self.setState({ dlg: { kind: 'pick', q: '' } }),
+isTop: !curParent,
+collId: cur && curColl ? cur.collection : '',
+collOpts: colls.map((c) => ({ id: c.id, name: c.name })),
+onColl: (e) => { if (!cur) return; cur.collection = e.target.value; self.commit(); },
+pinned: cur ? !!cur.pinned : false,
+pinLabel: cur && cur.pinned ? 'Unpin note' : 'Pin note',
+pinFill: cur && cur.pinned ? 'currentColor' : 'none',
+togglePin: () => { if (!cur) return; cur.pinned = !cur.pinned; self.commit(); },
+askDeleteNote: () => self.setState({ dlg: { kind: 'delnote' } }),
+blocks,
+emptyBody: !!cur && blocks.length === 0,
+startWriting: () => { if (!cur) return; self.setState({ editLine: 0, editEnd: 0 }); },
+stamp: cur ? 'Updated ' + WD.ageLabel(cur.updatedAt) + ' · Created ' + WD.fmtDateTime(cur.createdAt) : '',
+backlinks, hasBacklinks: backlinks.length > 0
+};
+return Object.assign(base, dv, WD.captureVals(self, d, t));
+}
+}
+</script>
+</body>
+</html>
