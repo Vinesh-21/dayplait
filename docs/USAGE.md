@@ -102,8 +102,8 @@ Searches task titles and descriptions, progress logs, doubts and answers, notes 
 | Checkbox | Marks the item done. For a task, the task is marked Done too. |
 | Label beside the title | The task number or the reason for unplanned work, with the task's date if it has one. |
 | Coloured tag | **Done**, **Unplanned**, **Carried over**, or the task's status. |
-| **↑** / **↓** | Reorders the plan, so the most important work is on top. |
-| **✕** | For a task: moves it out of today, asking why. For unplanned work: removes it after asking you to confirm. |
+| **Move…** | Opens **Move up**, **Move down**, **Move to top** and **Move to bottom**, so the most important work is on top. You can also drag a row, or press `Alt` + `Up` / `Down` on it. |
+| **✕** | For a task: moves it out of today. You must give a reason (type one or pick a suggested one). It is saved in the task's progress log as **Moved out of today**. For unplanned work: removes it after asking you to confirm. |
 | **Fill from in-progress tasks** (top of page) | Adds every task that is In progress and not yet planned. Use it as a quick start to the day. |
 
 ### Add to today
@@ -142,10 +142,12 @@ Your three most recently changed notes. Selecting one opens it on [Notes](#notes
 | **New task title + Add** | Creates a task in To do. |
 | Columns | **To do**, **In progress**, **Blocked**, **Done**, with a count. |
 | Drag a card | Changes its status. Dropping it on Blocked asks for the reason. |
-| Status list on a card | Same as dragging, for the keyboard or a small screen. |
+| **Move to** on a card | Opens the columns, so a card moves without dragging (touch and keyboard). A focused card also moves one column with `Left` and `Right`. |
 | **Open** | Shows the task in List view with all its details. |
 
-A card also shows how many open doubts it has and its date, including **overdue**.
+A card also shows its date and whether it is **overdue**, how many subtasks are done, and how many linked notes, open doubts and boards it has. Moving a task to **Done** while it has open subtasks asks whether to tick them. Each status change is written to the task's progress log with a tag (Started, Blocked, Unblocked, Done, Reopened, Moved out of today or Progress).
+
+**Subtasks:** open a task and add subtasks under **Subtasks**. Tick, edit or remove each one.
 
 ![The task board with four status columns](images/tasks-board.png)
 
@@ -193,10 +195,11 @@ A card also shows how many open doubts it has and its date, including **overdue*
 **Write the doubt**, optionally **Ask whom** (one or several names), a **Task**, and **Learning** for things you want to understand rather than things blocking you. Press **Add doubt**.
 
 ### Filters
-- **Open / Answered:** what is still waiting, or your record of answers.
-- **All doubts / Learning only:** your study list.
+- **Group by Person / Task / Age:** how the open doubts are arranged. Under Person, one asked to two people appears under both, and those without a name are under **Not asked yet**.
+- **All doubts / Learning only / Stale only:** your study list, or doubts that have waited 2 days or more since they were asked or last nudged.
+- **Answered (n):** a collapsed section with your record of answers.
 
-Doubts are grouped by person. One asked to two people appears under both. Those without a name are under **Not asked yet**.
+Names you have used before are suggested when you type who to ask. Each person appears once and is shown as a chip on the doubt.
 
 ### Buttons on a doubt
 
@@ -204,7 +207,8 @@ Doubts are grouped by person. One asked to two people appears under both. Those 
 |---|---|---|
 | **Answer** → **Save answer** | Stores the answer and moves the doubt to Answered. | You got a reply and want to keep it. |
 | **Reopen** | Moves it back to Open. | The answer did not settle it. |
-| **Nudge** | Writes a polite reminder with the question, task and age. Edit it, then **Copy message**. Nothing is sent by the app. | It has been waiting too long. |
+| **Nudge** | Writes a polite reminder with the question, task and age. Edit it, then **Copy message**. Nothing is sent by the app. **Mark as nudged** restarts the 2-day clock and keeps the date it was asked. | It has been waiting too long. |
+| **Save as note**, **Add to task log** (on an answered doubt) | Keeps the answer as a new note, or as an entry in the task's log. | You want the answer to be found later. |
 | **Edit** | Changes the text, people, task or learning mark. | |
 | **Delete** | Removes it after asking. | |
 
@@ -217,20 +221,26 @@ A task number written as `#TASK-123` links to that task.
 ![The note list beside a formatted note](images/notes.png)
 
 ### Note list
-- **Filter notes:** searches titles, tags and the words in a note as you see them.
-- **Tag buttons:** show one tag, or **All**.
-- Pinned notes come first, then the most recently changed.
-- **New note:** creates an empty note.
+The notes sidebar sits beside the page. **Collapse notes sidebar** hides it, and **Open notes sidebar** brings it back.
+- **Filter notes:** searches titles, tags and the words in a note as you see them. Matches show in their collection.
+- **Collections and Unsorted:** each collection is a group with the number of main pages in it (pages inside a note are not counted). **▾** and **▸** open and close a group. **New collection** (the folder icon) makes one named "New collection", ready to rename. Point at a group for **Add a note to…**, **Rename…** and **Delete…**. Deleting asks first and says how many boards, main pages and pages inside them it holds. They all move to **Unsorted** and are kept. Notes in no collection are under **Unsorted**.
+- The list is a tree: a page appears under the note that holds it, in the order of its page rows. **▾** and **▸** beside a note show and hide the pages inside it.
+- **Drag** a note onto the middle of another to make it a page of that note, or onto its top or bottom edge to put it before or after. Drag it onto a collection or **Unsorted** to take it to the top level of that group.
+- The first linked task shows at the right of each row. A note that holds pages shows how many are directly inside it: in a rounded badge on a main page, as a light plain number on a page inside another.
+- Moving a note into another note or collection is done by dragging only.
+- **New note** (the **+** icon) creates an empty note under Unsorted.
+- With no notes, or an empty collection, the sidebar says so.
 
 ### Above the note
 
 | Control | What it does |
 |---|---|
-| **Title** | Also the name used by `[[links]]`. |
-| **Pin / Unpin** | Keeps important notes at the top. |
-| **Delete** | Removes the note after asking. |
-| **Tags** | Comma separated. |
-| **Linked task** | Shows this note on that task. |
+| **Breadcrumb** | The collection (or Unsorted) and the parent pages above this note. Each parent page opens that page. |
+| **Delete** | Asks first. If the note holds pages, says how many are deleted with it. The desktop app keeps a copy of your data first, and **Undo** appears afterwards. |
+| **Title** | The large title. Also the name used by `[[links]]`. |
+| **Tasks** | Every task linked to this note, with its status. **Link a task** opens a search of your tasks, then asks you to confirm. **×** on a task asks first, then unlinks it. A note shows on each of its tasks. |
+| **Collection** | Which collection the note is in, or Unsorted. Shown only; drag the note to another group to change it. |
+| **Edited** | When it last changed and when it was made. |
 
 ### Writing
 
@@ -240,15 +250,15 @@ You write in the note itself and see it formatted as you type. There is no separ
 
 | To | Do this |
 |---|---|
-| Add a block | Type `/` at the start of a line or after a space, or press **+** beside a line. Then search, and choose with the mouse or `Enter`. |
+| Add a block | Type `/` at the start of a line or after a space, or press **+** beside a block, which adds a line below it. Then search, and choose with the mouse or `Enter`. |
 | Start a new line in the same block | Press `Shift` + `Enter` in text, a list item, a quote or a table cell. `Enter` starts a new block, or moves down a cell. |
-| Format text | Select it and use the toolbar: **bold**, *italic*, strikethrough, `code` or link. |
-| Move a block | Drag its **⋮⋮** handle, or press `Alt` + `Up` / `Down`. Nested list items move with their parent. |
+| Format text | There is no toolbar on this page. Use the shortcuts below, or type Markdown and click the block to see it. |
+| Move a block | Drag its **⋮⋮** handle, choose **Move up** or **Move down** in its actions, or press `Alt` + `Up` / `Down`. Nested list items move with their parent. |
 | See a block's actions | Right-click it, press its **⋮⋮** handle, or press `Shift` + `F10`. `Shift` + right-click shows your computer's own menu, with spelling suggestions. |
 | Change a block's Markdown | Choose **Edit as Markdown** in its actions. `Esc` puts the earlier text back. |
 | Undo or redo | `Ctrl`/`Cmd` + `Z`, with `Shift` to redo. Each note keeps its history while the page stays open. |
 
-**Blocks:** text, three sizes of heading, bulleted, numbered and to-do lists, quote, code block, divider, table, picture, note link and task reference.
+**Blocks:** text, three sizes of heading, toggles and toggle headings, bulleted, numbered and to-do lists, quote, code block, divider, table, picture and page, with note links and task references inside text. There is no formatting toolbar on this page; the Tasks page still has one.
 
 **Typing shortcuts**, at the start of a line. One undo gives the characters back.
 
@@ -272,13 +282,29 @@ You write in the note itself and see it formatted as you type. There is no separ
 | `Tab`, `Shift` + `Tab` | Indent or outdent a list item (four levels), or move between table cells |
 | `Shift` + `Enter` | A new line inside a block or table cell |
 | `Ctrl`/`Cmd` + `Enter` | Tick a to-do, open a selected note link or task, or leave a code block or table |
-| `Alt` + `F10` | Move to the toolbar, or to a table's buttons |
+| `Alt` + `F10` | Move to a table's buttons |
 
 ### Links
 - **Web and email links:** clicking one shows a card with **Open**, **Edit** and **Remove**. `Ctrl`/`Cmd` + click opens it at once. Only web and email addresses open, in your usual browser or mail app.
 - **Note links:** choose **Note link** from the `/` menu, or type `[[Note title]]`. Opening one creates the note if it does not exist.
 - **Task references:** choose **Task reference**, or type `#TASK-123`.
-- **Linked from**, under a note, lists the notes that link to it.
+- **Linked from**, under a note, lists the notes that link to it, or says that none do. Two notes with one title: a link opens the older. Renaming a note does not change `[[links]]` written in other notes, so they show as not found until you edit them.
+
+### Toggles
+Choose **Toggle** or **Toggle H1** to **Toggle H4** from the `/` menu. A toggle is a line with an arrow. The blocks inside it, of any kind (text, headings, lists, quotes, code, dividers, tables, pictures, pages and other toggles), are hidden when it is closed and shown when it is open. A toggle heading looks like the heading of its level.
+
+- **Open or close:** click the arrow, or `Tab` to it and press `Space` or `Enter`, or press `Ctrl`/`Cmd` + `Enter` with the cursor in its title. A new toggle starts open. Whether a toggle is open is not saved in the note: it is kept until you close the app, and every toggle is open again the next time you start it.
+- **Write inside it:** press `Enter` at the end of its title to start a line inside. `Enter` on an empty line inside, or `Shift` + `Tab`, takes the line out (with the lines after it). `Tab` on the line right after a toggle brings that line in. Over a nested list item, `Shift` + `Tab` outdents the list first.
+- **Move, copy, delete:** moving, dragging, cutting and copying a toggle takes everything inside it. **Turn into toggle** and **Turn into text** in a block's actions change a text line or heading and back, keeping its words and level. **Toggle H4** is the only place heading level 4 exists; a `####` line stays as written until you turn it into one.
+- **Stored as:** `<details>`, `<summary>` and `</details>` lines in the note's Markdown, so other Markdown readers show them as a fold and older versions of Dayplait keep every line. Searching, **Linked from** and the page list read what is inside closed toggles too.
+
+### Pages inside a note
+Choose **Page** from the `/` menu to make a new page inside the note. A row with a page symbol and its title appears in the text, and clicking it opens the page. The row moves like any other block, and the list follows the order of the rows.
+
+- **Remove page row** in a row's actions takes the row out. The page is not deleted: it moves to the top level of its collection.
+- A row for a page that no longer exists reads **Missing page**.
+- A page's place comes from the note that holds it and the rows in that note. If a page belongs to a note but has no row, the row is added at the end of that note.
+- A row is stored as one line, `::page[note id]`, so the note is still plain Markdown.
 
 ### Tables
 With the cursor in a table, press **+ Row**, **− Row**, **+ Col** or **− Col** under it, or use the block's actions. With a mouse, a **+** also appears at the right and bottom edges. A wide table scrolls sideways.
@@ -450,9 +476,10 @@ Files are saved in `Exports/` inside your storage folder.
 | Part | What it shows or does |
 |---|---|
 | **Previous week**, **This week**, **Next week** | Chooses the week (Monday to Sunday). |
-| Totals | Plan items done, unplanned work, doubts asked and answered, progress logs written. |
-| **Day by day** | For each day: done, carried over and unplanned work, and that day's log. |
-| **Why plans changed** | Reasons for unplanned work, most common first. |
+| Totals | **Done**, **Carried over**, **Blocked**, unplanned work, doubts asked and answered, progress logs written. |
+| **Day by day** | One day at a time (**Previous day**, **Next day**): done, carried over and unplanned work, and that day's log. |
+| **Interruptions** | A bar for each reason for unplanned work, and for work **Taken out of today**, most common first. |
+| **Standup draft** | Yesterday, Today and Blockers. Switch a section off to leave it out, and **Copy** each one. |
 
 ### Backup
 
@@ -460,7 +487,7 @@ Files are saved in `Exports/` inside your storage folder.
 |---|---|---|
 | **Export → Export JSON** | Saves everything, including the pictures on boards and in notes. | Making a full backup or moving to another computer. |
 | **Export → Export Markdown** | Saves day logs, tasks, doubts and notes as readable text (not boards). Note pictures show when the file is opened where it was saved. | Sharing or reading outside the app. |
-| **Restore from a JSON backup** | Choose a file. | Bringing a backup back. |
+| **Export → Restore from backup…** | Opens the restore area. Choose a file. | Bringing a backup back. |
 | **Import pasted JSON** | The same, from pasted text. | You have the backup as text. |
 
 Restoring replaces all your data. It asks first and keeps a copy of what you had.

@@ -64,16 +64,20 @@ a{color:inherit;text-decoration:none}
 </div>
 <ul style="position: relative; list-style: none; margin: 0; padding: 0">
 <sc-for list="{{planRows}}" as="p" hint-placeholder-count="4">
-<li style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 0; {{t.row}}">
+<li draggable="true" onKeyDown="{{p.key}}" onDragStart="{{p.dragStart}}" onDragOver="{{p.over}}" onDrop="{{p.drop}}" onDragEnd="{{p.dragEnd}}" style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 0; {{t.row}}{{p.dropStyle}}">
 <input type="checkbox" aria-label="{{p.title}}" checked="{{p.done}}" onChange="{{p.toggle}}" style="width: 18px; height: 18px; margin: 0; accent-color: {{t.btn}}; flex-shrink: 0">
 <span style="flex: 1 1 220px; min-width: 0; font-size: 16px; {{p.titleStyle}}">{{p.title}}</span>
 <div style="display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; margin-left: auto; max-width: 100%">
 <span style="font-size: 13px; color: {{t.muted}}">{{p.tag}}</span>
 <span style="{{t.pill}}background: {{p.pillBg}};">{{p.pillLabel}}</span>
-<button type="button" aria-label="Move up" onClick="{{p.up}}" style="width: 32px; height: 32px; border: 0; border-radius: 9999px; background: transparent; color: {{t.body}}; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"></path></svg></button>
-<button type="button" aria-label="Move down" onClick="{{p.down}}" style="width: 32px; height: 32px; border: 0; border-radius: 9999px; background: transparent; color: {{t.body}}; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
-<button type="button" aria-label="{{p.removeLabel}}" title="{{p.removeLabel}}" onClick="{{p.remove}}" style="width: 32px; height: 32px; border: 0; border-radius: 9999px; background: transparent; color: {{t.muted}}; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+<button type="button" aria-haspopup="menu" aria-expanded="{{p.menuOpen}}" aria-label="{{p.moveLabel}}" onClick="{{p.toggleMenu}}" style="min-width: 44px; height: 44px; padding: 0 10px; border: 0; border-radius: 9999px; background: transparent; color: {{t.body}}; cursor: pointer; font-family: Inter, sans-serif; font-size: 14px">Move…</button>
+<button type="button" aria-label="{{p.removeLabel}}" title="{{p.removeLabel}}" onClick="{{p.remove}}" style="width: 44px; height: 44px; border: 0; border-radius: 9999px; background: transparent; color: {{t.muted}}; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
 </div>
+<sc-if value="{{p.menuOpen}}" hint-placeholder-val="{{ false }}">
+<div role="menu" aria-label="{{p.moveLabel}}" style="flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 4px; border: 1px solid {{t.hair}}; border-radius: 10px; padding: 4px">
+<sc-for list="{{p.targets}}" as="m" hint-placeholder-count="4"><button type="button" role="menuitem" disabled="{{m.off}}" onClick="{{m.go}}" style="min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: {{t.ink}}; font-family: Inter, sans-serif; font-size: 14px; cursor: pointer">{{m.label}}</button></sc-for>
+</div>
+</sc-if>
 </li>
 </sc-for>
 </ul>
@@ -124,7 +128,11 @@ a{color:inherit;text-decoration:none}
 </section>
 
 <section style="{{t.card}}display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
 <h2 style="{{t.h2}}">Standup summary</h2>
+<button type="button" aria-expanded="{{standupOpen}}" onClick="{{toggleStandup}}" style="{{t.btnO}}height: 44px; padding: 0 16px; font-size: 14px;">{{standupToggleLabel}}</button>
+</div>
+<sc-if value="{{standupOpen}}" hint-placeholder-val="{{ true }}">
 <p style="margin: 0; font-size: 14px; color: {{t.muted}}">Builds yesterday, today and blockers from your plan, logs and doubts.</p>
 <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
 <button type="button" onClick="{{makeStandup}}" style="{{t.btnP}}">Generate</button>
@@ -141,6 +149,7 @@ a{color:inherit;text-decoration:none}
 <label for="standup" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Standup text</label>
 <textarea id="standup" rows="10" value="{{standup}}" onChange="{{onStandup}}" placeholder="Press Generate" style="{{t.input}}height: auto; line-height: 1.5; resize: vertical; width: 100%; font-size: 14px;"></textarea>
 <span aria-live="polite" style="font-size: 14px; color: {{t.muted}}; min-height: 18px">{{copied}}</span>
+</sc-if>
 </section>
 
 <section style="{{t.card}}display: flex; flex-direction: column; gap: 4px">
@@ -201,7 +210,7 @@ a{color:inherit;text-decoration:none}
 class Component extends DCLogic {
 constructor(props) {
 super(props);
-this.state = { uTitle: '', uReason: 'Urgent', standup: '', copied: '', standupMenu: false };
+this.state = { uTitle: '', uReason: 'Urgent', standup: '', copied: '', standupMenu: false, moveMenu: '', dragOver: '', standupOpen: false };
 }
 componentDidMount() {
 WD.onChange(() => this.forceUpdate());
@@ -217,14 +226,17 @@ const dark = WD.isDark(d, this.props);
 const t = WD.theme(dark);
 const tk = WD.todayKey();
 const today = d.plan.filter((p) => p.date === tk);
-const swap = (p, dir) => {
-const idx = today.indexOf(p);
-const other = today[idx + dir];
-if (!other) return;
-const a = d.plan.indexOf(p);
-const b = d.plan.indexOf(other);
-d.plan[a] = other;
-d.plan[b] = p;
+/* puts a plan row at place `to` (0 = first) among today's rows; other days keep their places in the list */
+const place = (p, to) => {
+const at = today.indexOf(p);
+const target = Math.max(0, Math.min(today.length - 1, to));
+if (at < 0 || at === target) return;
+const slots = today.map((x) => d.plan.indexOf(x));
+const order = today.slice();
+order.splice(at, 1);
+order.splice(target, 0, p);
+order.forEach((x, i) => { d.plan[slots[i]] = x; });
+self.setState({ moveMenu: '' });
 self.commit();
 };
 const planRows = today.map((p) => {
@@ -238,7 +250,7 @@ else if (task) { pillLabel = WD.STATUS_LABEL[task.status]; pillBg = WD.PILL[task
 return {
 title: p.title,
 done: p.done,
-tag: (p.task || p.reason || '') + (task && WD.taskDates(task).text ? ' · ' + WD.taskDates(task).text + (WD.taskDates(task).state === 'overdue' ? ' (overdue)' : '') : ''),
+tag: (p.task || p.reason || '') + (task && WD.taskDates(task).text ? ' · ' + WD.taskDates(task).text + (WD.taskDates(task).label ? ' (' + WD.taskDates(task).label.toLowerCase() + ')' : '') : '') + (p.carried && WD.carriedFrom(d.plan, p) ? ' · from ' + WD.fmtDay(WD.carriedFrom(d.plan, p)) : ''),
 pillLabel,
 pillBg,
 titleStyle: p.done ? 'color: ' + t.muted + '; text-decoration: line-through;' : 'font-weight: 500;',
@@ -246,19 +258,33 @@ removeLabel: p.task ? 'Move ' + p.title + ' out of today’s plan' : 'Remove ' +
 toggle: () => {
 p.done = !p.done;
 const lt = d.tasks.find((x) => x.id === p.task);
-if (lt) { if (p.done) lt.status = 'done'; else if (lt.status === 'done') lt.status = 'in-progress'; }
+if (lt) { if (p.done && lt.status !== 'done') WD.setTaskStatus(d, lt, 'done'); else if (!p.done && lt.status === 'done') WD.setTaskStatus(d, lt, 'in-progress'); }
 self.commit();
 },
-up: () => swap(p, -1),
-down: () => swap(p, 1),
+moveLabel: 'Move ' + p.title + ' in today’s plan',
+menuOpen: self.state.moveMenu === p.id,
+toggleMenu: () => self.setState({ moveMenu: self.state.moveMenu === p.id ? '' : p.id }),
+targets: [['Move up', today.indexOf(p) - 1, today.indexOf(p) === 0], ['Move down', today.indexOf(p) + 1, today.indexOf(p) === today.length - 1], ['Move to top', 0, today.indexOf(p) === 0], ['Move to bottom', today.length - 1, today.indexOf(p) === today.length - 1]].map((m) => ({ label: m[0], off: m[2], go: () => place(p, m[1]) })),
+key: (ev) => {
+if (ev.key === 'Escape' && self.state.moveMenu === p.id) { ev.preventDefault(); self.setState({ moveMenu: '' }); return; }
+if (!ev.altKey || (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown')) return;
+ev.preventDefault();
+place(p, today.indexOf(p) + (ev.key === 'ArrowUp' ? -1 : 1));
+setTimeout(() => { const rows = document.querySelectorAll('li[draggable="true"]'); const box = Array.from(rows).find((r) => r.textContent.indexOf(p.title) >= 0); const c = box && box.querySelector('input[type=checkbox]'); if (c) c.focus(); }, 80);
+},
+dragStart: (ev) => { self.dragId = p.id; try { ev.dataTransfer.setData('text/plain', p.id); ev.dataTransfer.effectAllowed = 'move'; } catch (err) {} },
+over: (ev) => { if (!self.dragId) return; ev.preventDefault(); if (self.state.dragOver !== p.id) self.setState({ dragOver: p.id }); },
+drop: (ev) => { ev.preventDefault(); const from = today.find((x) => x.id === self.dragId); self.dragId = ''; self.setState({ dragOver: '' }); if (from && from !== p) place(from, today.indexOf(p)); },
+dragEnd: () => { self.dragId = ''; if (self.state.dragOver) self.setState({ dragOver: '' }); },
+dropStyle: self.state.dragOver === p.id ? 'box-shadow: inset 0 2px 0 ' + t.btn + ';' : '',
 remove: () => {
 if (!p.task || !task) { WD.confirm({ title: 'Remove from today’s plan?', message: p.title, confirmLabel: 'Remove' }).then((yes) => { if (!yes) return; const now = WD.load(); now.plan = now.plan.filter((x) => x.id !== p.id); self.commit(); }); return; }
-WD.askReason({ title: 'Move out of today’s plan', message: task.id + ' ' + task.title, confirmLabel: 'Move out', placeholder: 'Why is this not getting done today?' }).then((reason) => {
+WD.askReason({ title: 'Move out of today’s plan', message: task.id + ' ' + task.title, confirmLabel: 'Move out', placeholder: 'Why is this not getting done today?', suggestions: ['Blocked by someone else', 'Higher priority came up', 'Not enough time'] }).then((reason) => {
 if (reason === null) return;
 /* the data may have been reloaded while the dialog was open */
 const now = WD.load();
 const cur = now.tasks.find((x) => x.id === task.id);
-if (cur) cur.logs.unshift({ id: WD.uid('l'), at: new Date().toISOString(), text: reason, tag: 'Moved out of today' });
+if (cur) WD.logStatus(cur, reason, 'Moved out of today');
 now.plan = now.plan.filter((x) => x.id !== p.id);
 self.commit();
 });
@@ -320,6 +346,9 @@ noGroups: groups.length === 0,
 openCount: d.doubts.filter((x) => x.status === 'open').length,
 staleNote: staleCount ? ', ' + staleCount + ' waiting 2+ days' : '',
 standup: this.state.standup,
+standupOpen: this.state.standupOpen,
+standupToggleLabel: this.state.standupOpen ? 'Hide' : 'Show',
+toggleStandup: () => self.setState({ standupOpen: !self.state.standupOpen }),
 copied: this.state.copied,
 onStandup: (e) => self.setState({ standup: e.target.value }),
 makeStandup: () => self.setState({ standup: WD.standup(d), copied: '' }),

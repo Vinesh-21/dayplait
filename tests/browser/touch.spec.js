@@ -414,3 +414,15 @@ test('a tap on a board card\'s Move to moves it without dragging', async ({ app,
   await page.getByRole('menuitem', { name: 'In progress' }).tap();
   await expect.poll(() => app.saved().tasks[0].status).toBe('in-progress');
 });
+
+test('a tap on a Today row\'s Move… reorders it without dragging', async ({ app, page }) => {
+  const { sample, task, day } = require('./support/app');
+  const row = (id, title) => ({ id, title, task: '', done: false, date: day(0) });
+  await app.desktop(sample({ tasks: [task(101)], notes: [], doubts: [], plan: [row('p1', 'First'), row('p2', 'Second')] }));
+  await app.open('Main.dc.html');
+  const button = page.getByRole('button', { name: 'Move Second in today’s plan' });
+  expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await button.tap();
+  await page.getByRole('menuitem', { name: 'Move to top' }).tap();
+  await expect.poll(() => app.saved().plan.map((p) => p.title)).toEqual(['Second', 'First']);
+});

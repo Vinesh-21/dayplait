@@ -53,7 +53,7 @@ a{color:inherit;text-decoration:none}
 <label for="ntext" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">New doubt</label>
 <input id="ntext" type="text" value="{{nText}}" onChange="{{onNText}}" placeholder="Write the doubt" style="{{t.input}}flex: 2 1 260px; min-width: 0;">
 <label for="nto" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Ask whom</label>
-<input id="nto" type="text" value="{{nTo}}" onChange="{{onNTo}}" placeholder="Ask whom (Ravi, Priya), or leave empty" style="{{t.input}}flex: 1 1 200px; min-width: 0;">
+<input id="nto" type="text" list="people-list" value="{{nTo}}" onChange="{{onNTo}}" placeholder="Ask whom (Ravi, Priya), or leave empty" style="{{t.input}}flex: 1 1 200px; min-width: 0;">
 <label for="ntask" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Task</label>
 <select id="ntask" value="{{nTask}}" onChange="{{onNTask}}" style="{{t.input}}max-width: 220px;">
 <option value="">No task</option>
@@ -63,8 +63,11 @@ a{color:inherit;text-decoration:none}
 <button type="submit" style="{{t.btnP}}height: 44px;">Add doubt</button>
 </form>
 
+<datalist id="people-list"><sc-for list="{{peopleSuggestions}}" as="n" hint-placeholder-count="2"><option value="{{n.name}}"></option></sc-for></datalist>
 <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
-<sc-for list="{{statusTabs}}" as="s" hint-placeholder-count="2"><button type="button" aria-pressed="{{s.on}}" onClick="{{s.pick}}" style="{{s.style}}">{{s.label}}</button></sc-for>
+<div role="group" aria-label="Group by" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+<sc-for list="{{groupTabs}}" as="s" hint-placeholder-count="3"><button type="button" aria-pressed="{{s.on}}" onClick="{{s.pick}}" style="{{s.style}}">{{s.label}}</button></sc-for>
+</div>
 <span aria-hidden="true" style="width: 1px; height: 24px; background: {{t.line}}; margin: 0 6px"></span>
 <sc-for list="{{learnTabs}}" as="k" hint-placeholder-count="2"><button type="button" aria-pressed="{{k.on}}" onClick="{{k.pick}}" style="{{k.style}}">{{k.label}}</button></sc-for>
 </div>
@@ -84,7 +87,7 @@ a{color:inherit;text-decoration:none}
 <label for="etext" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Doubt text</label>
 <input id="etext" type="text" value="{{editText}}" onChange="{{onEditText}}" style="{{t.input}}width: 100%;">
 <label for="eto" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Asked to</label>
-<input id="eto" type="text" value="{{editTo}}" onChange="{{onEditTo}}" placeholder="Ravi, Priya" style="{{t.input}}width: 100%;">
+<input id="eto" type="text" list="people-list" value="{{editTo}}" onChange="{{onEditTo}}" placeholder="Ravi, Priya" style="{{t.input}}width: 100%;">
 <select aria-label="Task" value="{{editTask}}" onChange="{{onEditTask}}" style="{{t.input}}width: 100%;">
 <option value="">No task</option>
 <sc-for list="{{taskOpts}}" as="o" hint-placeholder-count="3"><option value="{{o.id}}">{{o.label}}</option></sc-for>
@@ -99,6 +102,8 @@ a{color:inherit;text-decoration:none}
 <sc-if value="{{x.learning}}" hint-placeholder-val="{{ false }}"><span style="{{t.pill}}background: #c8b8e0;">Learning</span></sc-if>
 <span style="{{t.pill}}background: {{x.ageBg}};">{{x.age}}</span>
 <span style="font-size: 14px; color: {{t.muted}}">{{x.meta}}</span>
+<sc-for list="{{x.people}}" as="pp" hint-placeholder-count="1"><span style="{{t.pill}}background: {{t.chip}}; color: {{t.ink}};">{{pp.name}}</span></sc-for>
+<sc-if value="{{x.wasNudged}}" hint-placeholder-val="{{ false }}"><span style="font-size: 14px; color: {{t.muted}}">{{x.nudgedText}}</span></sc-if>
 </div>
 <sc-if value="{{x.hasAnswer}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 10px 12px; border-radius: 8px; background: {{t.soft}}; border: 1px solid {{t.hair}}; font-size: 15px; line-height: 1.45; color: {{t.body}}">{{x.answer}}</p></sc-if>
 <sc-if value="{{x.answering}}" hint-placeholder-val="{{ false }}">
@@ -112,7 +117,7 @@ a{color:inherit;text-decoration:none}
 <div style="display: flex; flex-direction: column; gap: 8px">
 <label for="nudge" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Nudge message</label>
 <textarea id="nudge" rows="4" value="{{nudgeText}}" onChange="{{onNudgeText}}" style="{{t.input}}height: auto; line-height: 1.5; width: 100%; resize: vertical;"></textarea>
-<div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap"><button type="button" onClick="{{x.copyNudge}}" style="{{t.btnP}}{{t.btnS}}">Copy message</button><button type="button" onClick="{{x.closeNudge}}" style="{{t.btnO}}{{t.btnS}}">Close</button><span aria-live="polite" style="font-size: 13px; color: {{t.muted}}">{{copied}}</span></div>
+<div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap"><button type="button" onClick="{{x.copyNudge}}" style="{{t.btnP}}{{t.btnS}}">Copy message</button><button type="button" onClick="{{x.markNudged}}" style="{{t.btnO}}{{t.btnS}}">Mark as nudged</button><button type="button" onClick="{{x.closeNudge}}" style="{{t.btnO}}{{t.btnS}}">Close</button><span aria-live="polite" style="font-size: 13px; color: {{t.muted}}">{{copied}}</span></div>
 </div>
 </sc-if>
 <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
@@ -131,6 +136,30 @@ a{color:inherit;text-decoration:none}
 </sc-for>
 </div>
 <sc-if value="{{empty}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 16px; color: {{t.muted}}">No doubts in this view.</p></sc-if>
+<div>
+<button type="button" aria-expanded="{{answeredOpen}}" onClick="{{toggleAnswered}}" style="{{t.btnO}}height: 44px; padding: 0 16px; font-size: 14px;">{{answeredLabel}}</button>
+</div>
+<sc-if value="{{answeredOpen}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+<sc-for list="{{answeredGroups}}" as="g" hint-placeholder-count="1">
+<section aria-label="Answered doubts" style="{{t.card}}flex: 1 1 340px; min-width: 0; padding: 24px; display: flex; flex-direction: column; gap: 4px">
+<sc-for list="{{g.items}}" as="x" hint-placeholder-count="2">
+<div id="{{x.elId}}" style="padding: 14px 0; display: flex; flex-direction: column; gap: 8px; {{t.row}}">
+<span style="font-size: 16px; font-weight: 500; line-height: 1.4">{{x.text}}</span>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center"><span style="font-size: 14px; color: {{t.muted}}">{{x.meta}}</span><span style="font-size: 14px; color: {{t.muted}}">{{x.answeredText}}</span></div>
+<sc-if value="{{x.hasAnswer}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 10px 12px; border-radius: 8px; background: {{t.soft}}; border: 1px solid {{t.hair}}; font-size: 15px; line-height: 1.45; color: {{t.body}}">{{x.answer}}</p></sc-if>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+<button type="button" disabled="{{x.noteKept}}" onClick="{{x.saveNote}}" style="{{t.btnO}}{{t.btnS}}min-height: 44px;">{{x.noteLabel}}</button>
+<sc-if value="{{x.hasTask}}" hint-placeholder-val="{{ false }}"><button type="button" disabled="{{x.logKept}}" onClick="{{x.saveLog}}" style="{{t.btnO}}{{t.btnS}}min-height: 44px;">{{x.logLabel}}</button></sc-if>
+<button type="button" onClick="{{x.reopen}}" style="{{t.btnO}}{{t.btnS}}min-height: 44px;">Reopen</button>
+<button type="button" onClick="{{x.remove}}" style="{{t.btnO}}{{t.btnS}}min-height: 44px;color: #dc2626;">Delete</button>
+</div>
+</div>
+</sc-for>
+</section>
+</sc-for>
+</div>
+</sc-if>
 
 </main>
 
@@ -181,14 +210,14 @@ a{color:inherit;text-decoration:none}
 class Component extends DCLogic {
 constructor(props) {
 super(props);
-this.state = { status: 'open', learn: 'all', answeringId: '', answerText: '', nText: '', nTo: '', nTask: '', nLearning: false, editId: '', editText: '', editTo: '', editTask: '', editLearning: false, nudgeId: '', nudgeText: '', copied: '', menuId: '' };
+this.state = { groupBy: 'person', showAnswered: false, learn: 'all', answeringId: '', answerText: '', nText: '', nTo: '', nTask: '', nLearning: false, editId: '', editText: '', editTo: '', editTask: '', editLearning: false, nudgeId: '', nudgeText: '', copied: '', menuId: '' };
 }
 componentDidMount() {
 const f = WD.takeFocus('doubts');
 if (f) {
 const hit = WD.load().doubts.find((x) => x.id === f.id);
 if (hit) {
-this.setState({ status: hit.status, learn: 'all' });
+this.setState({ showAnswered: hit.status === 'answered', learn: 'all' });
 setTimeout(() => { try { const el = document.querySelector('[id^="doubt-"][id$="~' + hit.id + '"]'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' }); } catch (e) {} }, 150);
 }
 }
@@ -205,9 +234,11 @@ const dark = WD.isDark(d, this.props);
 const t = WD.theme(dark);
 const on = 'height: 34px; padding: 0 16px; border-radius: 8px; border: 1px solid ' + t.btn + '; background: ' + t.btn + '; color: ' + t.btnInk + '; font-family: Inter, sans-serif; font-size: 14px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: all 0.15s ease;';
 const off = 'height: 34px; padding: 0 15px; border-radius: 8px; border: 1px solid ' + t.line + '; background: ' + t.cardBg + '; color: ' + t.body + '; font-family: Inter, sans-serif; font-size: 14px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: all 0.15s ease;';
-const statusTabs = [['open', 'Open'], ['answered', 'Answered']].map((s) => ({ label: s[1], on: this.state.status === s[0], style: this.state.status === s[0] ? on : off, pick: () => self.setState({ status: s[0] }) }));
-const learnTabs = [['all', 'All doubts'], ['learning', 'Learning only']].map((k) => ({ label: k[1], on: this.state.learn === k[0], style: this.state.learn === k[0] ? on : off, pick: () => self.setState({ learn: k[0] }) }));
-const view = d.doubts.filter((x) => x.status === this.state.status && (this.state.learn === 'all' || x.learning));
+const groupTabs = [['person', 'Person'], ['task', 'Task'], ['age', 'Age']].map((s) => ({ label: s[1], on: this.state.groupBy === s[0], style: this.state.groupBy === s[0] ? on : off, pick: () => self.setState({ groupBy: s[0] }) }));
+const learnTabs = [['all', 'All doubts'], ['learning', 'Learning only'], ['stale', 'Stale only']].map((k) => ({ label: k[1], on: this.state.learn === k[0], style: this.state.learn === k[0] ? on : off, pick: () => self.setState({ learn: k[0] }) }));
+const isStale = (x) => x.status === 'open' && x.askedTo.length > 0 && WD.ageDays(WD.lastAsk(x)) >= 2;
+const view = d.doubts.filter((x) => x.status === 'open' && (this.state.learn === 'all' || (this.state.learn === 'learning' && x.learning) || (this.state.learn === 'stale' && isStale(x))));
+const answered = d.doubts.filter((x) => x.status === 'answered');
 const mkSegs = (text) => WD.segs(text).map((s) => ({
 text: s.kind === 'task' ? '#' + s.text : s.kind === 'note' ? s.text : s.text,
 isTask: s.kind === 'task',
@@ -216,8 +247,7 @@ go: () => WD.setFocus('task', s.ref)
 }));
 const rowFor = (x, gk) => {
 const key = gk + '~' + x.id;
-const age = WD.ageDays(x.askedAt);
-const stale = x.status === 'open' && x.askedTo.length > 0 && age >= 2;
+const stale = isStale(x);
 return {
 elId: 'doubt-' + key,
 segs: mkSegs(x.text),
@@ -225,6 +255,9 @@ learning: !!x.learning,
 age: 'Asked ' + WD.ageLabel(x.askedAt),
 ageBg: stale ? '#f4c5a8' : (dark ? '#44403c' : '#f0efed'),
 meta: x.task ? x.task : '',
+people: x.askedTo.map((n) => ({ name: n })),
+wasNudged: !!x.nudgedAt,
+nudgedText: x.nudgedAt ? 'Nudged ' + WD.ageLabel(x.nudgedAt) : '',
 hasAnswer: x.status === 'answered' && !!x.answer,
 answer: x.answer,
 editing: self.state.editId === key,
@@ -237,8 +270,9 @@ nudgeStyle: stale ? t.btnP + t.btnS : t.btnO + t.btnS,
 isAnswered: x.status === 'answered',
 startAnswer: () => self.setState({ answeringId: key, answerText: '' }),
 cancel: () => self.setState({ answeringId: '', answerText: '' }),
-save: () => { x.status = 'answered'; x.answer = self.state.answerText.trim(); self.setState({ answeringId: '', answerText: '' }); self.commit(); },
-reopen: () => { x.status = 'open'; self.commit(); },
+save: () => { x.status = 'answered'; x.answer = self.state.answerText.trim(); x.answeredAt = new Date().toISOString(); self.setState({ answeringId: '', answerText: '' }); self.commit(); },
+reopen: () => { x.status = 'open'; delete x.answeredAt; self.commit(); },
+markNudged: () => { x.nudgedAt = new Date().toISOString(); self.setState({ nudgeId: '' }); self.commit(); },
 remove: () => { WD.confirm({ title: 'Delete this doubt?', message: x.text }).then((yes) => { if (!yes) return; const now = WD.load(); now.doubts = now.doubts.filter((y) => y.id !== x.id); self.commit(); }); },
 startEdit: () => self.setState({ editId: key, editText: x.text, editTo: x.askedTo.join(', '), editTask: x.task || '', editLearning: !!x.learning }),
 cancelEdit: () => self.setState({ editId: '' }),
@@ -261,26 +295,57 @@ closeNudge: () => self.setState({ nudgeId: '' }),
 copyNudge: () => { WD.copyText(self.state.nudgeText).then((ok) => self.setState({ copied: ok ? 'Copied.' : 'Copy was blocked here. Select the text and copy it yourself.' })); },
 };
 };
-const map = {};
-const order = [];
-const unasked = [];
-view.forEach((x) => {
-if (!x.askedTo.length) { unasked.push(x); return; }
-x.askedTo.forEach((p) => { const k = '~' + p.toLowerCase(); if (!map[k]) { map[k] = { name: p, items: [] }; order.push(k); } map[k].items.push(x); });
-});
 const plural = (n) => n + (n === 1 ? ' doubt' : ' doubts');
-const groups = order.map((k) => ({ name: map[k].name, initial: map[k].name.charAt(0).toUpperCase(), count: plural(map[k].items.length), items: map[k].items.map((x) => rowFor(x, 'p:' + k)) }));
-if (unasked.length) groups.push({ name: 'Not asked yet', initial: '?', count: plural(unasked.length), items: unasked.map((x) => rowFor(x, 'none')) });
+const bucket = (x) => { const n = WD.ageDays(WD.lastAsk(x)); return n < 1 ? [0, 'Today'] : n < 2 ? [1, 'Yesterday'] : n < 7 ? [2, '2 to 6 days'] : [3, 'A week or more']; };
+const gather = (keyOf, nameOf, sortKeys) => {
+const map = {}; const order = [];
+view.forEach((x) => { keyOf(x).forEach((k) => { if (!map[k]) { map[k] = { name: nameOf(k, x), items: [] }; order.push(k); } map[k].items.push(x); }); });
+if (sortKeys) order.sort(sortKeys);
+return order.map((k) => ({ name: map[k].name, initial: map[k].name.charAt(0).toUpperCase(), count: plural(map[k].items.length), items: map[k].items.map((x) => rowFor(x, this.state.groupBy + ':' + k)) }));
+};
+let groups;
+if (this.state.groupBy === 'task') groups = gather((x) => [x.task || '~none'], (k, x) => (k === '~none' ? 'No task' : (d.tasks.find((q) => q.id === k) ? k + ' ' + d.tasks.find((q) => q.id === k).title : k)));
+else if (this.state.groupBy === 'age') groups = gather((x) => [String(bucket(x)[0])], (k, x) => bucket(x)[1], (a, b) => +b - +a);
+else {
+groups = gather((x) => (x.askedTo.length ? x.askedTo.map((p) => '~' + p.toLowerCase()) : ['~~none']), (k, x) => (k === '~~none' ? 'Not asked yet' : x.askedTo.filter((p) => '~' + p.toLowerCase() === k)[0]));
+}
+const seenNames = {};
+const peopleSuggestions = [];
+d.doubts.forEach((x) => x.askedTo.forEach((p) => { const k = p.toLowerCase(); if (!seenNames[k]) { seenNames[k] = 1; peopleSuggestions.push({ name: p }); } }));
+const answeredRow = (x) => ({
+elId: 'doubt-ans~' + x.id,
+text: x.text,
+meta: x.task ? x.task : '',
+answeredText: x.answeredAt ? 'Answered ' + WD.ageLabel(x.answeredAt) : '',
+hasAnswer: !!x.answer,
+answer: x.answer,
+hasTask: !!x.task && d.tasks.some((q) => q.id === x.task),
+noteKept: !!x.keptNote,
+noteLabel: x.keptNote ? (d.notes.some((n) => n.id === x.keptNote) ? 'Saved as a note' : 'Saved as a note (note removed)') : 'Save as note',
+logKept: !!x.keptLog,
+logLabel: x.keptLog ? 'Added to task log' : 'Add to task log',
+saveNote: () => { WD.keepAnswerAsNote(d, x); self.commit(); },
+saveLog: () => { WD.keepAnswerInLog(d, x); self.commit(); },
+reopen: () => { x.status = 'open'; delete x.answeredAt; self.commit(); },
+remove: () => { WD.confirm({ title: 'Delete this doubt?', message: x.text }).then((yes) => { if (!yes) return; const now = WD.load(); now.doubts = now.doubts.filter((y) => y.id !== x.id); self.commit(); }); }
+});
+const answeredGroups = [{ items: answered.map(answeredRow) }];
 const base = {
 t,
 dark,
 nav: WD.nav('Doubts.dc.html', t),
 themeLabel: dark ? 'Light mode' : 'Dark mode',
 toggleDark: () => { d.dark = !dark; WD.save(); self.forceUpdate(); },
-statusTabs,
+groupTabs,
 learnTabs,
 groups,
+peopleSuggestions,
+answeredGroups,
+answered: answered.length,
 empty: groups.length === 0,
+answeredOpen: this.state.showAnswered,
+answeredLabel: 'Answered (' + answered.length + ')',
+toggleAnswered: () => self.setState({ showAnswered: !self.state.showAnswered }),
 answerText: this.state.answerText,
 onAnswerText: (e) => self.setState({ answerText: e.target.value }),
 editText: this.state.editText,
@@ -309,7 +374,7 @@ const v = self.state.nText.trim();
 if (!v) return;
 const people = WD.people(self.state.nTo);
 d.doubts.unshift({ id: WD.uid('d'), text: v, task: self.state.nTask, learning: self.state.nLearning, askedTo: people, status: 'open', answer: '', askedAt: new Date().toISOString() });
-self.setState({ nText: '', nTo: '', nLearning: false, status: 'open' });
+self.setState({ nText: '', nTo: '', nLearning: false });
 self.commit();
 }
 };
