@@ -188,6 +188,76 @@
     });
   }
 
+  /* ---------- recently deleted: what an agent removed, kept 30 days ---------- */
+  var TRASH_KINDS = { task: 'tasks', plan: 'plan', doubt: 'doubts', board: 'boards' };
+  var TRASH_DAYS = 30;
+  function cleanTrash(d) {
+    var seen = {};
+    d.trash = objs(d.trash).filter(function (t) {
+      t.id = str(t.id);
+      if (!t.id || seen[t.id] || !TRASH_KINDS[t.kind] || !isObj(t.item) || typeof t.deletedAt !== 'string' || isNaN(Date.parse(t.deletedAt))) return false;
+      seen[t.id] = 1; t.by = 'agent'; if (!isObj(t.refs)) t.refs = {};
+      return true;
+    });
+  }
+  /* what a task is linked to, so taking it back can link it again */
+  function taskRefs(d, id) {
+    var refs = { doubts: [], notes: [], boards: [], plan: [] };
+    d.doubts.forEach(function (x) { if (x.task === id) refs.doubts.push(x.id); });
+    d.boards.forEach(function (x) { if (x.task === id) refs.boards.push(x.id); });
+    d.notes.forEach(function (n) { if (n.task === id || (n.tasks || []).indexOf(id) >= 0) refs.notes.push(n.id); });
+    refs.plan = d.plan.filter(function (p) { return p.task === id && p.date >= todayKey() && !p.done; }).map(clone);
+    return refs;
+  }
+  function trashItem(d, kind, item, refs) {
+    if (!TRASH_KINDS[kind]) throw new Error('Only a task, plan item, doubt or board can be put in Recently deleted.');
+    cleanTrash(d);
+    var t = { id: uid('t'), kind: kind, item: clone(item), refs: isObj(refs) ? clone(refs) : {}, deletedAt: new Date().toISOString(), by: 'agent' };
+    d.trash.push(t);
+    return t;
+  }
+  /* put an item back; returns what the person should be told ('' if nothing), or null if it is not there */
+  function restoreItem(d, id) {
+    cleanTrash(d);
+    var at = -1; d.trash.forEach(function (t, i) { if (t.id === id) at = i; });
+    if (at < 0) return null;
+    var t = d.trash[at], item = clone(t.item), list = d[TRASH_KINDS[t.kind]], told = [];
+    var nameKey = t.kind === 'task' ? 'title' : t.kind === 'board' ? 'name' : '';
+    if (list.some(function (x) { return x.id === item.id; })) {
+      item.id = t.kind === 'task' ? 'TASK-' + nextTaskNumber(d) : uid(t.kind === 'board' ? 'b' : t.kind === 'plan' ? 'p' : 'q');
+      told.push('its number or id was taken, so it has a new one (' + item.id + ')');
+    }
+    if (nameKey && list.some(function (x) { return x[nameKey] === item[nameKey]; })) { item[nameKey] = item[nameKey] + ' (restored)'; told.push('its name was taken, so " (restored)" was added'); }
+    if (t.kind === 'board' && item.collection && !d.collections.some(function (c) { return c.id === item.collection; })) item.collection = '';
+    list.push(item);
+    if (t.kind === 'task') {
+      var r = t.refs || {};
+      (r.doubts || []).forEach(function (x) { d.doubts.forEach(function (q) { if (q.id === x && !q.task) q.task = item.id; }); });
+      (r.boards || []).forEach(function (x) { d.boards.forEach(function (q) { if (q.id === x && !q.task) q.task = item.id; }); });
+      (r.notes || []).forEach(function (x) { d.notes.forEach(function (n) { if (n.id === x) { n.tasks = (n.tasks || []).filter(function (k) { return k !== item.id; }).concat(item.id); n.task = n.tasks[0] || ''; } }); });
+      objs(r.plan).forEach(function (p) { p = clone(p); p.task = item.id; if (!d.plan.some(function (x) { return x.id === p.id; })) d.plan.push(p); });
+    }
+    d.trash.splice(at, 1);
+    return told.length ? 'Restored. ' + told.join('; ') + '.' : '';
+  }
+  function nextTaskNumber(d) { d.taskSeq = maxTaskNumber(d) + 1; return d.taskSeq; }
+  /* forget what has been there longer than 30 days; says how many went */
+  function purgeTrash(d, now) {
+    cleanTrash(d);
+    var limit = (now === undefined ? Date.now() : now) - TRASH_DAYS * 86400000, before = d.trash.length;
+    d.trash = d.trash.filter(function (t) { return Date.parse(t.deletedAt) >= limit; });
+    return before - d.trash.length;
+  }
+  /* the collection that holds diagrams an agent draws; its id never changes, so it is made once */
+  var AGENT_COLLECTION = 'agent-diagrams';
+  function agentCollection(d) {
+    var found = d.collections.filter(function (c) { return c.id === AGENT_COLLECTION; })[0];
+    if (found) return found;
+    found = { id: AGENT_COLLECTION, name: 'Agent diagrams' };
+    d.collections.push(found);
+    return found;
+  }
+
   var rolledOn = '';
   function migrate(d) {
     var tk = todayKey();
@@ -223,7 +293,8 @@
     delete d.focus;
     delete d.images;   /* pictures travel in backup files, but are stored on their own */
     repair(d);
-    d.boards.forEach(function (b) { if (typeof b.collection !== 'string') b.collection = ''; if (typeof b.task !== 'string') b.task = ''; });
+    d.boards.forEach(function (b) { if (typeof b.collection !== 'string') b.collection = ''; if (typeof b.task !== 'string') b.task = ''; b.origin = b.origin === 'agent' ? 'agent' : ''; });
+    cleanTrash(d);
     var cids = {}; d.collections = d.collections.filter(function (c) { if (c.id) cids[c.id] = 1; return c.id; });
     d.boards.forEach(function (b) { if (b.collection && !cids[b.collection]) b.collection = ''; });
     d.notes.forEach(function (n) { if (typeof n.collection !== 'string' || (n.collection && !cids[n.collection])) n.collection = ''; });
@@ -385,6 +456,7 @@
       if (!mem) { mem = migrate(makeSeed()); hadCache = false; }
     }
     if (rolledOn !== todayKey()) { rolledOn = todayKey(); carryOver(mem, rolledOn); }
+    purgeTrash(mem);
     hydrate();
     return mem;
   }
@@ -557,7 +629,7 @@
     window.addEventListener('focus', function () { if (ready && !sync.pending) hydrate(true); if (mem && rolledOn !== todayKey()) notify(); });
   } catch (e) {}
   if (typeof document !== 'undefined' && document.addEventListener) {
-    setInterval(function () { if (mem && rolledOn !== todayKey()) notify(); }, 60000);
+    setInterval(function () { if (mem && rolledOn !== todayKey()) { if (purgeTrash(mem)) save(); notify(); } }, 60000);
     /* let a save finish before moving to another page */
     document.addEventListener('click', function (e) {
       var a = e.target && e.target.closest && e.target.closest('a[href$=".dc.html"]');
@@ -1224,7 +1296,8 @@
     /* the names used anywhere in the data */
     names: function (d) {
       var seen = {};
-      objs(d && d.boards).concat(objs(d && d.templates)).forEach(function (b) { objs(b.els).forEach(function (e) { if (e.type === 'image' && IMG_NAME.test(e.asset)) seen[e.asset] = 1; }); });
+      var trashed = objs(d && d.trash).filter(function (t) { return t.kind === 'board' && isObj(t.item); }).map(function (t) { return t.item; });
+      objs(d && d.boards).concat(objs(d && d.templates), trashed).forEach(function (b) { objs(b.els).forEach(function (e) { if (e.type === 'image' && IMG_NAME.test(e.asset)) seen[e.asset] = 1; }); });
       objs(d && d.notes).forEach(function (n) {
         String(n.body || '').replace(/\]\(Images\/([a-f0-9]{32,64}\.(?:png|jpg|gif|webp|svg|bmp))/g, function (all, name) { seen[name] = 1; return all; });
       });
@@ -1377,6 +1450,7 @@
     dayKey: dayKey, todayKey: todayKey, addDays: addDays, keyToDate: keyToDate, fmtDay: fmtDay, fmtLong: fmtLong, fmtDateTime: fmtDateTime,
     ageDays: ageDays, ageLabel: ageLabel, weekStart: weekStart, clone: clone,
     setFocus: setFocus, takeFocus: takeFocus, navCollapsed: navCollapsed, setNavCollapsed: setNavCollapsed, people: people, setTaskStatus: setTaskStatus, logStatus: logStatus, lastAsk: lastAsk, carriedFrom: carriedFrom, keepAnswerAsNote: keepAnswerAsNote, keepAnswerInLog: keepAnswerInLog, removeTask: removeTask, weekStats: weekStats,
+    trashItem: trashItem, restoreItem: restoreItem, purgeTrash: purgeTrash, taskRefs: taskRefs, agentCollection: agentCollection,
     isBackup: isBackup, images: images, confirm: confirmDialog, flush: flush, status: status, recover: recover, snapshot: snapshot, noteEditorReady: noteEditorReady, collectionUse: collectionUse, deleteCollection: deleteCollection, noteText: noteText, noteVars: noteVars, openLink: openLink, segs: segs, standup: standup, standupParts: standupParts,
     exportMarkdown: exportMarkdown, exportMarkdownFile: exportMarkdownFile, download: download, taskDates: taskDates, TAG_BG: TAG_BG, askReason: askReason, libs: libs, toast: toast, reloadFromStorage: reloadFromStorage, resetAll: resetAll, copyText: copyText, captureVals: captureVals, replaceAll: replaceAll,
     exportNotesToFolder: function () {

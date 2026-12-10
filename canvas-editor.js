@@ -585,6 +585,9 @@
   function isNum(v) { return typeof v === 'number' && isFinite(v); }
   function isPair(p) { return Array.isArray(p) && isNum(p[0]) && isNum(p[1]); }
   /* repair one element in place; null if it is not an element at all */
+  /* a diagram part's stable name, set by an agent so it can find the part again */
+  var SAFE_DK = /^[A-Za-z0-9_.-]{1,60}$/;
+  function newDk() { return 'c' + Math.random().toString(36).slice(2, 10); }
   function cleanEl(e) {
     if (!e || typeof e !== 'object' || !own(TYPES, e.type)) return null;
     if (e.type === 'image' && !(typeof e.asset === 'string' && PICTURE.test(e.asset))) return null;
@@ -611,6 +614,7 @@
     });
     if (e.bow !== undefined && !(canHold(e) && isPair(e.bow))) delete e.bow;
     if (e.g !== undefined && !(typeof e.g === 'string' && SAFE_ID.test(e.g))) delete e.g;
+    if (e.dk !== undefined && !(typeof e.dk === 'string' && SAFE_DK.test(e.dk))) delete e.dk;
     if (e.gn !== undefined) { if (e.g && typeof e.gn === 'string' && e.gn.trim()) e.gn = e.gn.slice(0, 80); else delete e.gn; }
     return e;
   }
@@ -1342,7 +1346,7 @@
     this.sel = []; this.changed();
   };
   P.cloneEls = function (els, dx, dy) {
-    var map = {}, gmap = {}, out = els.map(function (e) { var c = JSON.parse(JSON.stringify(e)); c.id = uid(); c.seed = 1 + Math.floor(Math.random() * 2e9); c.x += dx; c.y += dy; map[e.id] = c.id; if (c.g) { if (!gmap[c.g]) gmap[c.g] = 'g' + uid(); c.g = gmap[c.g]; } return c; });
+    var map = {}, gmap = {}, out = els.map(function (e) { var c = JSON.parse(JSON.stringify(e)); c.id = uid(); if (c.dk) c.dk = newDk(); c.seed = 1 + Math.floor(Math.random() * 2e9); c.x += dx; c.y += dy; map[e.id] = c.id; if (c.g) { if (!gmap[c.g]) gmap[c.g] = 'g' + uid(); c.g = gmap[c.g]; } return c; });
     rebind(out, map);
     var links = this.board.links.filter(function (l) { return map[l[0]] && map[l[1]]; }).map(function (l) { return [map[l[0]], map[l[1]]].concat(l.slice(2)); });
     return { els: out, links: links };
@@ -2509,7 +2513,7 @@
     var self0 = this, W = window.WD;
     if (o.images && W && W.images) { W.images.unpack(o.images).then(function () { self0.retryPictures(); self0.insertNative({ els: o.els, links: o.links }); }, function () { self0.toast('Could not save the pictures in that file.'); }); return; }
     var src = cleanBoard(JSON.parse(JSON.stringify({ els: o.els, links: o.links }))), map = {}, groups = {};
-    var els = src.els.map(function (c) { var nid = uid(); map[c.id] = nid; c.id = nid; if (c.g) { if (!own(groups, c.g)) groups[c.g] = 'g' + uid(); c.g = groups[c.g]; } return c; });
+    var els = src.els.map(function (c) { var nid = uid(); map[c.id] = nid; c.id = nid; if (c.dk) c.dk = newDk(); if (c.g) { if (!own(groups, c.g)) groups[c.g] = 'g' + uid(); c.g = groups[c.g]; } return c; });
     var links = src.links.map(function (l) { return [map[l[0]], map[l[1]]].concat(l.slice(2)); });
     rebind(els, map);
     if (!els.length) return; this.snap(); var self = this;
@@ -2676,6 +2680,6 @@
 
   window.WDCanvas = {
     create: function (host, opts) { return new Editor(host, opts); },
-    _t: { bindingAt: bindingAt, pinPoint: pinPoint, settle: settle, loosen: loosen, rebind: rebind, adoptLink: adoptLink, linkGeom: linkGeom, renderEl: renderEl, textSize: textSize, exportScale: exportScale, arrange: arrange, stepLayers: stepLayers, moveLayers: moveLayers, cleanEl: cleanEl, cleanBoard: cleanBoard, drawnBounds: drawnBounds, CODE_THEMES: CODE_THEMES, codeLayout: codeLayout, tokenize: tokenize, codeMoreHit: codeMoreHit, fromExcalidraw: fromExcalidraw, bb: bb, union: union, inside: inside, hitTest: hitTest, edgePoint: edgePoint, polyPath: polyPath, wrapText: wrapText, styleOf: styleOf, penPath: penPath, cleanPath: cleanPath, theme: theme }
+    _t: { bindingAt: bindingAt, pinPoint: pinPoint, settle: settle, loosen: loosen, rebind: rebind, adoptLink: adoptLink, linkGeom: linkGeom, renderEl: renderEl, textSize: textSize, exportScale: exportScale, arrange: arrange, stepLayers: stepLayers, moveLayers: moveLayers, cleanEl: cleanEl, cleanBoard: cleanBoard, newDk: newDk, SAFE_DK: SAFE_DK, copyEls: function (els) { return P.cloneEls.call({ board: { links: [] } }, els, 10, 10).els; }, drawnBounds: drawnBounds, CODE_THEMES: CODE_THEMES, codeLayout: codeLayout, tokenize: tokenize, codeMoreHit: codeMoreHit, fromExcalidraw: fromExcalidraw, bb: bb, union: union, inside: inside, hitTest: hitTest, edgePoint: edgePoint, polyPath: polyPath, wrapText: wrapText, styleOf: styleOf, penPath: penPath, cleanPath: cleanPath, theme: theme }
   };
 })();

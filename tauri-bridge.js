@@ -56,6 +56,17 @@ export const TauriBridge = {
   /** Resolves to an ArrayBuffer. */
   async readImage(name) { return invoke('read_image', { name }); },
 
+  /** When the data file last changed: { modified, size }, or null if there is none. Reads nothing. */
+  async dataStamp() { return invoke('data_stamp'); },
+
+  /** Agent access: the settings text (null if never set up), saved by the app only. */
+  async agentSettings() { return invoke('agent_settings_read'); },
+  async saveAgentSettings(text) { return invoke('agent_settings_write', { text }); },
+  /** The newest `limit` lines of the activity record, newest first. */
+  async agentActivity(limit) { return invoke('agent_activity_list', { limit }); },
+  /** Where the app and the agent program are: { exe, host }. */
+  async agentPaths() { return invoke('agent_paths'); },
+
   async storageInfo() {
     if (!isTauriEnv) return null;
     return invoke('storage_info');

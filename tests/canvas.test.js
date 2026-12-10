@@ -149,3 +149,18 @@ test('group names are kept only on grouped elements, as short text', () => {
   assert.equal(el({ g: 'g1', gn: '   ' }).gn, undefined);
   assert.equal(el({ g: 'g1', gn: 'x'.repeat(500) }).gn.length, 80);
 });
+
+const el = (extra) => c.cleanEl(Object.assign({ id: 'x', type: 'rect', x: 0, y: 0, w: 1, h: 1 }, extra));
+
+test('a part name (dk) is kept when it is short and plain, and dropped otherwise', () => {
+  assert.equal(el({ dk: 'svc.api-1_a' }).dk, 'svc.api-1_a');
+  for (const bad of ['', 'has space', 'a'.repeat(61), '<b>', 5, null, {}]) assert.equal(el({ dk: bad }).dk, undefined, JSON.stringify(bad));
+  assert.equal(el({ dk: 'a'.repeat(60) }).dk.length, 60);
+});
+
+test('a copy of a named part gets a new name; unnamed parts stay unnamed', () => {
+  const [a, b] = c.copyEls([el({ id: 'a', dk: 'api' }), el({ id: 'b' })]);
+  assert.match(a.dk, c.SAFE_DK);
+  assert.notEqual(a.dk, 'api');
+  assert.equal(b.dk, undefined);
+});

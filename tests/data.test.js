@@ -311,3 +311,25 @@ test('deleting a task unlinks it from every note that lists it, and the first re
   assert.deepEqual(plain(byId(d, 'b').tasks), []);
   assert.equal(byId(d, 'b').task, '');
 });
+
+test('an older file with no trash or board origin opens unchanged and round-trips', () => {
+  const older = { boards: [{ id: 'b1', name: 'Flow', els: [] }], tasks: [task(7)] };
+  const { d, WD } = open(older);
+  assert.deepEqual(plain(d.trash), []);
+  assert.equal(d.boards[0].origin, '');
+  assert.equal(d.tasks[0].title, 'Task 7');
+  const again = page({ cache: storage({ 'dayplait-store-v1': JSON.stringify(d) }) }).WD.load();
+  assert.deepEqual(plain(again.trash), []);
+  assert.equal(again.boards[0].origin, '');
+});
+
+test('bad trash entries are dropped and a board keeps only origin agent', () => {
+  const good = { id: 't1', kind: 'doubt', item: { id: 'q1' }, refs: {}, deletedAt: new Date().toISOString(), by: 'someone' };
+  const { d } = open({
+    trash: [good, { id: 't2', kind: 'note', item: {}, deletedAt: new Date().toISOString() }, { id: 't3', kind: 'task', item: {}, deletedAt: 'never' }, { id: 't1', kind: 'task', item: {}, deletedAt: new Date().toISOString() }, 'x', null],
+    boards: [{ id: 'b1', name: 'A', origin: 'agent', els: [] }, { id: 'b2', name: 'B', origin: 'me', els: [] }],
+  });
+  assert.deepEqual(plain(d.trash.map((t) => t.id)), ['t1']);
+  assert.equal(d.trash[0].by, 'agent');
+  assert.deepEqual(plain(d.boards.map((b) => b.origin)), ['agent', '']);
+});
