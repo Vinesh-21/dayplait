@@ -217,7 +217,7 @@ use: () => { const c = cloneBoard(tp, tp.name); makeBoard(tp.name, { els: c.els,
 remove: () => { d.templates = d.templates.filter((x) => x.id !== tp.id); self.commit(); }
 })));
 this.curApi = {
-boards: d.boards.map((b) => ({ id: b.id, name: b.name, collection: b.collection || '', current: b.id === board.id })),
+boards: d.boards.map((b) => ({ id: b.id, name: b.name, collection: b.collection || '', origin: b.origin === 'agent' ? 'agent' : '', current: b.id === board.id })),
 collections: (d.collections || []).map((c) => ({ id: c.id, name: c.name })),
 createCollection: (name) => { if (!d.collections) d.collections = []; const c = { id: WD.uid('c'), name }; d.collections.push(c); self.commit(); return c.id; },
 renameCollection: (id, name) => { const c = (d.collections || []).find((x) => x.id === id); if (c) { c.name = name; self.commit(); } },
@@ -228,6 +228,8 @@ templates: tplRows.map((p) => ({ name: p.name, tag: p.tag, canDelete: p.canDelet
 tasks: d.tasks.map((x) => ({ id: x.id, label: x.id + ' ' + x.title })),
 boardName: board.name || '',
 boardTask: board.task || '',
+boardOrigin: board.origin === 'agent' ? 'agent' : '',
+clearAgentMark: () => { board.origin = ''; self.commit(); },
 switchBoard: (id) => self.setState({ boardId: id }),
 deleteBoard: (id) => { d.boards = d.boards.filter((x) => x.id !== id); self.setState({ boardId: id === board.id ? '' : board.id }); self.commit(); },
 newBoard: () => makeBoard('Untitled board', { els: [], links: [] }),

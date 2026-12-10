@@ -1871,11 +1871,12 @@
     var self = this, boards = a.boards || [], colls = a.collections || [], tpls = a.templates || [], tasks = a.tasks || [], renaming = this.renaming;
     var cur = boards.filter(function (b) { return b.current; })[0] || {};
 
-    var thisBox = el.querySelector('.cv-bd-this'), sig = JSON.stringify([cur.id, a.boardTask, tasks]);
+    var thisBox = el.querySelector('.cv-bd-this'), sig = JSON.stringify([cur.id, a.boardTask, tasks, a.boardOrigin]);
     if (sig !== this.thisSig) {
       this.thisSig = sig;
       redraw(thisBox, '<h5>This board</h5><div class="cv-field"><label for="cv-btask">Linked task</label><select id="cv-btask" data-field="boardtask">' + option('', 'No task linked', !a.boardTask) + tasks.map(function (t) { return option(t.id, t.label, t.id === a.boardTask); }).join('') + '</select></div>' +
-        '<div class="cv-bd-actions"><button class="cv-op" data-act="dupboard">Duplicate</button><button class="cv-op" data-act="savetpl">Save as template</button></div>');
+        (a.boardOrigin === 'agent' ? '<p class="cv-bd-note"><span class="cv-agent">Drawn by an agent</span></p>' : '') +
+        '<div class="cv-bd-actions"><button class="cv-op" data-act="dupboard">Duplicate</button><button class="cv-op" data-act="savetpl">Save as template</button>' + (a.boardOrigin === 'agent' ? '<button class="cv-op" data-act="clearagent">Remove agent mark</button>' : '') + '</div>');
     }
 
     /* every board, by collection, then the templates. Names are edited where they are shown. */
@@ -1890,7 +1891,7 @@
       var label = b.name || 'Untitled', hint = (b.current ? 'Click to rename' : 'Open') + '. Drag to move it, or press Alt and the up or down arrow.';
       return '<div class="cv-r cv-bd-row' + (indent ? ' cv-indent' : '') + '" data-board="' + esc(b.id) + '">' +
         (editing('board', b.id) ? nameBox('board', b.id, b.name || '', 'Board name')
-          : '<button class="cv-mi' + (b.current ? ' on' : '') + '" data-act="board" data-id="' + esc(b.id) + '" title="' + hint + '"' + (b.current ? ' aria-current="true"' : '') + '><span class="cv-grow">' + esc(label) + '</span>' + (b.current ? '<span class="cv-pencil">' + ic('edit', 14) + '</span>' : '') + '</button>' +
+          : '<button class="cv-mi' + (b.current ? ' on' : '') + '" data-act="board" data-id="' + esc(b.id) + '" title="' + hint + '"' + (b.current ? ' aria-current="true"' : '') + '><span class="cv-grow">' + esc(label) + '</span>' + (b.origin === 'agent' ? '<span class="cv-agent" title="Drawn by an agent">Agent</span>' : '') + (b.current ? '<span class="cv-pencil">' + ic('edit', 14) + '</span>' : '') + '</button>' +
             (boards.length > 1 ? iconButton('delboard', 'x', 'Delete board ' + label, b.id) : '')) + '</div>';
     }
     var inColl = {}, loose = ''; colls.forEach(function (c) { inColl['~' + c.id] = []; });
@@ -2596,6 +2597,7 @@
         case 'deltpl': { var dt = (api.templates || [])[parseInt(id, 10)]; self.ask('Delete this template?', dt && dt.name, function () { if (self.api && self.api.deleteTemplate) self.api.deleteTemplate(parseInt(id, 10)); }); break; }
         case 'savetpl': if (api.saveTemplate) { api.saveTemplate(); self.toast('Saved as a template'); } break;
         case 'dupboard': if (api.dupBoard) api.dupBoard(); break;
+        case 'clearagent': if (api.clearAgentMark) { api.clearAgentMark(); self.toast('Agent mark removed'); } break;
         case 'theme': if (api.setDark) api.setDark(v === 'dark'); break;
         case 'bgcolor': self.bgIdx = parseInt(v, 10) || 0; try { window.localStorage.setItem('wd-canvas-bg', String(self.bgIdx)); } catch (e) {} self.T.bg = self.bgColor(self.T.dark); self.updateBg(); self.draw(); self.mainMenu(); self.mainMenu(); break;
         case 'fitsel': self.fit(true); break;

@@ -59,14 +59,14 @@ async function lastActivity(invoke) {
 /**
  * Change the data: load, let `fn` change it, check it, save it with the app's compare-and-swap.
  * If the file changed meanwhile, start again from what is there now (up to 3 times).
- * One file write per call, so a change is whole or absent. `fn(d, WD)` returns { result, summary, ids } or null for "nothing changed".
+ * One file write per call, so a change is whole or absent. `fn(d, WD, store)` returns { result, summary, ids } or null for "nothing changed".
  */
 async function withWrite(ctx, def, settings, fn) {
   const clock = ctx.now || (() => new Date());
   for (let attempt = 1; attempt <= TRIES; attempt++) {
     const st = await ctx.openStore();
     const { WD, d, text, rev } = st;
-    const out = await fn(d, WD);
+    const out = await fn(d, WD, st);
     if (!out) return { result: null, changed: false };
     const next = WD.migrate(JSON.parse(JSON.stringify(d)));
     next.rev = newRev(); next.savedAt = Date.now();

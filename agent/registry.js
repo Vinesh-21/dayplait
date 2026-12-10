@@ -78,9 +78,10 @@ function check(value, schema, where) {
     if (schema.items) for (let i = 0; i < value.length; i++) { const m = check(value[i], schema.items, `${where}, item ${i + 1},`); if (m) return m; }
   }
   if (schema.type === 'object') {
-    const props = schema.properties || {};
+    const props = schema.properties;
     for (const k of schema.required || []) if (value[k] === undefined || value[k] === null) return `${where} needs "${k}".`;
-    for (const k of Object.keys(value)) {
+    /* an object with no listed properties is free-form: its contents are checked by whoever uses it */
+    if (props) for (const k of Object.keys(value)) {
       if (!Object.prototype.hasOwnProperty.call(props, k)) return `"${k}" is not an input of this ability.`;
       const m = check(value[k], props[k], `"${k}"`); if (m) return m;
     }

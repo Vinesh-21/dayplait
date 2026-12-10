@@ -71,7 +71,7 @@ function agentSettings(extra = {}, key = 'k1') {
 function agentCtx(opts = {}) {
   const disk = backend({ file: JSON.stringify(data(opts.data)), agent: opts.agent === undefined ? agentSettings(opts.settings) : opts.agent });
   const clock = { t: new Date('2026-12-10T10:00:00').getTime() };
-  require('../agent/abilities');
+  if (!require('../agent/registry').all().length) require('../agent/abilities');
   const ctx = require('../agent/run').makeContext({ invoke: disk.invoke, key: opts.key === undefined ? 'k1' : opts.key, now: () => new Date(clock.t) });
   return { disk, ctx, clock };
 }

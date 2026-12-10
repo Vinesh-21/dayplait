@@ -20,8 +20,8 @@ async function call(ctx, name, input) {
     const settings = await guard.gate(ctx, def);
     const api = {
       settings,
-      /** Read: fn(d, WD, info) -> value, on a fresh copy of the data. */
-      read: async (fn) => { const st = await ctx.openStore(); return fn(st.d, st.WD, st.info); },
+      /** Read: fn(d, WD, store) -> value, on a fresh copy of the data. */
+      read: async (fn) => { const st = await ctx.openStore(); return fn(st.d, st.WD, st); },
       /** Change: fn(d, WD) -> { result, summary, ids } or null. One save, or none. */
       write: (fn) => guard.withWrite(ctx, def, settings, fn),
       invoke: ctx.invoke,
@@ -30,6 +30,7 @@ async function call(ctx, name, input) {
     return { isError: false, data, notice: registry.NOTICE };
   } catch (e) {
     if (e instanceof guard.Refusal) return { isError: true, refused: true, error: { refused: e.refused, fix: e.fix } };
+    if (e && e.faults) return { isError: true, error: { error: String(e.message), faults: e.faults } };
     return { isError: true, error: { error: String(e && e.message || e) } };
   }
 }
