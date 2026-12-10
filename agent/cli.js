@@ -21,7 +21,7 @@ async function main(argv, ctx, out) {
   if (!a || a === '--help' && !b) { out.write(HELP + '\n'); return 0; }
   if (a === '--list') {
     try {
-      const s = await guard.gate(ctx, { name: 'get_status', page: 'today', access: 'read' });
+      const s = await guard.gate(ctx, { name: 'get_status', page: null, access: 'read' });
       write(registry.list(s).map((d) => ({ name: d.name, page: d.page, access: d.access, description: d.description })));
       return 0;
     } catch (e) {

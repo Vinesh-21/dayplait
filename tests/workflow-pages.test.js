@@ -114,3 +114,18 @@ test('the standup is the same text whole or in parts', () => {
   assert.equal(parts.map((p) => p.text).join('\n\n'), WD.standup(d));
   assert.match(parts[2].text, /TASK-101 is blocked/);
 });
+
+test('the nudge message, staleness and age bucket are the ones the Doubts page used before', () => {
+  const { WD } = open();
+  const asked = new Date(Date.now() - 3 * 86400000).toISOString();
+  const x = { id: 'd1', text: 'Which queue?', task: 'TASK-101', askedTo: ['Ravi', 'Mei'], status: 'open', askedAt: asked };
+  assert.equal(WD.nudgeText(x), 'Hi Ravi and Mei, a quick nudge on this: Which queue? (TASK-101). I asked 3 days ago. Could you take a look when you get a minute? Thanks!');
+  assert.equal(WD.nudgeText({ ...x, task: '', askedTo: ['Ravi'] }), 'Hi Ravi, a quick nudge on this: Which queue?. I asked 3 days ago. Could you take a look when you get a minute? Thanks!');
+  assert.equal(WD.doubtStale(x), true);
+  assert.equal(WD.doubtStale({ ...x, askedTo: [] }), false);
+  assert.equal(WD.doubtStale({ ...x, status: 'answered' }), false);
+  assert.equal(WD.doubtStale({ ...x, nudgedAt: new Date().toISOString() }), false);
+  assert.deepEqual(plain(WD.doubtBucket(x)), [2, '2 to 6 days']);
+  assert.deepEqual(plain(WD.doubtBucket({ ...x, askedAt: new Date().toISOString() })), [0, 'Today']);
+  assert.deepEqual(plain(WD.doubtBucket({ ...x, askedAt: new Date(Date.now() - 9 * 86400000).toISOString() })), [3, 'A week or more']);
+});

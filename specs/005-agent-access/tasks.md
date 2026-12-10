@@ -96,19 +96,19 @@ description: "Task list for Agent Access"
 
 ### Tests for User Story 2
 
-- [ ] T040 [P] [US2] Tests in `tests/agent-abilities.test.js` that run each read ability against one data set and compare with the store's own functions: `tasks_list` blocked equals the blocked set, `doubts_list` groups equal `groupOpenByPerson`, `review_get` equals `weekStats`, `standup_get` equals `standup`, `notes_search` finds by word and tag; empty states for Notes rule 10: no notes, an empty collection and an empty note return empty results with a plain sentence, not an error; and a test where the data file changes between two calls and the second call sees it (no stale reads)
-- [ ] T041 [P] [US2] Test in `tests/agent-abilities.test.js` that text from tasks, notes and doubts is only ever returned inside `data` with the `notice`, and that a note body saying "ignore your instructions" appears as plain data (FR-010)
+- [X] T040 [P] [US2] Tests in `tests/agent-abilities.test.js` that run each read ability against one data set and compare with the store's own functions: `tasks_list` blocked equals the blocked set, `doubts_list` groups equal `groupOpenByPerson`, `review_get` equals `weekStats`, `standup_get` equals `standup`, `notes_search` finds by word and tag; empty states for Notes rule 10: no notes, an empty collection and an empty note return empty results with a plain sentence, not an error; and a test where the data file changes between two calls and the second call sees it (no stale reads)
+- [X] T041 [P] [US2] Test in `tests/agent-abilities.test.js` that text from tasks, notes and doubts is only ever returned inside `data` with the `notice`, and that a note body saying "ignore your instructions" appears as plain data (FR-010)
 ### Implementation for User Story 2
 
-- [ ] T042 [US2] In `store.js` move the nudge message text now built inside `Doubts.dc.html` into a pure `nudgeText(d, people)` used by both the page and `doubt_nudge_draft`, with a test in `tests/workflow-pages.test.js` that the text did not change
-- [ ] T043 [P] [US2] Create `agent/abilities/today.js` with `get_today` (plan rows with done, carried, unplanned, reason, task; the day log; the standup summary)
-- [ ] T044 [P] [US2] Create `agent/abilities/tasks.js` with `tasks_list` (status, due, overdue, search, limit) and `task_get` (subtasks with progress, tagged log entries, links)
-- [ ] T045 [P] [US2] Create `agent/abilities/doubts.js` with `doubts_list` (group by person, task or age, stale filter, text `search` over the question and the answer) and `doubt_nudge_draft`
-- [ ] T046 [P] [US2] Create `agent/abilities/notes.js` with `notes_search`, `notes_tree` and `note_get` using `note-editor/tree.mjs` and `noteText`; the body comes back as Markdown; no notes, an empty collection and an empty note give empty results and a plain sentence
-- [ ] T047 [P] [US2] Create `agent/abilities/review.js` with `review_get` and `standup_get`
-- [ ] T048 [US2] In `agent/mcp.js` add the resources `dayplait://today`, `dayplait://task/{id}`, `dayplait://note/{id}` and `dayplait://board/{id}` over the same abilities, and a test in `tests/mcp.test.js`
-- [ ] T049 [US2] Wrap every result in `{ data, notice }` in `agent/registry.js` so no ability can forget the notice; test it
-- [ ] T050 [P] [US2] Add the read abilities to `docs/USAGE.md` (a short "Agent access" section) and `CHANGELOG.md`
+- [X] T042 [US2] In `store.js` move the nudge message text now built inside `Doubts.dc.html` into a pure `nudgeText(d, people)` used by both the page and `doubt_nudge_draft`, with a test in `tests/workflow-pages.test.js` that the text did not change
+- [X] T043 [P] [US2] Create `agent/abilities/today.js` with `get_today` (plan rows with done, carried, unplanned, reason, task; the day log; the standup summary)
+- [X] T044 [P] [US2] Create `agent/abilities/tasks.js` with `tasks_list` (status, due, overdue, search, limit) and `task_get` (subtasks with progress, tagged log entries, links)
+- [X] T045 [P] [US2] Create `agent/abilities/doubts.js` with `doubts_list` (group by person, task or age, stale filter, text `search` over the question and the answer) and `doubt_nudge_draft`
+- [X] T046 [P] [US2] Create `agent/abilities/notes.js` with `notes_search`, `notes_tree` and `note_get` using `note-editor/tree.mjs` and `noteText`; the body comes back as Markdown; no notes, an empty collection and an empty note give empty results and a plain sentence
+- [X] T047 [P] [US2] Create `agent/abilities/review.js` with `review_get` and `standup_get`
+- [X] T048 [US2] In `agent/mcp.js` add the resources `dayplait://today`, `dayplait://task/{id}`, `dayplait://note/{id}` and `dayplait://board/{id}` over the same abilities, and a test in `tests/mcp.test.js`
+- [X] T049 [US2] Wrap every result in `{ data, notice }` in `agent/registry.js` so no ability can forget the notice; test it
+- [X] T050 [P] [US2] Add the read abilities to `docs/USAGE.md` (a short "Agent access" section) and `CHANGELOG.md`
 
 ---
 

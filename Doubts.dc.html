@@ -236,7 +236,7 @@ const on = 'height: 34px; padding: 0 16px; border-radius: 8px; border: 1px solid
 const off = 'height: 34px; padding: 0 15px; border-radius: 8px; border: 1px solid ' + t.line + '; background: ' + t.cardBg + '; color: ' + t.body + '; font-family: Inter, sans-serif; font-size: 14px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: all 0.15s ease;';
 const groupTabs = [['person', 'Person'], ['task', 'Task'], ['age', 'Age']].map((s) => ({ label: s[1], on: this.state.groupBy === s[0], style: this.state.groupBy === s[0] ? on : off, pick: () => self.setState({ groupBy: s[0] }) }));
 const learnTabs = [['all', 'All doubts'], ['learning', 'Learning only'], ['stale', 'Stale only']].map((k) => ({ label: k[1], on: this.state.learn === k[0], style: this.state.learn === k[0] ? on : off, pick: () => self.setState({ learn: k[0] }) }));
-const isStale = (x) => x.status === 'open' && x.askedTo.length > 0 && WD.ageDays(WD.lastAsk(x)) >= 2;
+const isStale = (x) => WD.doubtStale(x);
 const view = d.doubts.filter((x) => x.status === 'open' && (this.state.learn === 'all' || (this.state.learn === 'learning' && x.learning) || (this.state.learn === 'stale' && isStale(x))));
 const answered = d.doubts.filter((x) => x.status === 'answered');
 const mkSegs = (text) => WD.segs(text).map((s) => ({
@@ -287,16 +287,14 @@ self.setState({ editId: '' });
 self.commit();
 },
 startNudge: () => {
-const names = x.askedTo.join(' and ');
-const ref = x.task ? ' (' + x.task + ')' : '';
-self.setState({ nudgeId: key, copied: '', nudgeText: 'Hi ' + names + ', a quick nudge on this: ' + x.text + ref + '. I asked ' + WD.ageLabel(x.askedAt) + '. Could you take a look when you get a minute? Thanks!' });
+self.setState({ nudgeId: key, copied: '', nudgeText: WD.nudgeText(x) });
 },
 closeNudge: () => self.setState({ nudgeId: '' }),
 copyNudge: () => { WD.copyText(self.state.nudgeText).then((ok) => self.setState({ copied: ok ? 'Copied.' : 'Copy was blocked here. Select the text and copy it yourself.' })); },
 };
 };
 const plural = (n) => n + (n === 1 ? ' doubt' : ' doubts');
-const bucket = (x) => { const n = WD.ageDays(WD.lastAsk(x)); return n < 1 ? [0, 'Today'] : n < 2 ? [1, 'Yesterday'] : n < 7 ? [2, '2 to 6 days'] : [3, 'A week or more']; };
+const bucket = (x) => WD.doubtBucket(x);
 const gather = (keyOf, nameOf, sortKeys) => {
 const map = {}; const order = [];
 view.forEach((x) => { keyOf(x).forEach((k) => { if (!map[k]) { map[k] = { name: nameOf(k, x), items: [] }; order.push(k); } map[k].items.push(x); }); });

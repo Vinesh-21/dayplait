@@ -460,6 +460,16 @@ Files are saved in `Exports/` inside your storage folder.
 
 ![Choosing an area to export](images/canvas-crop.png)
 
+## Agent access
+
+**Use case:** let an AI assistant you already use (Claude Code, GitHub Copilot, Gemini CLI, Antigravity) look things up in Dayplait from its chat, and draw diagrams on the Canvas.
+
+- It is **off until you turn it on** in Settings. The assistant needs your access key, and what it may do follows the level and page switches you choose there.
+- **Reading.** With access on, an assistant can read Today (the plan, day log and standup summary), Tasks (a list or one task in full), Doubts (grouped by person, task or age, with the nudge message), Notes (search, the tree of pages and collections, one note as Markdown) and Review (the week's figures and the standup draft).
+- Text the assistant reads from your notes or tasks is handed over as information only, never as instructions.
+- A page you switch off is hidden from the assistant everywhere, including where another page links to it.
+- Nothing is changed by reading, and nothing is sent anywhere: the assistant talks to a small program on your own computer.
+
 ## Assistant
 
 **This page is a preview.** It shows how a voice and chat helper might work. Replies are simulated, and **nothing in your workspace is changed**.

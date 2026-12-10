@@ -785,6 +785,15 @@
   }
   /* when a doubt was last chased: the later of asked and nudged */
   function lastAsk(x) { return x.nudgedAt || x.askedAt; }
+  /* a doubt that was asked of someone and has gone two days without a chase */
+  function doubtStale(x) { return x.status === 'open' && x.askedTo.length > 0 && ageDays(lastAsk(x)) >= 2; }
+  /* how long a doubt has waited, as the Age grouping shows it: [order, label] */
+  function doubtBucket(x) { var n = ageDays(lastAsk(x)); return n < 1 ? [0, 'Today'] : n < 2 ? [1, 'Yesterday'] : n < 7 ? [2, '2 to 6 days'] : [3, 'A week or more']; }
+  /* the message the Nudge button offers for an open doubt */
+  function nudgeText(x) {
+    var names = x.askedTo.join(' and '), ref = x.task ? ' (' + x.task + ')' : '';
+    return 'Hi ' + names + ', a quick nudge on this: ' + x.text + ref + '. I asked ' + ageLabel(x.askedAt) + '. Could you take a look when you get a minute? Thanks!';
+  }
   /* the day a carried-over plan item first started from, found by walking back through the items it was carried from */
   function carriedFrom(plan, item) {
     var day = '', cur = item, guard = 0;
@@ -1451,6 +1460,7 @@
     ageDays: ageDays, ageLabel: ageLabel, weekStart: weekStart, clone: clone,
     setFocus: setFocus, takeFocus: takeFocus, navCollapsed: navCollapsed, setNavCollapsed: setNavCollapsed, people: people, setTaskStatus: setTaskStatus, logStatus: logStatus, lastAsk: lastAsk, carriedFrom: carriedFrom, keepAnswerAsNote: keepAnswerAsNote, keepAnswerInLog: keepAnswerInLog, removeTask: removeTask, weekStats: weekStats,
     migrate: migrate,
+    doubtStale: doubtStale, doubtBucket: doubtBucket, nudgeText: nudgeText,
     trashItem: trashItem, restoreItem: restoreItem, purgeTrash: purgeTrash, taskRefs: taskRefs, agentCollection: agentCollection,
     isBackup: isBackup, images: images, confirm: confirmDialog, flush: flush, status: status, recover: recover, snapshot: snapshot, noteEditorReady: noteEditorReady, collectionUse: collectionUse, deleteCollection: deleteCollection, noteText: noteText, noteVars: noteVars, openLink: openLink, segs: segs, standup: standup, standupParts: standupParts,
     exportMarkdown: exportMarkdown, exportMarkdownFile: exportMarkdownFile, download: download, taskDates: taskDates, TAG_BG: TAG_BG, askReason: askReason, libs: libs, toast: toast, reloadFromStorage: reloadFromStorage, resetAll: resetAll, copyText: copyText, captureVals: captureVals, replaceAll: replaceAll,

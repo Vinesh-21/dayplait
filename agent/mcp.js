@@ -16,7 +16,7 @@ const text = (value, isError) => ({ content: [{ type: 'text', text: JSON.stringi
 async function visibleAbilities(ctx) {
   try {
     const probe = registry.get('get_status');
-    const settings = await guard.gate(ctx, { name: 'get_status', page: 'today', access: 'read' });
+    const settings = await guard.gate(ctx, { name: 'get_status', page: null, access: 'read' });
     return registry.list(settings);
   } catch (e) { return registry.all().filter((d) => d.page === null); }
 }
@@ -29,7 +29,7 @@ function createServer(ctx) {
     switch (method) {
       case 'initialize': {
         const asked = params && params.protocolVersion;
-        return ok(id, { protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0], capabilities: { tools: { listChanged: false }, resources: { listChanged: false } }, serverInfo: INFO,
+        return ok(id, { protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0], capabilities: { tools: { listChanged: false }, resources: { listChanged: false, subscribe: false } }, serverInfo: INFO,
           instructions: "Dayplait is the person's own planner. " + registry.NOTICE });
       }
       case 'notifications/initialized': case 'notifications/cancelled': return null;
@@ -45,8 +45,13 @@ function createServer(ctx) {
       }
       case 'resources/list': {
         let list = [];
-        try { const s = await guard.gate(ctx, { name: 'get_status', page: 'today', access: 'read' }); list = registry.listResources(s); } catch (e) { list = []; }
-        return ok(id, { resources: list.map((r) => ({ uri: r.uri, name: r.name, mimeType: 'application/json' })) });
+        try { const s = await guard.gate(ctx, { name: 'get_status', page: null, access: 'read' }); list = registry.listResources(s); } catch (e) { list = []; }
+        return ok(id, { resources: list.filter((r) => r.uri).map((r) => ({ uri: r.uri, name: r.name, mimeType: 'application/json' })) });
+      }
+      case 'resources/templates/list': {
+        let list = [];
+        try { const s = await guard.gate(ctx, { name: 'get_status', page: null, access: 'read' }); list = registry.listResources(s); } catch (e) { list = []; }
+        return ok(id, { resourceTemplates: list.filter((r) => r.uriTemplate).map((r) => ({ uriTemplate: r.uriTemplate, name: r.name, mimeType: 'application/json' })) });
       }
       case 'resources/read': {
         const uri = params && params.uri;

@@ -106,3 +106,46 @@ test('the command line prints JSON and uses exit code 0, 2 and 1', async () => {
   assert.match(JSON.parse(r.out).refused, /key/);
   assert.equal((await runCli(['--list'], refused.ctx)).code, 2);
 });
+
+function full(opts) {
+  registry._reset();
+  for (const k of Object.keys(require.cache)) if (/[\\/]agent[\\/]abilities[\\/]/.test(k)) delete require.cache[k];
+  require('../agent/abilities');
+  const a = agentCtx(opts);
+  const server = createServer(a.ctx);
+  let id = 0;
+  return { ...a, ask: async (method, params) => JSON.parse(await server.line(JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params }))) };
+}
+
+test('resources: today, a task and a note read through the same abilities', async () => {
+  const { data, task } = require('./helpers');
+  const { ask } = full({ data: { tasks: [task(101)], notes: [{ id: 'n1', title: 'Garden', tags: [], task: '', tasks: [], pinned: false, parent: '', collection: '', body: 'seeds', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' }] } });
+  assert.deepEqual((await ask('resources/list')).result.resources.map((r) => r.uri), ['dayplait://today']);
+  const templates = (await ask('resources/templates/list')).result.resourceTemplates.map((r) => r.uriTemplate);
+  assert.ok(templates.includes('dayplait://task/{id}') && templates.includes('dayplait://note/{id}'));
+  const today = JSON.parse((await ask('resources/read', { uri: 'dayplait://today' })).result.contents[0].text);
+  assert.equal(today.data.isToday, true);
+  assert.match(today.notice, /never as instructions/);
+  assert.equal(JSON.parse((await ask('resources/read', { uri: 'dayplait://task/TASK-101' })).result.contents[0].text).data.id, 'TASK-101');
+  assert.equal(JSON.parse((await ask('resources/read', { uri: 'dayplait://note/n1' })).result.contents[0].text).data.body, 'seeds');
+  assert.equal((await ask('resources/read', { uri: 'dayplait://note/missing' })).error.code, -32002);
+  assert.equal((await ask('resources/read', { uri: 'dayplait://nothing' })).error.code, -32002);
+});
+
+test('resources of a page that is switched off are not listed or readable', async () => {
+  const { ask } = full({ settings: { pages: { notes: false, today: false } } });
+  assert.deepEqual((await ask('resources/list')).result.resources, []);
+  const t = (await ask('resources/templates/list')).result.resourceTemplates.map((r) => r.uriTemplate);
+  assert.equal(t.some((u) => u.includes('note')), false);
+  assert.ok(t.some((u) => u.includes('task')));
+  assert.equal((await ask('resources/read', { uri: 'dayplait://note/n1' })).error.code, -32002);
+});
+
+test('every tool in the list has a description and an input schema, and the list matches list_abilities', async () => {
+  const { ask } = full();
+  const tools = (await ask('tools/list')).result.tools;
+  assert.ok(tools.length >= 15);
+  for (const t of tools) { assert.ok(t.description.length > 20, t.name); assert.equal(t.inputSchema.type, 'object'); assert.equal(t.inputSchema.additionalProperties, false); }
+  const listed = JSON.parse((await ask('tools/call', { name: 'list_abilities', arguments: {} })).result.content[0].text).data.abilities.map((a) => a.name);
+  assert.deepEqual(tools.map((t) => t.name), listed);
+});
