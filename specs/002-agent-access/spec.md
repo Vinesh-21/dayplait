@@ -8,6 +8,12 @@
 
 **Input**: User description: "Expose each and every functionality of Dayplait so that other agents and harnesses (GitHub Copilot, Antigravity, Gemini CLI, Claude Code) can use Dayplait from their chat. On the canvas in particular: when the user describes something, for example an application flow or an architecture, the agent should be able to draw it."
 
+## Clarifications
+
+### Session 2026-12-10
+
+- Q: What counts as one agent "session" for the restore point? → A: One copy per burst of work, made before the first agent change after 30 minutes without any agent change.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Describe a flow or architecture and get a diagram on the canvas (Priority: P1)
@@ -75,7 +81,7 @@ A person who does not want any of this never has it. A person who does want it t
 
 1. **Given** a fresh install or an upgrade from an earlier version, **When** the person has not enabled agent access, **Then** no agent can read or change anything in Dayplait.
 2. **Given** agent access set to read-only, **When** an agent tries to change anything, **Then** the attempt is refused and nothing changes.
-3. **Given** writing is allowed, **When** an agent session makes its first change, **Then** a copy of the data is kept first, and the person can restore it from Settings.
+3. **Given** writing is allowed, **When** an agent makes a change after at least 30 minutes without any agent change, **Then** a copy of the data is kept first, and the person can restore it from Settings. Further changes within that burst of work share the same copy.
 4. **Given** agent access is on, **When** the person opens Settings, **Then** they can see a record of what agents changed, with when and what, and can turn access off at once.
 5. **Given** any agent, **When** it asks to delete everything, restore a backup, replace the data file or change the storage folder, **Then** the request is refused and the person is told to do it in the app.
 6. **Given** agent access is turned off while an agent is connected, **When** the agent makes its next request, **Then** it is refused and nothing is read or changed.
@@ -146,7 +152,7 @@ An agent that connects to Dayplait for the first time can ask what it can do and
 - **Data file damaged or storage folder unavailable:** reads and writes are refused with the same explanation the app gives, and nothing is written.
 - **Agent access turned off or the app closed mid-session:** the next request gets a clear answer saying why, and nothing is half-applied.
 - **A change fails part way:** a multi-step change such as drawing a diagram is applied entirely or not at all.
-- **Many requests in a short time:** an agent making many changes cannot fill the backups or push out the person's daily copies.
+- **Many requests in a short time:** an agent making many changes shares one restore point per 30-minute burst of work, so it cannot fill the backups or push out the person's daily copies.
 - **Upgrading from an earlier version:** existing data opens unchanged, and agent access starts off.
 
 ## Requirements *(mandatory)*
@@ -159,7 +165,7 @@ An agent that connects to Dayplait for the first time can ask what it can do and
 - **FR-002**: The person MUST be able to choose between read-only access and read-and-change access, and to turn access off at once.
 - **FR-003**: Agent access MUST work only on the person's own computer, and MUST NOT send Dayplait data to any other computer or service. No usage data is collected.
 - **FR-004**: Actions that delete or replace the whole record (delete everything, restore a backup, replace a damaged file, change the storage folder, change agent permissions) MUST be available only to the person in the app, and MUST be refused when an agent asks.
-- **FR-005**: Before an agent session makes its first change, the system MUST keep a copy of the data that the person can restore from Settings, without using up the 14 daily copies.
+- **FR-005**: Before an agent makes a change, the system MUST keep a copy of the data that the person can restore from Settings, unless an agent change was made in the last 30 minutes (a burst of work shares one copy). The copy MUST NOT use up the 14 daily copies, and each copy MUST be labelled with its time.
 - **FR-006**: Settings MUST show a record of what agents changed, with when and what, so the person can review it.
 - **FR-007**: Every refusal MUST say in plain words what was refused and why, and MUST leave the data untouched.
 
@@ -214,7 +220,7 @@ An agent that connects to Dayplait for the first time can ask what it can do and
 - **Group**: a named container holding parts.
 - **Board**: a canvas page holding shapes; may be drawn by an agent, by hand, or both.
 - **Problem report**: the list of faults found on a board.
-- **Restore point**: a copy of the data kept before an agent session's first change.
+- **Restore point**: a copy of the data kept before the first agent change after 30 minutes without any agent change, labelled with its time.
 - **Activity record**: one line in the list of what agents changed, with time, kind of change and what it touched.
 
 ## Success Criteria *(mandatory)*
