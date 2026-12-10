@@ -88,7 +88,7 @@ offered to agents (listed below only to show the coverage).
 | `board_check` | read | `id` | Problems: overlap, label too long for its shape, connection through a part, loose part |
 | `diagram_create` | write | a description, `title?` | New board id, the graph as built, and the problems found (none expected) |
 | `diagram_update` | write | `id`, `add?`, `rename?`, `remove?`, `connect?`, `disconnect?` | The graph. Parts not named are not moved |
-| `board_add_element` | write | `id`, `kind` (sticky, text, code), `text`, `near?` | The element |
+| `board_add_element` | write | `id`, `kind` (sticky, text, code, picture), `text` (not for picture), `picture?` (`{ type: png\|jpg\|gif\|webp, data: base64 }`, up to 5 MB), `near?` | The element. A picture is checked to be a real image of that type, stored in `Images/` through `save_image`, and drawn as an `image` element; SVG is not accepted |
 | `board_import` | write | `format` (`mermaid`, `excalidraw`), `text` | New board id (slice 5) |
 | `board_delete` | write | `id` | Moved to recently deleted |
 | `board_export_svg` | write | `id`, `name?` | File written to `Exports/` and its name |

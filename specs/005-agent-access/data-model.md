@@ -9,7 +9,7 @@ older app that reads newer data keeps the fields it does not know (Principle I, 
 |---|---|---|---|---|
 | root | `trash` | list of Recently deleted item | `[]` | Things an agent deleted, kept 30 days |
 | board | `origin` | `'agent'` or `''` | `''` | Drawn by an agent (FR-039). The person can clear it by editing the board |
-| collection | `id` of `agent-diagrams` | string | created on first use | Named "Agent diagrams". Keeps its id when renamed, so it is never created twice |
+| collection | `Collection.id` (fixed value `agent-diagrams`) | string | created on first use | Named "Agent diagrams". Keeps its id when renamed, so it is never created twice |
 | canvas element | `dk` | string, up to 60 characters | none | Stable name of a part in a diagram |
 
 `dk` is preserved by `cleanEl` (it keeps unknown fields) and is checked to be a short plain string.
@@ -24,6 +24,7 @@ older app that reads newer data keeps the fields it does not know (Principle I, 
   by: 'agent' }
 ```
 
+- `trash` retention: 30 days.
 - Removed by `purge(d)` when `deletedAt` is more than 30 days old, run at load and once a day.
 - `restore(d, id)` puts the item back and re-links `refs`. A task keeps its number (numbers are never
   reused, `taskSeq`). A board whose id is taken gets a new id. If a name is taken, the item comes back
@@ -52,7 +53,7 @@ One JSON object per line: `{ at, ability, page, summary, ids, level, burst }`. A
 through `--io`. The host keeps the last 1,000 lines. Settings shows them newest first. It never contains
 the key, or note and task text beyond a short title.
 
-### `Backups/agent-<YYYY-MM-DD-HHMMSS>.json`
+### `Restore point` (`Backups/agent-<YYYY-MM-DD-HHMMSS>.json`)
 
 A restore point. Made before the first agent change when the last agent change in
 `agent-activity.jsonl` is more than 30 minutes old (`burst` in the record tells which burst). Listed by the

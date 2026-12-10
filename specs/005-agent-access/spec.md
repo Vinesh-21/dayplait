@@ -58,6 +58,7 @@ A person asks their agent "what is on my plate today?", "which tasks are blocked
 1. **Given** a data file with tasks in several states, **When** the agent asks for tasks that are blocked, **Then** it receives exactly the tasks the Tasks page shows as blocked, each with its reason.
 2. **Given** open questions to several people, **When** the agent asks who the person is waiting on, **Then** the questions are grouped by person as on the Doubts page, with how long each has been waiting.
 3. **Given** notes with tags and links, **When** the agent searches by a word or a tag, **Then** it receives the matching notes with their text and links.
+   - **Empty states** (Notes rule 10): **Given** no notes at all, **When** the agent searches or asks for the notes tree, **Then** it receives an empty list and a plain sentence saying there are no notes, not an error. **Given** an empty collection, **When** the agent lists it, **Then** it receives an empty list for that collection. **Given** a note with no text, **When** the agent reads it, **Then** it receives the title and an empty body.
 4. **Given** a week of activity, **When** the agent asks for the weekly review or the standup draft, **Then** the figures and wording match what Review shows.
 
 ---
@@ -90,7 +91,7 @@ A person who does not want any of this never has it. A person who does want it t
 
 **Acceptance Scenarios**:
 
-1. **Given** a fresh install or an upgrade from an earlier version, **When** the person has not enabled agent access, **Then** no agent can read or change anything in Dayplait.
+1. **Given** a fresh install or an upgrade from an earlier version, **When** the person has not enabled agent access, **Then** no agent can read or change anything through Dayplait's agent interface.
 2. **Given** agent access set to read-only, **When** an agent tries to change anything, **Then** the attempt is refused and nothing changes.
 3. **Given** writing is allowed, **When** an agent makes a change after at least 30 minutes without any agent change, **Then** a copy of the data is kept first, and the person can restore it from Settings. Further changes within that burst of work share the same copy.
 4. **Given** agent access is on, **When** the person opens Settings, **Then** they can see a record of what agents changed, with when and what, and can turn access off at once.
@@ -169,6 +170,7 @@ An agent that connects to Dayplait for the first time can ask what it can do and
 - **Restoring a deleted item whose number or name is now taken:** the item comes back with a new name or number, and the person is told.
 - **A change fails part way:** a multi-step change such as drawing a diagram is applied entirely or not at all.
 - **Many requests in a short time:** an agent making many changes shares one restore point per 30-minute burst of work, so it cannot fill the backups or push out the person's daily copies.
+- **No notes, an empty collection or an empty note:** reading returns empty results with a plain sentence, never an error; creating the first note, adding to an empty collection and appending to an empty note work like any other.
 - **Upgrading from an earlier version:** existing data opens unchanged, and agent access starts off.
 
 ## Requirements *(mandatory)*
@@ -177,11 +179,11 @@ An agent that connects to Dayplait for the first time can ask what it can do and
 
 **Access and control**
 
-- **FR-001**: Agent access MUST be off until the person turns it on in Settings, including after an upgrade.
+- **FR-001**: Agent access through Dayplait's agent interface MUST be off until the person turns it on in Settings, including after an upgrade.
 - **FR-002**: The person MUST be able to choose between read-only access and read-and-change access, and to turn access off at once.
 - **FR-038**: The person MUST be able to choose, per page (Today, Tasks, Doubts, Notes, Canvas, Review), whether agents can see and change it. A page that is switched off MUST be invisible to agents: its contents are never returned, it is left out of searches and the list of abilities, and anything linked from another page shows only that a link exists.
 - **FR-003**: Agent access MUST work only on the person's own computer, and MUST NOT send Dayplait data to any other computer or service. No usage data is collected.
-- **FR-037**: Every agent request MUST carry an access key made in Settings, and requests without the right key MUST be refused. The person MUST be able to make a new key at any time, which stops every assistant using the old one. The key MUST NOT be shown in the activity record or returned to agents.
+- **FR-037**: Every request to Dayplait's agent interface MUST carry an access key made in Settings, and requests without the right key MUST be refused. The person MUST be able to make a new key at any time, which stops every assistant using the old one. The key MUST NOT be shown in the activity record or returned to agents.
 - **FR-004**: Actions that delete or replace the whole record (delete everything, restore a backup, replace a damaged file, change the storage folder, change agent permissions) and actions that the app always confirms with a dialog or a picker (delete a note, delete a collection, link a task to a note, unlink one) MUST be available only to the person in the app, and MUST be refused or not offered when an agent asks.
 - **FR-005**: Before an agent makes a change, the system MUST keep a copy of the data that the person can restore from Settings, unless an agent change was made in the last 30 minutes (a burst of work shares one copy). The copy MUST NOT use up the 14 daily copies, and each copy MUST be labelled with its time.
 - **FR-006**: Settings MUST show a record of what agents changed, with when and what, so the person can review it.
@@ -198,7 +200,7 @@ An agent that connects to Dayplait for the first time can ask what it can do and
 - **FR-011**: Where changes are allowed, agents MUST be able to do what a person can do on each page, except the actions in FR-004: plan the day, add unplanned work, write the day log, create and update tasks and their progress, add and resolve questions, create and edit notes and templates, and create and edit boards.
 - **FR-012**: A change made by an agent MUST follow the same rules as the same change made in the app, including task numbering, the required reason for a blocked task, carry-over of unfinished items, and the validation of imported content.
 - **FR-013**: A change made of several steps MUST be applied entirely or not at all.
-- **FR-014**: An agent's changes MUST NOT overwrite data that the app has not yet seen or that was changed elsewhere, and MUST NOT lose changes made in the open app.
+- **FR-014**: An agent's changes MUST NOT overwrite data that the app has not yet seen or that was changed elsewhere, and MUST NOT lose changes made in the open app (anything that cannot be applied alongside an agent's change is kept in a backup, see FR-036).
 - **FR-015**: When an agent deletes a single task, plan item, question or board, the item MUST move to a "recently deleted" list in the app for 30 days, from which the person can restore it. The agent MUST NOT need the person's confirmation, and the deletion MUST appear in the activity record.
 - **FR-035**: Agents MUST be able to read and change data while the app is closed, and while it is open.
 - **FR-036**: While the app is open, a change made by an agent MUST appear in it within 5 seconds without a restart. If the person has text not yet saved that cannot be applied alongside it, that text MUST be kept in a backup and the person MUST be told.
@@ -215,7 +217,7 @@ An agent that connects to Dayplait for the first time can ask what it can do and
 - **FR-022**: Agents MUST be able to read a board back as a list of parts, connections, groups and labels, including those drawn or edited by hand.
 - **FR-023**: Agents MUST be able to add, rename, reconnect and remove parts on an existing board by their name, without moving shapes the agent was not asked to change.
 - **FR-024**: Agents MUST be able to get a picture of a board (as an SVG drawing in this release) and a list of problems found on it (overlaps, labels that do not fit, connections through shapes, disconnected parts).
-- **FR-025**: Agents MUST be able to add sticky notes, text, code blocks and pictures to a board, and to place them near an existing part.
+- **FR-025**: Agents MUST be able to add sticky notes, text, code blocks and pictures (PNG, JPEG, GIF or WebP, up to 5 MB) to a board, and to place them near an existing part. A picture that is too large, of another kind, or not a real image MUST be refused with a plain message.
 - **FR-026**: Agents MUST be able to export a board as an SVG picture. PNG export stays in the app in this release.
 - **FR-027**: Diagram text in a common text form for flowcharts MUST be accepted as an alternative to the part-and-connection description, and invalid or unsupported text MUST be refused with the position of the fault.
 - **FR-028**: Sequence diagrams and data-model diagrams MUST be supported after flowcharts and architectures.
@@ -254,14 +256,14 @@ An agent that connects to Dayplait for the first time can ask what it can do and
 - **SC-003**: After a diagram is drawn, moving any shape by hand keeps 100% of its arrows attached.
 - **SC-004**: Asking an agent to add or rename one part leaves 100% of the other shapes where they were.
 - **SC-005**: Every question in the Today, Tasks, Doubts, Notes and Review pages can be answered by an agent with the same figures the page shows.
-- **SC-006**: With agent access off, 0 requests from any agent read or change data.
-- **SC-007**: With read-only access, 0 changes by an agent succeed.
+- **SC-006**: With agent access off, 0 requests to Dayplait's agent interface read or change data.
+- **SC-007**: With read-only access, 0 changes through the agent interface succeed.
 - **SC-008**: After any agent session, the person can return to the state before it in under 1 minute.
-- **SC-009**: 0 agent requests succeed at deleting everything, restoring a backup, replacing the data file or changing the storage folder.
+- **SC-009**: 0 requests to the agent interface succeed at deleting everything, restoring a backup, replacing the data file or changing the storage folder.
 - **SC-010**: A person can connect any one of the four named assistants by following the guide in under 10 minutes.
 - **SC-011**: Every function on the app's pages is either available to agents or listed with a reason for being left out.
 - **SC-012**: No data leaves the person's computer because of this feature, which can be verified by running the app with no network.
-- **SC-013**: With the app open, an agent-drawn board appears on screen within 5 seconds, with no restart and no lost typing.
+- **SC-013**: With the app open, an agent-drawn board appears on screen within 5 seconds with no restart. Anything the person had typed but not saved that could not be applied alongside it is kept in a backup and the person is told (FR-036).
 
 ## Assumptions
 
@@ -274,5 +276,6 @@ An agent that connects to Dayplait for the first time can ask what it can do and
 - Content from agents is treated as untrusted, in line with how the app treats all imported content.
 - The "recently deleted" list is new to the app. In this release it holds only items deleted by agents; items deleted by hand keep today's behaviour.
 - No new paid or restrictively licensed component will be shipped. Any new dependency has to meet the project's licence rules and be justified in the change that adds it.
+- The access key and the switches control which assistants may use Dayplait's agent interface. They are not a wall against a program that can already read the person's files: an assistant with a shell can open the data file directly, and anything that starts the Dayplait program in its windowless mode reaches the same files. The usage guide says so plainly.
 - Existing data opens unchanged. Agent access starts off for every existing user.
 - Agents work whether or not the Dayplait window is open. When it is closed, changes are saved straight to the person's data and are there the next time the app opens. When it is open, the app takes up an agent's change as it happens, so a new diagram appears on screen without restarting. Decided with the maintainer.
