@@ -31,6 +31,7 @@ const BACKUP_DIR: &str = "Backups";
 const IMAGE_DIR: &str = "Images";
 /// How many automatic daily backups are kept.
 const KEEP_DAILY: usize = 14;
+const KEEP_AGENT: usize = 30;
 /// Longest file name written, in bytes (file systems allow 255).
 const MAX_NAME: usize = 200;
 
@@ -659,8 +660,27 @@ fn write_data(app: AppHandle, json: String, accept: Vec<String>, day: String) ->
 /// Keep a copy of some data in the Backups folder.
 #[tauri::command]
 fn save_backup(app: AppHandle, label: String, text: String) -> Result<String, String> {
-  let p = backup_path(&active_dir(&app)?, &label)?;
+  save_backup_in(&active_dir(&app)?, &label, &text)
+}
+
+/// Write a backup. Restore points made before an agent changes something (named `agent-...`) are
+/// kept to the newest KEEP_AGENT; the daily and other backups are never touched here.
+pub fn save_backup_in(dir: &Path, label: &str, text: &str) -> Result<String, String> {
+  let p = backup_path(dir, label)?;
   atomic_write(&p, text.as_bytes())?;
+  if label.starts_with("agent-") {
+    if let Some(backups) = p.parent() {
+      let mut mine: Vec<PathBuf> = fs::read_dir(backups)
+        .map_err(|e| e.to_string())?
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|q| q.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("agent-") && n.ends_with(".json")))
+        .collect();
+      mine.sort();
+      for old in mine.iter().rev().skip(KEEP_AGENT) {
+        let _ = fs::remove_file(old);
+      }
+    }
+  }
   Ok(p.to_string_lossy().into())
 }
 
@@ -1310,5 +1330,21 @@ mod tests {
       assert!(agent_settings_write_in(&dir, bad).is_err(), "{bad}");
     }
     assert_eq!(agent_settings_read_in(&dir).unwrap().as_deref(), Some(ok));
+  }
+
+  #[test]
+  fn only_the_newest_thirty_restore_points_are_kept() {
+    let dir = temp_dir("agent-backups");
+    save_backup_in(&dir, "daily-2026-01-01", "{}").unwrap();
+    save_backup_in(&dir, "before-delete-x", "{}").unwrap();
+    for i in 0..35 {
+      save_backup_in(&dir, &format!("agent-2026-12-10-{:06}", 100000 + i), "{}").unwrap();
+    }
+    let names: Vec<String> = fs::read_dir(dir.join("Backups")).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into()).collect();
+    let agent: Vec<_> = names.iter().filter(|n| n.starts_with("agent-")).collect();
+    assert_eq!(agent.len(), KEEP_AGENT);
+    assert!(names.contains(&"agent-2026-12-10-100034.json".to_string()));
+    assert!(!names.contains(&"agent-2026-12-10-100000.json".to_string()));
+    assert!(names.contains(&"daily-2026-01-01.json".to_string()) && names.contains(&"before-delete-x.json".to_string()));
   }
 }

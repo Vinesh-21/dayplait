@@ -7,7 +7,7 @@
     "frontendDist": "../dist",
     "devUrl": "http://localhost:5173",
     "beforeDevCommand": "npm run dev",
-    "beforeBuildCommand": "npm run build"
+    "beforeBuildCommand": "npm run build && npm run build:agent"
   },
   "app": {
     "windows": [
@@ -40,7 +40,8 @@
     "macOS": { "signingIdentity": "-" },
     "resources": {
       "../LICENSE": "LICENSE",
-      "../THIRD-PARTY-NOTICES.md": "THIRD-PARTY-NOTICES.md"
+      "../THIRD-PARTY-NOTICES.md": "THIRD-PARTY-NOTICES.md",
+      "../dist-agent/dayplait-agent.mjs": "agent/dayplait-agent.mjs"
     },
     "icon": [
       "icons/32x32.png",

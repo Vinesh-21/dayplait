@@ -66,3 +66,138 @@ test('the Agent diagrams collection is made once and keeps its id when renamed o
   assert.equal(WD.agentCollection(d).id, 'agent-diagrams');
   assert.equal(d.collections.length, 1);
 });
+
+const { agentSettings, agentCtx } = require('./helpers');
+const run = require('../agent/run');
+const registry = require('../agent/registry');
+const guard = require('../agent/guard');
+
+const probe = (name, access, page, fn) => {
+  if (!registry.get(name)) registry.register({ name, page, access, description: 'test', input: { properties: { n: { type: 'string' } } }, handler: fn });
+};
+probe('probe_read', 'read', 'tasks', async () => 'read ok');
+probe('probe_add', 'write', 'tasks', async (input, api) => (await api.write((d) => { d.tasks.push({ id: 'TASK-900', title: input.n || 'x', status: 'todo', logs: [], createdAt: '2026-12-10T10:00:00.000Z' }); return { result: 'added', summary: 'Added a task', ids: ['TASK-900'] }; })).result);
+
+test('a call with access off, no settings, or damaged settings is refused with what to do', async () => {
+  for (const agent of [null, '{ nope', '[]', agentSettings({ enabled: false })]) {
+    const { ctx, disk } = agentCtx({ agent });
+    const r = await run.call(ctx, 'probe_read', {});
+    assert.equal(r.refused, true, String(agent));
+    assert.match(r.error.refused, /access is off|could not read/i);
+    assert.ok(r.error.fix);
+    assert.equal(disk.writes, 0);
+  }
+});
+
+test('the wrong key, no key, and an old key after a new one are refused', async () => {
+  for (const key of ['wrong', '', undefined]) {
+    const { ctx } = agentCtx({ key: key === undefined ? '' : key });
+    const r = await run.call(ctx, 'probe_read', {});
+    assert.equal(r.refused, true);
+    assert.match(r.error.refused, /key/);
+  }
+  const { ctx, disk } = agentCtx();
+  assert.equal((await run.call(ctx, 'probe_read', {})).data, 'read ok');
+  disk.agent = agentSettings({}, 'k2');   // the person made a new key
+  const r = await run.call(ctx, 'probe_read', {});
+  assert.equal(r.refused, true);
+  assert.match(r.error.fix, /new key stops the old one/);
+});
+
+test('read-only blocks a change and a switched-off page blocks everything on it', async () => {
+  const ro = agentCtx({ settings: { level: 'read' } });
+  assert.equal((await run.call(ro.ctx, 'probe_read', {})).data, 'read ok');
+  const r = await run.call(ro.ctx, 'probe_add', {});
+  assert.match(r.error.refused, /read only/);
+  assert.equal(ro.disk.writes, 0);
+  const off = agentCtx({ settings: { pages: { tasks: false } } });
+  assert.match((await run.call(off.ctx, 'probe_read', {})).error.refused, /tasks page is switched off/);
+});
+
+test('system abilities work with the page switches off but still need the key', async () => {
+  const { ctx } = agentCtx({ settings: { pages: { today: false, tasks: false } } });
+  const r = await run.call(ctx, 'get_status', {});
+  assert.equal(r.isError, false);
+  assert.equal(r.data.pages.tasks, false);
+  const bad = agentCtx({ key: 'nope' });
+  assert.equal((await run.call(bad.ctx, 'get_status', {})).refused, true);
+});
+
+test('a change is one file write, and the first of a burst makes a restore point', async () => {
+  const { ctx, disk, clock } = agentCtx();
+  assert.equal((await run.call(ctx, 'probe_add', { n: 'A' })).data, 'added');
+  assert.equal(disk.writes, 1);
+  assert.deepEqual(Object.keys(disk.backups), ['agent-2026-12-10-100000.json']);
+  assert.equal(JSON.parse(disk.file).tasks.length, 1);
+  clock.t += 10 * 60000;
+  await run.call(ctx, 'probe_add', { n: 'B' });
+  assert.equal(Object.keys(disk.backups).length, 1, 'same burst: no new restore point');
+  clock.t += 31 * 60000;
+  await run.call(ctx, 'probe_add', { n: 'C' });
+  assert.equal(Object.keys(disk.backups).length, 2, 'a new burst after 30 quiet minutes');
+  assert.equal(disk.activity.length, 3);
+  const line = JSON.parse(disk.activity[0]);
+  assert.deepEqual(Object.keys(line).sort(), ['ability', 'at', 'burst', 'ids', 'level', 'page', 'summary']);
+  assert.doesNotMatch(disk.activity.join(''), /k1/);
+  assert.equal(JSON.parse(disk.activity[1]).burst, JSON.parse(disk.activity[2]).burst);
+  assert.notEqual(line.burst, JSON.parse(disk.activity[1]).burst);
+});
+
+test('a conflict starts again from the new file, up to three times, then changes nothing', async () => {
+  const one = agentCtx();
+  one.disk.conflicts = 2;
+  assert.equal((await run.call(one.ctx, 'probe_add', {})).data, 'added');
+  assert.equal(JSON.parse(one.disk.file).tasks.length, 1);
+  const none = agentCtx();
+  none.disk.conflicts = 3;
+  const r = await run.call(none.ctx, 'probe_add', {});
+  assert.equal(r.isError, true);
+  assert.match(r.error.error, /nothing was changed/);
+  assert.equal(JSON.parse(none.disk.file).tasks.length, 0);
+  assert.equal(none.disk.writes, 0);
+});
+
+test('a missing folder, a missing file and a damaged file are explained and nothing is written', async () => {
+  const none = agentCtx(); none.disk.configured = false;
+  assert.match((await run.call(none.ctx, 'probe_add', {})).error.error, /Open Dayplait once and choose a data folder/);
+  const empty = agentCtx(); empty.disk.file = null;
+  assert.match((await run.call(empty.ctx, 'probe_add', {})).error.error, /no data yet/);
+  const bad = agentCtx(); bad.disk.file = '{ nope';
+  assert.match((await run.call(bad.ctx, 'probe_add', {})).error.error, /damaged/);
+  for (const c of [none, empty, bad]) { assert.equal(c.disk.writes, 0); assert.deepEqual(Object.keys(c.disk.backups), []); }
+});
+
+test('no restore point means no change: a failing backup stops the write', async () => {
+  const { ctx, disk } = agentCtx();
+  disk.failBackups = new Error('disk full');
+  const r = await run.call(ctx, 'probe_add', {});
+  assert.equal(r.isError, true);
+  assert.equal(disk.writes, 0);
+});
+
+test('the key is checked as a salted SHA-256 hash and never appears in results or the record', async () => {
+  assert.equal(guard.hashKey('ab', 'cd'), require('crypto').createHash('sha256').update('abcd').digest('hex'));
+  const { ctx, disk } = agentCtx();
+  const r = await run.call(ctx, 'get_status', {});
+  assert.doesNotMatch(JSON.stringify(r), /k1|keyHash/);
+  await run.call(ctx, 'probe_add', {});
+  assert.doesNotMatch(disk.activity.join(''), /k1|keyHash/);
+});
+
+test('input that does not match the ability is refused in plain words before anything else', async () => {
+  const { ctx, disk } = agentCtx();
+  disk.agent = null;
+  const r = await run.call(ctx, 'probe_add', { n: 5 });
+  assert.match(r.error.error, /must be a string/);
+  assert.match((await run.call(ctx, 'probe_add', { extra: 1 })).error.error, /not an input/);
+  assert.match((await run.call(ctx, 'nothing_here', {})).error.error, /no ability called/);
+});
+
+test('nothing under agent/ can open a network connection', () => {
+  const fs = require('fs'), path = require('path');
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
+  const files = walk(path.join(__dirname, '..', 'agent')).filter((f) => f.endsWith('.js'));
+  assert.ok(files.length > 5);
+  const banned = /\brequire\(\s*['"](?:node:)?(?:net|http|https|http2|dgram|dns|tls|dns\/promises)['"]\s*\)|\bfrom\s+['"](?:node:)?(?:net|http|https|http2|dgram|dns|tls)['"]|\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b/;
+  for (const f of files) assert.doesNotMatch(fs.readFileSync(f, 'utf8'), banned, f);
+});

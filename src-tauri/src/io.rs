@@ -119,9 +119,7 @@ fn handle(cmd: &str, req: &Value, data_dir: Option<&Path>) -> Result<Value, Stri
       Ok(val(&r))
     }
     "save_backup" => {
-      let p = backup_path(&data_folder(data_dir)?, text(req, "label")?)?;
-      atomic_write(&p, text(req, "text")?.as_bytes())?;
-      Ok(json!(p.to_string_lossy()))
+      Ok(json!(save_backup_in(&data_folder(data_dir)?, text(req, "label")?, text(req, "text")?)?))
     }
     "list_backups" => Ok(val(&list_backups_in(&data_folder(data_dir)?)?)),
     "read_backup" => Ok(json!(read_backup_in(&data_folder(data_dir)?, text(req, "name")?)?)),
