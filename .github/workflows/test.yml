@@ -29,7 +29,7 @@ jobs:
       - run: npm ci
       - run: python3 scripts/check-licences.py
       - run: npm test
-      - run: npm run build
+      - run: npm run build && npm run build:agent
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
       # the windowless `--io` mode the agent host uses (specs/005-agent-access)
       - run: cargo build --release --locked --manifest-path src-tauri/Cargo.toml
@@ -55,7 +55,7 @@ jobs:
 
       - run: npm ci
       - run: npm test
-      - run: npm run build
+      - run: npm run build && npm run build:agent
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
       - run: cargo build --release --locked --manifest-path src-tauri/Cargo.toml
       - run: node --test tests/agent-io.test.js
@@ -83,5 +83,5 @@ jobs:
 
       - run: npm ci
       - run: npx playwright install ${{ matrix.browsers }}
-      - run: npm run build
+      - run: npm run build && npm run build:agent
       - run: npm run test:browser -- ${{ matrix.projects }}
