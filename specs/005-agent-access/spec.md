@@ -1,6 +1,6 @@
 # Feature Specification: Agent Access
 
-**Feature Branch**: `002-agent-access`
+**Feature Branch**: `005-agent-access`
 
 **Created**: 2026-12-10
 
