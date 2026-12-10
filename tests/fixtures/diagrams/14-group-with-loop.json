@@ -1,0 +1,59 @@
+{
+ "title": "Worker pool",
+ "parts": [
+  {
+   "key": "in",
+   "label": "Inbox"
+  },
+  {
+   "key": "take",
+   "label": "Take job",
+   "group": "pool"
+  },
+  {
+   "key": "run",
+   "label": "Run job",
+   "group": "pool"
+  },
+  {
+   "key": "fail",
+   "label": "Failed?",
+   "kind": "decision",
+   "group": "pool"
+  },
+  {
+   "key": "out",
+   "label": "Outbox"
+  }
+ ],
+ "groups": [
+  {
+   "key": "pool",
+   "label": "Worker"
+  }
+ ],
+ "connections": [
+  {
+   "from": "in",
+   "to": "take"
+  },
+  {
+   "from": "take",
+   "to": "run"
+  },
+  {
+   "from": "run",
+   "to": "fail"
+  },
+  {
+   "from": "fail",
+   "to": "take",
+   "label": "retry"
+  },
+  {
+   "from": "fail",
+   "to": "out",
+   "label": "done"
+  }
+ ]
+}

@@ -1,0 +1,44 @@
+{
+ "title": "Retry loop",
+ "direction": "right",
+ "parts": [
+  {
+   "key": "send",
+   "label": "Send request"
+  },
+  {
+   "key": "wait",
+   "label": "Wait for reply",
+   "kind": "decision"
+  },
+  {
+   "key": "ok",
+   "label": "Handle reply",
+   "kind": "end"
+  },
+  {
+   "key": "backoff",
+   "label": "Back off"
+  }
+ ],
+ "connections": [
+  {
+   "from": "send",
+   "to": "wait"
+  },
+  {
+   "from": "wait",
+   "to": "ok",
+   "label": "reply"
+  },
+  {
+   "from": "wait",
+   "to": "backoff",
+   "label": "timeout"
+  },
+  {
+   "from": "backoff",
+   "to": "send"
+  }
+ ]
+}

@@ -1,0 +1,75 @@
+{
+ "title": "All kinds",
+ "parts": [
+  {
+   "key": "s",
+   "label": "Start",
+   "kind": "start"
+  },
+  {
+   "key": "st",
+   "label": "Step",
+   "kind": "step"
+  },
+  {
+   "key": "d",
+   "label": "Decide?",
+   "kind": "decision"
+  },
+  {
+   "key": "db",
+   "label": "Database",
+   "kind": "store"
+  },
+  {
+   "key": "ext",
+   "label": "Partner API",
+   "kind": "external"
+  },
+  {
+   "key": "n",
+   "label": "Remember: retry twice",
+   "kind": "note"
+  },
+  {
+   "key": "c",
+   "label": "if (x) {\n  run();\n}",
+   "kind": "code"
+  },
+  {
+   "key": "e",
+   "label": "End",
+   "kind": "end"
+  }
+ ],
+ "connections": [
+  {
+   "from": "s",
+   "to": "st"
+  },
+  {
+   "from": "st",
+   "to": "d"
+  },
+  {
+   "from": "d",
+   "to": "db"
+  },
+  {
+   "from": "db",
+   "to": "ext"
+  },
+  {
+   "from": "ext",
+   "to": "e"
+  },
+  {
+   "from": "n",
+   "to": "st"
+  },
+  {
+   "from": "c",
+   "to": "d"
+  }
+ ]
+}

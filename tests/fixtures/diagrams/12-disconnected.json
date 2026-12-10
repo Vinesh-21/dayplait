@@ -1,0 +1,31 @@
+{
+ "title": "Two islands",
+ "parts": [
+  {
+   "key": "a",
+   "label": "A"
+  },
+  {
+   "key": "b",
+   "label": "B"
+  },
+  {
+   "key": "c",
+   "label": "C"
+  },
+  {
+   "key": "d",
+   "label": "D"
+  }
+ ],
+ "connections": [
+  {
+   "from": "a",
+   "to": "b"
+  },
+  {
+   "from": "c",
+   "to": "d"
+  }
+ ]
+}

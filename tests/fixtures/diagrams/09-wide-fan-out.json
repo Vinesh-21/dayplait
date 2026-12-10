@@ -1,0 +1,331 @@
+{
+ "title": "Fan out",
+ "parts": [
+  {
+   "key": "hub",
+   "label": "Dispatcher"
+  },
+  {
+   "key": "w0",
+   "label": "Worker 0"
+  },
+  {
+   "key": "w1",
+   "label": "Worker 1"
+  },
+  {
+   "key": "w2",
+   "label": "Worker 2"
+  },
+  {
+   "key": "w3",
+   "label": "Worker 3"
+  },
+  {
+   "key": "w4",
+   "label": "Worker 4"
+  },
+  {
+   "key": "w5",
+   "label": "Worker 5"
+  },
+  {
+   "key": "w6",
+   "label": "Worker 6"
+  },
+  {
+   "key": "w7",
+   "label": "Worker 7"
+  },
+  {
+   "key": "w8",
+   "label": "Worker 8"
+  },
+  {
+   "key": "w9",
+   "label": "Worker 9"
+  },
+  {
+   "key": "w10",
+   "label": "Worker 10"
+  },
+  {
+   "key": "w11",
+   "label": "Worker 11"
+  },
+  {
+   "key": "w12",
+   "label": "Worker 12"
+  },
+  {
+   "key": "w13",
+   "label": "Worker 13"
+  },
+  {
+   "key": "w14",
+   "label": "Worker 14"
+  },
+  {
+   "key": "w15",
+   "label": "Worker 15"
+  },
+  {
+   "key": "w16",
+   "label": "Worker 16"
+  },
+  {
+   "key": "w17",
+   "label": "Worker 17"
+  },
+  {
+   "key": "w18",
+   "label": "Worker 18"
+  },
+  {
+   "key": "w19",
+   "label": "Worker 19"
+  },
+  {
+   "key": "w20",
+   "label": "Worker 20"
+  },
+  {
+   "key": "w21",
+   "label": "Worker 21"
+  },
+  {
+   "key": "w22",
+   "label": "Worker 22"
+  },
+  {
+   "key": "w23",
+   "label": "Worker 23"
+  },
+  {
+   "key": "w24",
+   "label": "Worker 24"
+  },
+  {
+   "key": "w25",
+   "label": "Worker 25"
+  },
+  {
+   "key": "w26",
+   "label": "Worker 26"
+  },
+  {
+   "key": "w27",
+   "label": "Worker 27"
+  },
+  {
+   "key": "w28",
+   "label": "Worker 28"
+  },
+  {
+   "key": "w29",
+   "label": "Worker 29"
+  },
+  {
+   "key": "w30",
+   "label": "Worker 30"
+  },
+  {
+   "key": "w31",
+   "label": "Worker 31"
+  },
+  {
+   "key": "w32",
+   "label": "Worker 32"
+  },
+  {
+   "key": "w33",
+   "label": "Worker 33"
+  },
+  {
+   "key": "w34",
+   "label": "Worker 34"
+  },
+  {
+   "key": "w35",
+   "label": "Worker 35"
+  },
+  {
+   "key": "w36",
+   "label": "Worker 36"
+  },
+  {
+   "key": "w37",
+   "label": "Worker 37"
+  },
+  {
+   "key": "w38",
+   "label": "Worker 38"
+  },
+  {
+   "key": "w39",
+   "label": "Worker 39"
+  }
+ ],
+ "connections": [
+  {
+   "from": "hub",
+   "to": "w0"
+  },
+  {
+   "from": "hub",
+   "to": "w1"
+  },
+  {
+   "from": "hub",
+   "to": "w2"
+  },
+  {
+   "from": "hub",
+   "to": "w3"
+  },
+  {
+   "from": "hub",
+   "to": "w4"
+  },
+  {
+   "from": "hub",
+   "to": "w5"
+  },
+  {
+   "from": "hub",
+   "to": "w6"
+  },
+  {
+   "from": "hub",
+   "to": "w7"
+  },
+  {
+   "from": "hub",
+   "to": "w8"
+  },
+  {
+   "from": "hub",
+   "to": "w9"
+  },
+  {
+   "from": "hub",
+   "to": "w10"
+  },
+  {
+   "from": "hub",
+   "to": "w11"
+  },
+  {
+   "from": "hub",
+   "to": "w12"
+  },
+  {
+   "from": "hub",
+   "to": "w13"
+  },
+  {
+   "from": "hub",
+   "to": "w14"
+  },
+  {
+   "from": "hub",
+   "to": "w15"
+  },
+  {
+   "from": "hub",
+   "to": "w16"
+  },
+  {
+   "from": "hub",
+   "to": "w17"
+  },
+  {
+   "from": "hub",
+   "to": "w18"
+  },
+  {
+   "from": "hub",
+   "to": "w19"
+  },
+  {
+   "from": "hub",
+   "to": "w20"
+  },
+  {
+   "from": "hub",
+   "to": "w21"
+  },
+  {
+   "from": "hub",
+   "to": "w22"
+  },
+  {
+   "from": "hub",
+   "to": "w23"
+  },
+  {
+   "from": "hub",
+   "to": "w24"
+  },
+  {
+   "from": "hub",
+   "to": "w25"
+  },
+  {
+   "from": "hub",
+   "to": "w26"
+  },
+  {
+   "from": "hub",
+   "to": "w27"
+  },
+  {
+   "from": "hub",
+   "to": "w28"
+  },
+  {
+   "from": "hub",
+   "to": "w29"
+  },
+  {
+   "from": "hub",
+   "to": "w30"
+  },
+  {
+   "from": "hub",
+   "to": "w31"
+  },
+  {
+   "from": "hub",
+   "to": "w32"
+  },
+  {
+   "from": "hub",
+   "to": "w33"
+  },
+  {
+   "from": "hub",
+   "to": "w34"
+  },
+  {
+   "from": "hub",
+   "to": "w35"
+  },
+  {
+   "from": "hub",
+   "to": "w36"
+  },
+  {
+   "from": "hub",
+   "to": "w37"
+  },
+  {
+   "from": "hub",
+   "to": "w38"
+  },
+  {
+   "from": "hub",
+   "to": "w39"
+  }
+ ]
+}

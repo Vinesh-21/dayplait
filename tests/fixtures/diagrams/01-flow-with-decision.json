@@ -1,0 +1,101 @@
+{
+ "title": "Checkout flow",
+ "direction": "right",
+ "parts": [
+  {
+   "key": "start",
+   "label": "Customer opens cart",
+   "kind": "start"
+  },
+  {
+   "key": "items",
+   "label": "Review items"
+  },
+  {
+   "key": "login",
+   "label": "Logged in?",
+   "kind": "decision"
+  },
+  {
+   "key": "signin",
+   "label": "Sign in"
+  },
+  {
+   "key": "address",
+   "label": "Enter address"
+  },
+  {
+   "key": "pay",
+   "label": "Pay with card"
+  },
+  {
+   "key": "check",
+   "label": "Fraud check",
+   "kind": "decision"
+  },
+  {
+   "key": "confirm",
+   "label": "Send confirmation email"
+  },
+  {
+   "key": "ship",
+   "label": "Ship order"
+  },
+  {
+   "key": "done",
+   "label": "Order placed",
+   "kind": "end"
+  }
+ ],
+ "connections": [
+  {
+   "from": "start",
+   "to": "items"
+  },
+  {
+   "from": "items",
+   "to": "login"
+  },
+  {
+   "from": "login",
+   "to": "signin",
+   "label": "no"
+  },
+  {
+   "from": "login",
+   "to": "address",
+   "label": "yes"
+  },
+  {
+   "from": "signin",
+   "to": "address"
+  },
+  {
+   "from": "address",
+   "to": "pay"
+  },
+  {
+   "from": "pay",
+   "to": "check"
+  },
+  {
+   "from": "check",
+   "to": "confirm",
+   "label": "ok"
+  },
+  {
+   "from": "check",
+   "to": "items",
+   "label": "declined",
+   "style": "dashed"
+  },
+  {
+   "from": "confirm",
+   "to": "ship"
+  },
+  {
+   "from": "ship",
+   "to": "done"
+  }
+ ]
+}

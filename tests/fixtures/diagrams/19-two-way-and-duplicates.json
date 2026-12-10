@@ -1,0 +1,39 @@
+{
+ "title": "Pairs",
+ "parts": [
+  {
+   "key": "a",
+   "label": "A"
+  },
+  {
+   "key": "b",
+   "label": "B"
+  },
+  {
+   "key": "c",
+   "label": "C"
+  }
+ ],
+ "connections": [
+  {
+   "from": "a",
+   "to": "b"
+  },
+  {
+   "from": "b",
+   "to": "a"
+  },
+  {
+   "from": "a",
+   "to": "b"
+  },
+  {
+   "from": "b",
+   "to": "c"
+  },
+  {
+   "from": "c",
+   "to": "a"
+  }
+ ]
+}

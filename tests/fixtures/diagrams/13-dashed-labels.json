@@ -1,0 +1,36 @@
+{
+ "title": "Labels",
+ "parts": [
+  {
+   "key": "a",
+   "label": "Service A"
+  },
+  {
+   "key": "b",
+   "label": "Service B"
+  },
+  {
+   "key": "c",
+   "label": "Service C"
+  }
+ ],
+ "connections": [
+  {
+   "from": "a",
+   "to": "b",
+   "label": "HTTP /v1/orders",
+   "style": "dashed"
+  },
+  {
+   "from": "b",
+   "to": "c",
+   "label": "gRPC"
+  },
+  {
+   "from": "a",
+   "to": "c",
+   "label": "cache lookup",
+   "style": "dashed"
+  }
+ ]
+}

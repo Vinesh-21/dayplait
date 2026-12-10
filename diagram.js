@@ -1,5 +1,424 @@
 'use strict';
-/* Diagram building for agents (filled in by User Story 1). A classic script, so the app and the agent host load it the same way. */
+/* Diagrams from a description: parts, connections and groups in, a readable board out. No positions, sizes or
+   colours are sent by the caller. A classic script, so the app and the agent host load it the same way; it needs
+   canvas-editor.js loaded first, and uses its own text measuring, drawing rules and arrow binding.
+   The layout is written for this app (layered: ranks by longest path, crossings reduced by barycentre sweeps),
+   with no outside library. See specs/005-agent-access/research.md R7. */
 (function () {
-  window.WDDiagram = {};
+  var LIMITS = { parts: 300, connections: 600, groups: 20, title: 80, label: 200, edgeLabel: 80 };
+  var KINDS = ['step', 'decision', 'start', 'end', 'store', 'external', 'note', 'code'];
+  var KEY = /^[A-Za-z0-9_.-]{1,60}$/;
+  var GROUP_KEY = /^[A-Za-z0-9_.-]{1,57}$/;
+  var FS = 18, GAP = 40, FLOW_GAP = 90, MIN_GAP = 24;
+  var PAD_X = 28, PAD_TOP = 46, PAD_BOT = 28;
+  var THEME = { ink: '#1c1917', card: '#ffffff', muted: '#78716c', line: '#e7e5e4', hair: '#f5f5f4', bg: '#fafaf9', btn: '#292524', btnInk: '#fff', dark: false };
+  var COLORS = { step: 'sky', decision: 'yellow', start: 'mint', end: 'peach', store: 'lavender', external: 'gray', note: 'yellow', code: 'none' };
+
+  function C() { var c = window.WDCanvas && window.WDCanvas._t; if (!c) throw new Error('diagram.js needs canvas-editor.js loaded first.'); return c; }
+  function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+  function isObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+  function hash(s) { var h = 5381; for (var i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h; }
+
+  /* ---------- checking the description ---------- */
+  function near(word, keys) {
+    var best = null, bd = 3;
+    keys.forEach(function (k) {
+      var d = distance(String(word).toLowerCase(), k.toLowerCase());
+      if (d < bd || (d <= 3 && (k.toLowerCase().indexOf(String(word).toLowerCase()) === 0 || String(word).toLowerCase().indexOf(k.toLowerCase()) === 0))) { bd = d; best = k; }
+    });
+    return best;
+  }
+  function distance(a, b) {
+    if (Math.abs(a.length - b.length) > 3) return 9;
+    var row = [], i, j;
+    for (j = 0; j <= b.length; j++) row[j] = j;
+    for (i = 1; i <= a.length; i++) {
+      var prev = row[0]; row[0] = i;
+      for (j = 1; j <= b.length; j++) { var t = row[j]; row[j] = Math.min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = t; }
+    }
+    return row[b.length];
+  }
+  function fault(list, path, problem, hint) { var f = { path: path, problem: problem }; if (hint) f.hint = hint; list.push(f); }
+
+  /* Returns { ok, faults, description } where description is the cleaned copy. Nothing is drawn when ok is false. */
+  function validate(input) {
+    var faults = [], d = { title: 'Diagram', direction: 'right', parts: [], groups: [], connections: [] };
+    if (!isObj(input)) { fault(faults, '', 'the description must be an object with parts and connections', 'send { "parts": [...], "connections": [...] }'); return { ok: false, faults: faults }; }
+    if (input.title !== undefined) {
+      if (typeof input.title !== 'string' || !input.title.trim() || input.title.length > LIMITS.title) fault(faults, 'title', 'the title must be 1 to ' + LIMITS.title + ' characters');
+      else d.title = input.title.trim();
+    }
+    if (input.direction !== undefined) {
+      if (input.direction !== 'right' && input.direction !== 'down') fault(faults, 'direction', 'the direction must be "right" or "down"');
+      else d.direction = input.direction;
+    }
+    var groups = Array.isArray(input.groups) ? input.groups : input.groups === undefined ? [] : null;
+    if (groups === null) fault(faults, 'groups', 'groups must be a list');
+    var parts = Array.isArray(input.parts) ? input.parts : null;
+    if (!parts) fault(faults, 'parts', 'parts must be a list');
+    else if (!parts.length) fault(faults, 'parts', 'a diagram needs at least one part');
+    else if (parts.length > LIMITS.parts) fault(faults, 'parts', 'at most ' + LIMITS.parts + ' parts, and there are ' + parts.length, 'split it into two diagrams');
+    var conns = Array.isArray(input.connections) ? input.connections : input.connections === undefined ? [] : null;
+    if (conns === null) fault(faults, 'connections', 'connections must be a list');
+    else if (conns.length > LIMITS.connections) fault(faults, 'connections', 'at most ' + LIMITS.connections + ' connections, and there are ' + conns.length);
+    if (groups && groups.length > LIMITS.groups) fault(faults, 'groups', 'at most ' + LIMITS.groups + ' groups, and there are ' + groups.length);
+    if (faults.length && (!parts || !parts.length || parts.length > LIMITS.parts || (conns && conns.length > LIMITS.connections) || (groups && groups.length > LIMITS.groups) || groups === null || conns === null)) return { ok: false, faults: faults };
+
+    var gkeys = {}, groupList = [];
+    (groups || []).forEach(function (g, i) {
+      var at = 'groups[' + i + ']';
+      if (!isObj(g)) return fault(faults, at, 'a group must be an object with a key and a label');
+      if (typeof g.key !== 'string' || !GROUP_KEY.test(g.key)) fault(faults, at + '.key', 'a group key is 1 to 57 letters, digits, "-", "_" or "."');
+      else if (has(gkeys, g.key)) fault(faults, at + '.key', 'two groups have the key "' + g.key + '"');
+      if (typeof g.label !== 'string' || !g.label.trim() || g.label.length > LIMITS.edgeLabel) fault(faults, at + '.label', 'a group label is 1 to ' + LIMITS.edgeLabel + ' characters');
+      if (typeof g.key === 'string' && typeof g.label === 'string') { gkeys[g.key] = 1; groupList.push({ key: g.key, label: g.label.trim() }); }
+    });
+    var keys = {}, partList = [];
+    parts.forEach(function (p, i) {
+      var at = 'parts[' + i + ']';
+      if (!isObj(p)) return fault(faults, at, 'a part must be an object with a key and a label');
+      if (typeof p.key !== 'string' || !KEY.test(p.key)) fault(faults, at + '.key', 'a part key is 1 to 60 letters, digits, "-", "_" or "."', typeof p.key === 'string' ? 'remove spaces and symbols' : 'give each part a short key such as "api"');
+      else if (has(keys, p.key)) fault(faults, at + '.key', 'two parts have the key "' + p.key + '"', 'keys must be different');
+      if (typeof p.label !== 'string' || !p.label.trim()) fault(faults, at + '.label', 'a part needs a label');
+      else if (p.label.length > LIMITS.label) fault(faults, at + '.label', 'a label is at most ' + LIMITS.label + ' characters, and this one has ' + p.label.length);
+      var kind = p.kind === undefined ? 'step' : p.kind;
+      if (KINDS.indexOf(kind) < 0) fault(faults, at + '.kind', 'the kind "' + kind + '" is not known', 'use one of: ' + KINDS.join(', '));
+      if (p.group !== undefined && p.group !== '' && !has(gkeys, p.group)) fault(faults, at + '.group', 'no group with key "' + p.group + '"', hintFor(p.group, groupList.map(function (g) { return g.key; })));
+      if (typeof p.key === 'string' && typeof p.label === 'string') { keys[p.key] = 1; partList.push({ key: p.key, label: p.label.trim(), kind: KINDS.indexOf(kind) < 0 ? 'step' : kind, group: p.group || '' }); }
+    });
+    var connList = [];
+    (conns || []).forEach(function (c, i) {
+      var at = 'connections[' + i + ']';
+      if (!isObj(c)) return fault(faults, at, 'a connection must be an object with from and to');
+      ['from', 'to'].forEach(function (end) {
+        if (typeof c[end] !== 'string' || !has(keys, c[end])) fault(faults, at + '.' + end, 'no part with key "' + c[end] + '"', hintFor(c[end], Object.keys(keys)));
+      });
+      if (c.label !== undefined && (typeof c.label !== 'string' || c.label.length > LIMITS.edgeLabel)) fault(faults, at + '.label', 'a connection label is at most ' + LIMITS.edgeLabel + ' characters');
+      if (c.style !== undefined && c.style !== 'solid' && c.style !== 'dashed') fault(faults, at + '.style', 'the style must be "solid" or "dashed"');
+      if (typeof c.from === 'string' && typeof c.to === 'string') connList.push({ from: c.from, to: c.to, label: typeof c.label === 'string' ? c.label : '', style: c.style === 'dashed' ? 'dashed' : 'solid' });
+    });
+    if (faults.length) return { ok: false, faults: faults };
+    d.parts = partList; d.groups = groupList; d.connections = connList;
+    return { ok: true, faults: [], description: d };
+  }
+  function hintFor(word, keys) { var k = near(word, keys); return k ? 'did you mean "' + k + '"?' : undefined; }
+
+  /* A run of 30 or more characters with no space cannot wrap, so it is split for drawing; the part keeps its key and the text stays readable. */
+  function soften(label) { return String(label).replace(/[^\s]{31,}/g, function (run) { return run.match(/.{1,30}/g).join('\n'); }); }
+
+  /* ---------- sizes ---------- */
+  function shapeType(kind) { return kind === 'decision' ? 'diamond' : kind === 'start' || kind === 'end' ? 'ellipse' : kind === 'note' ? 'sticky' : kind === 'code' ? 'code' : 'rect'; }
+  function probe(kind, label, w, h) { return { id: 'probe', type: shapeType(kind), x: 0, y: 0, w: w, h: h || 0, text: label, ff: 'hand', fs: FS }; }
+  function textLines(e) { var c = C(); return c.layoutText(e, c.styleOf(e, THEME)); }
+
+  /* a part's size: the narrowest width that keeps the label to three lines, with one spare line of height and 12% of width */
+  function sizeOf(kind, label) {
+    var c = C(), lh = FS * 1.25, t = shapeType(kind);
+    if (t !== 'code') label = soften(label);
+    if (t === 'code') {
+      var lines = String(label).split('\n'), widest = lines.reduce(function (m, l) { return Math.max(m, l.length); }, 0);
+      var w0 = Math.min(520, Math.max(200, widest * 8.4 + 40));
+      return { w: Math.ceil(w0 * 1.12), h: Math.ceil(lines.length * 13 * 1.6 + 36) };
+    }
+    var widths = t === 'sticky' ? [190, 240, 300] : [150, 190, 240, 300, 360], w, L, chosen = widths[widths.length - 1], i;
+    for (i = 0; i < widths.length; i++) {
+      w = widths[i]; L = textLines(probe(kind, label, w * (t === 'diamond' ? 1.4 : t === 'ellipse' ? 1.15 : 1)));
+      chosen = w; if (L.lines.length <= 3) break;
+    }
+    var fw = chosen * (t === 'diamond' ? 1.4 : t === 'ellipse' ? 1.15 : 1);
+    L = textLines(probe(kind, label, fw));
+    var body = (L.lines.length + 1) * lh;
+    var h = t === 'diamond' ? body / 0.5 : t === 'ellipse' ? body / 0.7 + 8 : body + (t === 'sticky' ? 24 : 20);
+    return { w: Math.ceil(fw * 1.12), h: Math.ceil(Math.max(t === 'diamond' ? 84 : 56, h)) };
+  }
+
+  /* ---------- the layered layout ---------- */
+  /* nodes: [{ id, fw, cw }] (extent along the flow and across it); edges: [[idA, idB]]; gaps: optional { rank: [flow gap after rank r] }.
+     Returns centres: { id: { f, c } } (flow and cross), the size, which edges were turned round, and where each long link passes. */
+  function layered(nodes, edges, flowGap) {
+    var idx = {}, n = nodes.length, i;
+    nodes.forEach(function (nd, k) { idx[nd.id] = k; });
+    var seen = {}, E = [];
+    edges.forEach(function (e) {
+      var a = idx[e[0]], b = idx[e[1]]; if (a === undefined || b === undefined || a === b) return;
+      var k = a + '>' + b; if (seen[k]) return; seen[k] = 1; E.push([a, b]);
+    });
+    var out = nodes.map(function () { return []; });
+    E.forEach(function (e) { out[e[0]].push(e[1]); });
+    /* turn back-links round, found by a depth-first search */
+    var state = [], back = {};
+    for (i = 0; i < n; i++) state[i] = 0;
+    for (var s = 0; s < n; s++) {
+      if (state[s]) continue;
+      var stack = [[s, 0]]; state[s] = 1;
+      while (stack.length) {
+        var top = stack[stack.length - 1], v = top[0];
+        if (top[1] < out[v].length) {
+          var w = out[v][top[1]++];
+          if (state[w] === 1) back[v + '>' + w] = 1;
+          else if (!state[w]) { state[w] = 1; stack.push([w, 0]); }
+        } else { state[v] = 2; stack.pop(); }
+      }
+    }
+    var dag = [], dagSeen = {};
+    E.forEach(function (e) {
+      var a = e[0], b = e[1], r = back[a + '>' + b];
+      if (r) { var t = a; a = b; b = t; }
+      var k = a + '>' + b; if (dagSeen[k]) return; dagSeen[k] = 1; dag.push([a, b]);
+    });
+    /* ranks by longest path */
+    var indeg = nodes.map(function () { return 0; }), adj = nodes.map(function () { return []; }), rank = nodes.map(function () { return 0; });
+    dag.forEach(function (e) { adj[e[0]].push(e[1]); indeg[e[1]]++; });
+    var queue = [];
+    for (i = 0; i < n; i++) if (!indeg[i]) queue.push(i);
+    for (var q = 0; q < queue.length; q++) {
+      var u = queue[q];
+      adj[u].forEach(function (v) { rank[v] = Math.max(rank[v], rank[u] + 1); if (--indeg[v] === 0) queue.push(v); });
+    }
+    /* every node of a layer, with short pieces standing in for long links */
+    var all = nodes.map(function (nd, k) { return { real: k, fw: nd.fw, cw: nd.cw, rank: rank[k], up: [], down: [] }; });
+    var chains = {};
+    dag.forEach(function (e) {
+      var a = e[0], b = e[1], prev = a, mids = [];
+      for (var r = rank[a] + 1; r < rank[b]; r++) {
+        var d = { real: -1, fw: 0, cw: 8, rank: r, up: [], down: [] };
+        all.push(d); var di = all.length - 1; mids.push(di);
+        all[prev].down.push(di); d.up.push(prev); prev = di;
+      }
+      all[prev].down.push(b); all[b].up.push(prev);
+      chains[a + '>' + b] = mids;
+    });
+    var layers = [], maxRank = 0;
+    all.forEach(function (nd) { maxRank = Math.max(maxRank, nd.rank); });
+    for (i = 0; i <= maxRank; i++) layers.push([]);
+    all.forEach(function (nd, k) { layers[nd.rank].push(k); });
+    function reindex() { layers.forEach(function (L) { L.forEach(function (k, p) { all[k].pos = p; }); }); }
+    reindex();
+    function sweep(down) {
+      var from = down ? 1 : maxRank - 1, to = down ? maxRank + 1 : -1, step = down ? 1 : -1;
+      for (var r = from; r !== to; r += step) {
+        var L = layers[r], keyed = L.map(function (k) {
+          var nb = down ? all[k].up : all[k].down;
+          var bary = nb.length ? nb.reduce(function (m, x) { return m + all[x].pos; }, 0) / nb.length : all[k].pos;
+          return { k: k, bary: bary, pos: all[k].pos };
+        });
+        keyed.sort(function (a, b) { return a.bary - b.bary || a.pos - b.pos; });
+        layers[r] = keyed.map(function (x) { return x.k; });
+        layers[r].forEach(function (k, p) { all[k].pos = p; });
+      }
+    }
+    for (var pass = 0; pass < 4; pass++) sweep(pass % 2 === 0);
+    /* across the flow: even spacing, then each part pulled toward its neighbours while keeping its order */
+    function sep(a, b) { return (all[a].cw + all[b].cw) / 2 + (all[a].real < 0 || all[b].real < 0 ? MIN_GAP + 4 : GAP); }
+    layers.forEach(function (L) { var at = 0; L.forEach(function (k, p) { if (p) at += sep(L[p - 1], k); all[k].c = at; }); });
+    function relax(down) {
+      var from = down ? 1 : maxRank - 1, to = down ? maxRank + 1 : -1, step = down ? 1 : -1;
+      for (var r = from; r !== to; r += step) {
+        var L = layers[r], want = L.map(function (k) {
+          var nb = down ? all[k].up : all[k].down;
+          return nb.length ? nb.reduce(function (m, x) { return m + all[x].c; }, 0) / nb.length : all[k].c;
+        });
+        var pos = want.slice(), p;
+        for (p = 1; p < L.length; p++) pos[p] = Math.max(pos[p], pos[p - 1] + sep(L[p - 1], L[p]));
+        for (p = L.length - 2; p >= 0; p--) pos[p] = Math.min(pos[p], pos[p + 1] - sep(L[p], L[p + 1]));
+        for (p = 1; p < L.length; p++) pos[p] = Math.max(pos[p], pos[p - 1] + sep(L[p - 1], L[p]));
+        var shift = L.length ? want.reduce(function (m, w, j) { return m + (w - pos[j]); }, 0) / L.length : 0;
+        L.forEach(function (k, j) { all[k].c = pos[j] + shift; });
+        /* a uniform shift keeps the gaps; make sure the first still has room */
+      }
+    }
+    for (pass = 0; pass < 6; pass++) relax(pass % 2 === 0);
+    var lo = Infinity, hi = -Infinity;
+    all.forEach(function (nd) { lo = Math.min(lo, nd.c - nd.cw / 2); hi = Math.max(hi, nd.c + nd.cw / 2); });
+    if (!isFinite(lo)) { lo = 0; hi = 0; }
+    all.forEach(function (nd) { nd.c -= lo; });
+    /* along the flow */
+    var at = 0, centres = {}, pieces = {};
+    layers.forEach(function (L, r) {
+      var ext = L.reduce(function (m, k) { return Math.max(m, all[k].fw); }, 0);
+      L.forEach(function (k) { all[k].f = at + ext / 2; });
+      at += ext + (r < maxRank ? Math.max(FLOW_GAP, flowGap ? (flowGap[r] || 0) : 0) : 0);
+    });
+    nodes.forEach(function (nd, k) { centres[nd.id] = { f: all[k].f, c: all[k].c }; });
+    Object.keys(chains).forEach(function (k) { pieces[k] = chains[k].map(function (d) { return { f: all[d].f, c: all[d].c }; }); });
+    return { centres: centres, flow: at, cross: hi - lo, back: back, pieces: pieces, idx: idx, rank: rank };
+  }
+
+  /* Where everything goes. measure is optional: (kind, label) -> { w, h }. */
+  function layout(desc, measure) {
+    var sizeFn = measure || sizeOf, horizontal = desc.direction !== 'down';
+    var size = {}, unitOf = {}, groupsByKey = {};
+    desc.parts.forEach(function (p) { size[p.key] = sizeFn(p.kind, p.label); });
+    desc.groups.forEach(function (g) { groupsByKey[g.key] = { key: g.key, label: g.label, parts: [] }; });
+    desc.parts.forEach(function (p) { if (p.group) groupsByKey[p.group].parts.push(p.key); });
+    var map = function (sz) { return horizontal ? { fw: sz.w, cw: sz.h } : { fw: sz.h, cw: sz.w }; };
+    var abs = function (f, c) { return horizontal ? { x: f, y: c } : { x: c, y: f }; };
+    var labelGap = function (conns) {
+      var gaps = {};
+      return gaps;
+    };
+    /* inside each group */
+    var blocks = {};
+    Object.keys(groupsByKey).forEach(function (gk) {
+      var g = groupsByKey[gk]; if (!g.parts.length) return;
+      var inside = {}; g.parts.forEach(function (k) { inside[k] = 1; });
+      var res = layered(g.parts.map(function (k) { var m = map(size[k]); return { id: k, fw: m.fw, cw: m.cw }; }),
+        desc.connections.filter(function (c) { return inside[c.from] && inside[c.to]; }).map(function (c) { return [c.from, c.to]; }), edgeGaps(desc, inside, horizontal));
+      var w = (horizontal ? res.flow : res.cross), h = (horizontal ? res.cross : res.flow);
+      blocks[gk] = { res: res, w: w + PAD_X * 2, h: h + PAD_TOP + PAD_BOT, inside: inside };
+    });
+    /* the outer layout: loose parts and groups as single blocks */
+    var units = [], unitSize = {};
+    desc.parts.forEach(function (p) {
+      var u = p.group && blocks[p.group] ? 'g:' + p.group : 'p:' + p.key;
+      unitOf[p.key] = u;
+      if (u.charAt(0) === 'p') { units.push({ id: u, ...map(size[p.key]) }); unitSize[u] = size[p.key]; }
+    });
+    Object.keys(blocks).forEach(function (gk) { var b = blocks[gk], m = map({ w: b.w, h: b.h }); units.push({ id: 'g:' + gk, fw: m.fw, cw: m.cw }); unitSize['g:' + gk] = { w: b.w, h: b.h }; });
+    var outer = layered(units, desc.connections.map(function (c) { return [unitOf[c.from], unitOf[c.to]]; }), edgeGaps(desc, null, horizontal, unitOf));
+    var place = function (u) { var cc = outer.centres[u], sz = unitSize[u], top = abs(cc.f, cc.c); return { x: top.x - sz.w / 2, y: top.y - sz.h / 2, w: sz.w, h: sz.h }; };
+    var parts = {}, groups = {}, routes = [];
+    desc.parts.forEach(function (p) { if (unitOf[p.key].charAt(0) === 'p') { var r = place(unitOf[p.key]); parts[p.key] = r; } });
+    Object.keys(blocks).forEach(function (gk) {
+      var b = blocks[gk], r = place('g:' + gk);
+      groups[gk] = { x: r.x, y: r.y, w: r.w, h: r.h, label: groupsByKey[gk].label };
+      Object.keys(b.res.centres).forEach(function (k) {
+        var cc = b.res.centres[k], sz = size[k], pt = abs(cc.f, cc.c);
+        parts[k] = { x: r.x + PAD_X + pt.x - sz.w / 2, y: r.y + PAD_TOP + pt.y - sz.h / 2, w: sz.w, h: sz.h };
+      });
+    });
+    /* routes: the order of ranks tells which links run backward, and long links pass through their pieces */
+    desc.connections.forEach(function (c, i) {
+      var a = c.from, b = c.to, route = { index: i, back: false, via: [] };
+      if (a === b) { route.loop = true; routes.push(route); return; }
+      var ua = unitOf[a], ub = unitOf[b];
+      if (ua === ub && ua.charAt(0) === 'g') {
+        var res = blocks[ua.slice(2)].res, ia = res.idx[a], ib = res.idx[b], off = place(ua);
+        route.back = !!res.back[ia + '>' + ib] || (!!res.back[ib + '>' + ia] && !res.back[ia + '>' + ib] && res.rank[ia] > res.rank[ib]);
+        var key = route.back ? ib + '>' + ia : ia + '>' + ib, mids = res.pieces[key] || [];
+        route.via = (route.back ? mids.slice().reverse() : mids).map(function (m) { var pt = abs(m.f, m.c); return { x: off.x + PAD_X + pt.x, y: off.y + PAD_TOP + pt.y }; });
+      } else if (ua !== ub) {
+        var oa = outer.idx[ua], ob = outer.idx[ub];
+        route.back = !!outer.back[oa + '>' + ob];
+        var okey = route.back ? ob + '>' + oa : oa + '>' + ob, omids = outer.pieces[okey] || [];
+        route.via = (route.back ? omids.slice().reverse() : omids).map(function (m) { var pt = abs(m.f, m.c); return { x: pt.x, y: pt.y }; });
+      } else route.back = false;
+      routes.push(route);
+    });
+    var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    Object.keys(parts).forEach(function (k) { var r = parts[k]; minX = Math.min(minX, r.x); minY = Math.min(minY, r.y); maxX = Math.max(maxX, r.x + r.w); maxY = Math.max(maxY, r.y + r.h); });
+    Object.keys(groups).forEach(function (k) { var r = groups[k]; minX = Math.min(minX, r.x); minY = Math.min(minY, r.y); maxX = Math.max(maxX, r.x + r.w); maxY = Math.max(maxY, r.y + r.h); });
+    return { parts: parts, groups: groups, routes: routes, bounds: { x: minX, y: minY, w: maxX - minX, h: maxY - minY } };
+  }
+  /* room between ranks for connection labels when the flow runs left to right */
+  function edgeGaps(desc, inside, horizontal, unitOf) { return null; }
+
+  /* ---------- elements ---------- */
+  function base(id, type, x, y, w, h, extra) {
+    var e = { id: id, type: type, x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h), text: '', color: 'none', stroke: '', fillStyle: 'solid', sw: 2, dash: 'solid', op: 100, rough: 1, seed: 1, ff: 'hand', fs: FS };
+    for (var k in extra) if (has(extra, k)) e[k] = extra[k];
+    return e;
+  }
+  /* Elements for a description and its layout. Colours are names from the app's own palette, so they follow the light and dark theme. */
+  function build(desc, lay, opts) {
+    var c = C(), els = [], n = 0, prefix = (opts && opts.prefix) || 'd', byKey = {};
+    var nid = function () { return prefix + (++n).toString(36); };
+    var gid = {};
+    Object.keys(lay.groups).forEach(function (gk) {
+      var g = lay.groups[gk], grp = 'g' + prefix + gk.length + hash(gk).toString(36).slice(0, 5);
+      gid[gk] = grp;
+      var rect = base(nid(), 'rect', g.x, g.y, g.w, g.h, { dash: 'dashed', rough: 0, sw: 2, op: 70, seed: 1 + hash('g' + gk) % 1e9, dk: ('g.' + gk).slice(0, 60), g: grp, gn: g.label.slice(0, 80) });
+      els.push(rect);
+      els.push(base(nid(), 'text', g.x + 14, g.y + 10, Math.min(g.w - 28, 260), 26, { text: g.label, fs: 18, ff: 'hand', rough: 0, dk: ('gl.' + gk).slice(0, 60), g: grp }));
+    });
+    desc.parts.forEach(function (p) {
+      var r = lay.parts[p.key], t = shapeType(p.kind), extra = { text: p.kind === 'code' ? p.label : soften(p.label), color: COLORS[p.kind], dk: p.key, seed: 1 + hash(p.key) % 1e9 };
+      if (p.kind === 'external') { extra.dash = 'dashed'; }
+      if (t === 'code') { extra.rough = 0; extra.color = 'none'; extra.stroke = ''; extra.lang = 'auto'; extra.cfs = 13; extra.cth = ''; }
+      if (t === 'sticky') { extra.stroke = ''; extra.sw = 1; }
+      var e = base(nid(), t, r.x, r.y, r.w, r.h, extra);
+      if (p.group && gid[p.group]) e.g = gid[p.group];
+      byKey[p.key] = e; els.push(e);
+    });
+    desc.connections.forEach(function (cn, i) {
+      var a = byKey[cn.from], b = byKey[cn.to], route = lay.routes[i];
+      var horiz = desc.direction !== 'down';
+      var at = function (el, u, v) { return { x: el.x + u * el.w, y: el.y + v * el.h }; };
+      var e = base(nid(), 'arrow', 0, 0, 0, 0, { text: cn.label, dash: cn.style === 'dashed' ? 'dashed' : 'solid', rough: 0, sw: 2, fs: 16, ah0: '', ah1: 'arrow', seed: 1 + hash(cn.from + '>' + cn.to + i) % 1e9 });
+      if (route && route.loop) {
+        /* a loop on one part: from the top right round to the top left, held at fixed spots */
+        e.b0 = { id: a.id, u: 0.72, v: 0 }; e.b1 = { id: a.id, u: 0.28, v: 0 };
+        e.x = a.x + a.w * 0.72; e.y = a.y; e.w = a.w * 0.44; e.h = 0;
+        e.pts = [[0, 0], [-a.w * 0.44, 0]]; e.cp = [-a.w * 0.22, -70];
+      } else {
+        /* held on the sides that face each other (the top, or the right when flowing down, for a link going back) */
+        var back = !!(route && route.back);
+        var s0 = back ? (horiz ? [0.5, 0] : [1, 0.5]) : (horiz ? [1, 0.5] : [0.5, 1]);
+        var s1 = back ? s0 : (horiz ? [0, 0.5] : [0.5, 0]);
+        e.b0 = { id: a.id, u: s0[0], v: s0[1] }; e.b1 = { id: b.id, u: s1[0], v: s1[1] };
+        var p0 = at(a, s0[0], s0[1]), p1 = at(b, s1[0], s1[1]), via = route ? route.via : [];
+        var abs = [p0].concat(via, [p1]);
+        e.x = p0.x; e.y = p0.y;
+        e.pts = abs.map(function (q) { return [q.x - p0.x, q.y - p0.y]; });
+        if (back && !via.length) {
+          var bow = 70 + Math.min(120, Math.hypot(p1.x - p0.x, p1.y - p0.y) / 6);
+          e.cp = [(p1.x - p0.x) / 2 + (horiz ? 0 : 2 * bow), (p1.y - p0.y) / 2 + (horiz ? -2 * bow : 0)];
+        }
+        var xs = e.pts.map(function (q) { return q[0]; }), ys = e.pts.map(function (q) { return q[1]; });
+        e.w = Math.max.apply(null, xs) - Math.min.apply(null, xs); e.h = Math.max.apply(null, ys) - Math.min.apply(null, ys);
+      }
+      els.push(e);
+    });
+    var board = { els: els, links: [] };
+    c.cleanBoard(board);
+    c.settle(board.els);
+    return board.els;
+  }
+
+  /* ---------- checking a board ---------- */
+  function isPart(e) { return !!e.dk && e.dk.indexOf('g.') !== 0 && e.dk.indexOf('gl.') !== 0 && ({ rect: 1, ellipse: 1, diamond: 1, sticky: 1, code: 1 })[e.type]; }
+  function nameOf(e) { return e.dk || (e.text ? String(e.text).slice(0, 30) : e.id); }
+  function boxesTouch(a, b, gap) { return a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap; }
+  function segHitsBox(p, q, r) {
+    var t0 = 0, t1 = 1, dx = q[0] - p[0], dy = q[1] - p[1], pp = [-dx, dx, -dy, dy], qq = [p[0] - r.x, r.x + r.w - p[0], p[1] - r.y, r.y + r.h - p[1]];
+    for (var i = 0; i < 4; i++) {
+      if (pp[i] === 0) { if (qq[i] < 0) return false; }
+      else { var t = qq[i] / pp[i]; if (pp[i] < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; } }
+    }
+    return true;
+  }
+  /* what is wrong with the drawing: [{ kind, ids, where }]. Empty means it reads well. */
+  function check(board) {
+    var c = C(), els = (board && board.els) || [], problems = [], parts = els.filter(isPart), lh = FS * 1.25;
+    for (var i = 0; i < parts.length; i++) for (var j = i + 1; j < parts.length; j++) {
+      if (boxesTouch(c.bb(parts[i]), c.bb(parts[j]), -1)) problems.push({ kind: 'overlap', ids: [parts[i].id, parts[j].id], where: '"' + nameOf(parts[i]) + '" overlaps "' + nameOf(parts[j]) + '"' });
+    }
+    parts.forEach(function (e) {
+      if (!e.text || e.type === 'code') return;
+      var L = textLines(e), usable = e.type === 'diamond' ? e.h * 0.5 : e.type === 'ellipse' ? e.h * 0.7 : e.h - (e.type === 'sticky' ? 24 : 20);
+      if (L.lines.length * L.lh > usable + 0.5) problems.push({ kind: 'label-too-tall', ids: [e.id], where: 'the label of "' + nameOf(e) + '" does not fit its shape' });
+    });
+    var arrows = els.filter(function (e) { return e.type === 'arrow'; }), bound = {};
+    arrows.forEach(function (a) {
+      ['b0', 'b1'].forEach(function (k) { if (a[k]) bound[a[k].id] = 1; });
+      var ends = [a.b0 && a.b0.id, a.b1 && a.b1.id], pts = c.curvePts(a);
+      parts.forEach(function (p) {
+        if (ends.indexOf(p.id) >= 0) return;
+        var r = c.bb(p), inner = { x: r.x + 3, y: r.y + 3, w: r.w - 6, h: r.h - 6 };
+        for (var k = 1; k < pts.length; k++) if (segHitsBox(pts[k - 1], pts[k], inner)) { problems.push({ kind: 'crosses-part', ids: [a.id, p.id], where: 'a connection passes through "' + nameOf(p) + '"' }); return; }
+      });
+    });
+    if (arrows.length) parts.forEach(function (p) { if (!bound[p.id]) problems.push({ kind: 'loose-part', ids: [p.id], where: '"' + nameOf(p) + '" has no connection' }); });
+    return problems;
+  }
+
+  /* validate, lay out, build and check in one go. Returns { ok, faults } or { ok, els, problems, layout, description }. */
+  function draw(input, opts) {
+    var v = validate(input);
+    if (!v.ok) return { ok: false, faults: v.faults };
+    var lay = layout(v.description, opts && opts.measure), els = build(v.description, lay, opts);
+    return { ok: true, description: v.description, layout: lay, els: els, problems: check({ els: els }) };
+  }
+
+  window.WDDiagram = { LIMITS: LIMITS, KINDS: KINDS, validate: validate, layout: layout, build: build, check: check, draw: draw, sizeOf: sizeOf, _layered: layered };
 })();

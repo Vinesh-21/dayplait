@@ -1,0 +1,55 @@
+{
+ "title": "Ring",
+ "parts": [
+  {
+   "key": "r0",
+   "label": "Stage 0"
+  },
+  {
+   "key": "r1",
+   "label": "Stage 1"
+  },
+  {
+   "key": "r2",
+   "label": "Stage 2"
+  },
+  {
+   "key": "r3",
+   "label": "Stage 3"
+  },
+  {
+   "key": "r4",
+   "label": "Stage 4"
+  },
+  {
+   "key": "r5",
+   "label": "Stage 5"
+  }
+ ],
+ "connections": [
+  {
+   "from": "r0",
+   "to": "r1"
+  },
+  {
+   "from": "r1",
+   "to": "r2"
+  },
+  {
+   "from": "r2",
+   "to": "r3"
+  },
+  {
+   "from": "r3",
+   "to": "r4"
+  },
+  {
+   "from": "r4",
+   "to": "r5"
+  },
+  {
+   "from": "r5",
+   "to": "r0"
+  }
+ ]
+}

@@ -1,0 +1,28 @@
+{
+ "title": "<img src=x onerror=alert(1)>",
+ "parts": [
+  {
+   "key": "x",
+   "label": "<script>alert(1)</script>"
+  },
+  {
+   "key": "y",
+   "label": "\"/><image href=\"x\" onerror=\"alert(1)\"/>"
+  },
+  {
+   "key": "z",
+   "label": "&amp; <b>bold</b> ${x} {{y}} `tick`"
+  }
+ ],
+ "connections": [
+  {
+   "from": "x",
+   "to": "y",
+   "label": "<svg onload=1>"
+  },
+  {
+   "from": "y",
+   "to": "z"
+  }
+ ]
+}

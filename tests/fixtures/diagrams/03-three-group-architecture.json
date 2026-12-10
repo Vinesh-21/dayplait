@@ -1,0 +1,105 @@
+{
+ "title": "Order platform",
+ "direction": "right",
+ "parts": [
+  {
+   "key": "web",
+   "label": "Web app",
+   "group": "front"
+  },
+  {
+   "key": "mobile",
+   "label": "Mobile app",
+   "group": "front"
+  },
+  {
+   "key": "gateway",
+   "label": "API gateway",
+   "group": "edge"
+  },
+  {
+   "key": "auth",
+   "label": "Auth service",
+   "group": "back"
+  },
+  {
+   "key": "orders",
+   "label": "Orders service",
+   "group": "back"
+  },
+  {
+   "key": "billing",
+   "label": "Billing service",
+   "group": "back"
+  },
+  {
+   "key": "db",
+   "label": "Orders database",
+   "kind": "store",
+   "group": "back"
+  },
+  {
+   "key": "queue",
+   "label": "Event queue",
+   "kind": "external"
+  },
+  {
+   "key": "mail",
+   "label": "Email provider",
+   "kind": "external"
+  }
+ ],
+ "groups": [
+  {
+   "key": "front",
+   "label": "Clients"
+  },
+  {
+   "key": "edge",
+   "label": "Edge"
+  },
+  {
+   "key": "back",
+   "label": "Backend"
+  }
+ ],
+ "connections": [
+  {
+   "from": "web",
+   "to": "gateway"
+  },
+  {
+   "from": "mobile",
+   "to": "gateway"
+  },
+  {
+   "from": "gateway",
+   "to": "auth"
+  },
+  {
+   "from": "gateway",
+   "to": "orders"
+  },
+  {
+   "from": "orders",
+   "to": "billing"
+  },
+  {
+   "from": "orders",
+   "to": "db"
+  },
+  {
+   "from": "orders",
+   "to": "queue",
+   "label": "order.created"
+  },
+  {
+   "from": "queue",
+   "to": "mail"
+  },
+  {
+   "from": "billing",
+   "to": "db"
+  }
+ ]
+}

@@ -1,0 +1,24 @@
+{
+ "title": "Loop on itself",
+ "parts": [
+  {
+   "key": "poll",
+   "label": "Poll the queue"
+  },
+  {
+   "key": "work",
+   "label": "Do the work"
+  }
+ ],
+ "connections": [
+  {
+   "from": "poll",
+   "to": "poll",
+   "label": "nothing yet"
+  },
+  {
+   "from": "poll",
+   "to": "work"
+  }
+ ]
+}

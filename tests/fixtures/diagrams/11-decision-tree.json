@@ -1,0 +1,73 @@
+{
+ "title": "Triage",
+ "direction": "down",
+ "parts": [
+  {
+   "key": "q",
+   "label": "Is it urgent?",
+   "kind": "decision"
+  },
+  {
+   "key": "q2",
+   "label": "Is it broken?",
+   "kind": "decision"
+  },
+  {
+   "key": "q3",
+   "label": "Can it wait?",
+   "kind": "decision"
+  },
+  {
+   "key": "a",
+   "label": "Fix now",
+   "kind": "end"
+  },
+  {
+   "key": "b",
+   "label": "Schedule",
+   "kind": "end"
+  },
+  {
+   "key": "c",
+   "label": "Ignore",
+   "kind": "end"
+  },
+  {
+   "key": "d",
+   "label": "Ask for details",
+   "kind": "end"
+  }
+ ],
+ "connections": [
+  {
+   "from": "q",
+   "to": "a",
+   "label": "yes"
+  },
+  {
+   "from": "q",
+   "to": "q2",
+   "label": "no"
+  },
+  {
+   "from": "q2",
+   "to": "q3",
+   "label": "yes"
+  },
+  {
+   "from": "q2",
+   "to": "d",
+   "label": "no"
+  },
+  {
+   "from": "q3",
+   "to": "b",
+   "label": "yes"
+  },
+  {
+   "from": "q3",
+   "to": "c",
+   "label": "no"
+  }
+ ]
+}

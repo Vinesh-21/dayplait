@@ -1,0 +1,43 @@
+{
+ "title": "Languages",
+ "parts": [
+  {
+   "key": "jp",
+   "label": "注文を受け付ける"
+  },
+  {
+   "key": "ar",
+   "label": "استلام الطلب"
+  },
+  {
+   "key": "hi",
+   "label": "ऑर्डर प्राप्त करें"
+  },
+  {
+   "key": "em",
+   "label": "Ship it 🚀 now 🎉"
+  },
+  {
+   "key": "ru",
+   "label": "Проверить платёж"
+  }
+ ],
+ "connections": [
+  {
+   "from": "jp",
+   "to": "ar"
+  },
+  {
+   "from": "ar",
+   "to": "hi"
+  },
+  {
+   "from": "hi",
+   "to": "em"
+  },
+  {
+   "from": "em",
+   "to": "ru"
+  }
+ ]
+}
