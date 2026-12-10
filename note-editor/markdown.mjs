@@ -19,7 +19,16 @@ const ORDERED = /^(\s*)(\d+)\. ([\s\S]*)$/;
 const QUOTE = /^> ?([\s\S]*)$/;
 const DIVIDER = /^(?:-{3,}|\*{3,})[ \t]*$/;
 const PICTURE = /^!\[((?:\\[\s\S]|[^\\\]])*)\]\(Images\/([a-f0-9]{32,64}\.(?:png|jpg|gif|webp|svg|bmp))(?: "width=(\d{1,5})")?\)[ \t]*$/;
+/* a sub page: one line, `::page[<noteId>]` (specs/002-lite-notion-note-page/contracts/page-marker.md) */
+const PAGE = /^::page\[([A-Za-z0-9_-]+)\]$/;
+/* a toggle: `<details>` and `<summary>` on two lines, closed by `</details>`
+   (specs/003-toggle-blocks/contracts/toggle-marker.md) */
+const TOGGLE_OPEN = /^<details>$/;
+const TOGGLE_TITLE = /^<summary>(?:<h([1-4])>([\s\S]*)<\/h\1>|([\s\S]*))<\/summary>$/;
+const TOGGLE_END = /^<\/details>$/;
 const MAX_DEPTH = 4;
+/** How many toggles may sit inside each other. */
+export const MAX_TOGGLES = 4;
 
 const isBlank = (text) => /^\s*$/.test(text);
 
@@ -58,6 +67,7 @@ const unescapeAll = (text) => text.replace(/\\([!-/:-@[-`{-~])/g, '$1');
 
 function describeLine(text) {
   let m;
+  if ((m = PAGE.exec(text))) return { type: 'page', id: m[1] };
   if (PLAIN.some((re) => re.test(text))) return { type: 'plain', text };
   if ((m = HEADING.exec(text))) return { type: 'heading', level: m[1].length, content: inline(m[2]) };
   if ((m = TODO.exec(text))) return { type: 'item', kind: 'todo', depth: 1, indent: m[1], marker: m[2], number: null, checked: m[3] !== ' ', content: inline(m[4]) };
@@ -82,6 +92,11 @@ function readBlockAt(lines, i) {
     const text = lines.slice(i + 1, end).map((l) => l.text).join('\n');
     return { node: { type: 'codeBlock', info: tilde ? tildeLanguage(tilde[2]) : first.slice(3), fence: tilde ? tilde[1] : '```', closed, text }, end: closed ? end + 1 : end };
   }
+  if (TOGGLE_OPEN.test(first) && i + 1 < lines.length) {
+    const m = TOGGLE_TITLE.exec(lines[i + 1].text);
+    if (m) return { node: { type: 'toggle', level: m[1] ? Number(m[1]) : 0, content: inline(m[1] ? m[2] : m[3]) }, end: i + 2 };
+  }
+  if (TOGGLE_END.test(first)) return { node: { type: 'toggleEnd' }, end: i + 1 };
   if (first.startsWith('|') && i + 1 < lines.length && isTableRule(lines[i + 1].text)) {
     let end = i + 2;
     while (end < lines.length && lines[end].text.startsWith('|')) end++;
@@ -97,7 +112,7 @@ function readBlockAt(lines, i) {
 
 /* ---------- pasted text ---------- */
 /* the signs that pasted text is meant as Markdown; a lone "*" or "_" is not one */
-const LINE_MARK = /^(?:#{1,3} |```|[ \t]*(?:[-*] |\d+\. |> ))/;
+const LINE_MARK = /^(?:#{1,3} |```|<details>$|[ \t]*(?:[-*] |\d+\. |> ))/;
 const PAIRED = /\*\*(?![\s*])(?:[^*\n]*[^\s*])?\*\*|~~(?![\s~])(?:[^~\n]*[^\s~])?~~|`[^`\n]+`/;
 const WRITTEN_LINK = /(?:!\[[^\][\n]*\]|\[[^\][\n]+\])\((?:[^()\s]|\([^()\s]*\))+(?:[ \t]+"[^"\n]*")?\)/;
 
@@ -133,7 +148,7 @@ const emptyParagraph = () => ({ type: 'paragraph', content: [] });
 
 /** The stored text cut into one piece per block, keeping every character:
     all `gap + raw` in order, then `tail`, equals the body. */
-export function split(body) {
+export function split(body, balanced = true) {
   const lines = toLines(String(body || ''));
   const segments = [];
   const stack = [];
@@ -151,7 +166,30 @@ export function split(body) {
     gap = '';
     i = end;
   }
+  if (balanced) pairToggles(segments);
   return { segments, tail: gap };
+}
+
+/* A toggle and its closing line count only as a pair, within the depth allowed. Any other
+   `<details>` or `</details>` is shown as written, so no text is lost. */
+function pairToggles(segments) {
+  const open = [];
+  const pair = new Map();
+  const bad = new Set();
+  segments.forEach((s, i) => {
+    if (s.node.type === 'toggle') {
+      if (open.length >= MAX_TOGGLES) bad.add(i);
+      open.push(i);
+    } else if (s.node.type === 'toggleEnd') {
+      if (open.length) { const from = open.pop(); pair.set(i, from); } else bad.add(i);
+    }
+  });
+  open.forEach((i) => bad.add(i));
+  pair.forEach((from, to) => { if (bad.has(from)) bad.add(to); });
+  bad.forEach((i) => {
+    const s = segments[i];
+    s.node = { type: 'plain', text: s.raw.replace(/\r?\n$/, '').split(/\r?\n/).join('\n'), sid: s.sid };
+  });
 }
 
 const countLines = (text) => toLines(text).length;
@@ -414,6 +452,8 @@ function meaning(b) {
     case 'divider': return ['divider'];
     case 'table': return ['table', Array.from({ length: columns(b) }, (_, i) => (b.align || [])[i] || null), b.rows.map((r) => Array.from({ length: columns(b) }, (_, i) => seen(trimmed(r[i]))))];
     case 'picture': return ['picture', b.name, b.alt || '', b.width || null];
+    case 'page': return ['page', b.id];
+    case 'toggle': return ['toggle', b.level || 0, seen(b.content)];
     default: return [b.type];
   }
 }
@@ -529,6 +569,9 @@ function serialise(b, level, signs, eol) {
     case 'quote': { const t = text(); return '> ' + (level ? t.replace(/^(\s*)(?=>)/, '$1\\') : t); }
     case 'item': return (b.indent || '') + (b.kind === 'ordered' ? b.number + '.' : b.marker || '-') + ' ' + (b.kind === 'todo' ? `[${b.checked ? 'x' : ' '}] ` : '') + text();
     case 'divider': return '---';
+    case 'page': return `::page[${b.id}]`;
+    case 'toggleEnd': return '</details>';
+    case 'toggle': return `<details>${eol}<summary>${b.level ? `<h${b.level}>` : ''}${text()}${b.level ? `</h${b.level}>` : ''}</summary>`;
     case 'picture': return `![${String(b.alt || '').replace(/\r?\n/g, ' ').replace(/[\\[\]]/g, '\\$&')}](Images/${b.name}${b.width ? ` "width=${Math.round(b.width)}"` : ''})`;
     case 'codeBlock': return codeLines(b, eol);
     case 'table': {
@@ -546,6 +589,8 @@ function characters(b) {
   const flat = (nodes) => (nodes || []).map((n) => n.noteLink !== undefined ? `[[${n.noteLink}]]` : n.taskRef !== undefined ? '#' + n.taskRef : n.link && !bareAddress(n) ? `${n.text} (${n.link})` : n.text).join('');
   if (b.type === 'table') return b.rows.map((r) => r.map(flat).join(' | ')).join('\n');
   if (b.type === 'picture') return `${b.alt || ''} (Images/${b.name})`;
+  if (b.type === 'page') return `::page[${b.id}]`;
+  if (b.type === 'toggleEnd') return '</details>';
   return b.content ? flat(b.content) : String(b.text || '');
 }
 const asPlainText = (b, eol) => characters(b).split('\n').filter((l) => l.trim()).map((l) => escapeStart(escapeText(l, 2))).join(eol + eol);
@@ -556,11 +601,12 @@ const SIGNS = [false, true].flatMap((linkInside) => ['**', '__'].flatMap((bold) 
 /* the first standard form that reads back as the block; null when none does */
 function standardForm(b, eol) {
   if (b.type === 'plain') return serialise(b, 0, SIGNS[0], eol);
-  const levels = b.type === 'codeBlock' || b.type === 'divider' || b.type === 'picture' ? [0] : [0, 1, 2];
+  const levels = b.type === 'codeBlock' || b.type === 'divider' || b.type === 'picture' || b.type === 'page' || b.type === 'toggleEnd' ? [0] : [0, 1, 2];
   for (const level of levels) {
     for (const signs of SIGNS) {
       const text = serialise(b, level, signs, eol);
-      const p = split(text);
+      /* on its own, a toggle or its closing line has no partner */
+      const p = split(text, false);
       if (p.segments.length !== 1 || p.segments[0].gap || p.tail) continue;
       const node = p.segments[0].node;
       /* on its own, an item is always at the first level */
@@ -893,7 +939,7 @@ export function plain(body) {
   let out = texts.get(key);
   if (out === undefined) {
     out = split(key).segments.map(({ node: b }) => b.type === 'table' ? b.rows.map((r) => r.map(words).join('\t')).join('\n')
-      : b.type === 'picture' ? b.alt : b.content ? words(b.content) : b.text || '').filter(Boolean).join('\n');
+      : b.type === 'picture' ? b.alt : b.type === 'page' || b.type === 'toggleEnd' ? '' : b.content ? words(b.content) : b.text || '').filter(Boolean).join('\n');
     if (texts.size > 500) texts.clear();
     texts.set(key, out);
   }

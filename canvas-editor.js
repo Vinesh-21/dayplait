@@ -32,6 +32,13 @@
   function f(n) { return Math.round(n * 10) / 10; }
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function uid() { return 'e' + Math.random().toString(36).slice(2, 8); }
+  /* what a deleted collection leaves behind, in words: nothing in it is ever deleted */
+  function collectionKept(use) {
+    var b = use ? use.boards : 0, n = use ? use.notes : 0;
+    var part = function (k, one, many) { return k + ' ' + (k === 1 ? one : many); };
+    if (!b && !n) return 'It is empty.';
+    return (b && n ? part(b, 'board', 'boards') + ' and ' + part(n, 'note', 'notes') : b ? part(b, 'board', 'boards') : part(n, 'note', 'notes')) + ' in it will be kept, with no collection.';
+  }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   function isLinear(e) { return !!LINEAR[e.type]; }
   function rng(seed) { var s = (seed || 1) % 2147483647; if (s <= 0) s += 2147483646; return function () { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
@@ -2575,7 +2582,7 @@
         case 'newcoll': self.startRename('newcoll', ''); break;
         case 'renamecoll': self.startRename('coll', id); break;
         case 'togglecoll': self.collClosed[id] = !self.collClosed[id]; self.renderBoards(); break;
-        case 'delcoll': { var dc = (api.collections || []).filter(function (x) { return x.id === id; })[0]; self.ask('Delete this collection?', ((dc && dc.name) || 'Untitled') + '. Its boards are kept.', function () { if (self.api && self.api.deleteCollection) self.api.deleteCollection(id); }); break; }
+        case 'delcoll': { var dc = (api.collections || []).filter(function (x) { return x.id === id; })[0]; self.ask('Delete this collection?', ((dc && dc.name) || 'Untitled') + '. ' + collectionKept(api.collectionUse && api.collectionUse(id)), function () { if (self.api && self.api.deleteCollection) self.api.deleteCollection(id); }); break; }
         case 'layers': self.toggleLayers(); break;
         case 'layerpick': if (!self.dragged) self.pickLayers([id], ev); break;
         /* the first click selects the group; clicking it again renames it */

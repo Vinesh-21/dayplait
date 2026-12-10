@@ -3,7 +3,7 @@
 const { test, expect } = require('./support/app');
 const h = require('./support/editor');
 const f = require('./support/files');
-const { note, workspace, editor, blocks, block, stored, expectBody, openNotes, openTask, STAMP } = h;
+const { note, workspace, editor, blocks, block, stored, expectBody, openNotes, openTask, openRichPage, STAMP } = h;
 
 const one = (body) => workspace([note('n1', 'Garden plan', body)]);
 const menu = (page) => page.locator('.nt-actions');
@@ -20,6 +20,12 @@ async function open(app, page, body) {
   app.disk.images[NAME] = bytes.toString('base64');
   await app.open('Notes.dc.html');
   await expect(editor(page)).toHaveAttribute('contenteditable', 'true');
+}
+/* the toolbar and the whole block menu are on the Tasks page; the Notes page has neither */
+async function openFull(app, page, body) {
+  await app.desktop(one(body));
+  app.disk.images[NAME] = bytes.toString('base64');
+  await openRichPage(app, page);
 }
 const middle = async (locator) => { const b = await locator.boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
 /* every shown element of a kind responds over at least 44 by 44 pixels */
@@ -64,7 +70,7 @@ test('a tap places the cursor and shows the handle and insert button beside that
 });
 
 test('each block type is inserted by tapping', async ({ app, page }) => {
-  await open(app, page, 'x\n');
+  await openFull(app, page, 'x\n');
   for (const name of ['Heading 1', 'Bulleted list', 'To-do list', 'Quote', 'Code block', 'Text']) {
     await blocks(page).first().tap();
     await pause(page);
@@ -136,7 +142,7 @@ test.describe('the toolbar after a touch selection (scenario 1)', () => {
   }
 
   test('sits below the selection, clear of it, with large buttons', async ({ app, page }) => {
-    await open(app, page, 'words to select\n\n' + 'more\n\n'.repeat(20));
+    await openFull(app, page, 'words to select\n\n' + 'more\n\n'.repeat(20));
     const chosen = await select(page, 'words');
     const bar = await page.locator('.nt-bar').boundingBox();
     expect(bar.y).toBeGreaterThanOrEqual(chosen.bottom + 20);
@@ -147,7 +153,7 @@ test.describe('the toolbar after a touch selection (scenario 1)', () => {
   });
 
   test('sits above the selection when there is no room below', async ({ app, page }) => {
-    await open(app, page, 'a\n\n'.repeat(30) + 'last words\n');
+    await openFull(app, page, 'a\n\n'.repeat(30) + 'last words\n');
     await block(page, 'last words').evaluate((e) => e.scrollIntoView({ block: 'end' }));
     await page.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight));
     await page.setViewportSize({ width: page.viewportSize().width, height: Math.round((await block(page, 'last words').boundingBox()).y + 50) });
@@ -384,4 +390,39 @@ test.describe('real touch input', () => {
     /* a menu asked for the same way, by whatever means the web view uses, is left alone too */
     expect(await block(page, 'press').evaluate((e) => { const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true }); e.dispatchEvent(event); return event.defaultPrevented; })).toBe(false);
   });
+});
+
+test('a tap on a toggle\'s arrow opens and closes it', async ({ app, page }) => {
+  await open(app, page, '<details>\n<summary>Beds</summary>\n\nfirst\n\n</details>\n');
+  const arrow = editor(page).locator('.nt-toggle .nt-arrow');
+  const box = await arrow.boundingBox();
+  expect(box.width).toBeGreaterThanOrEqual(40);
+  await arrow.tap();
+  await expect(arrow).toHaveAttribute('aria-expanded', 'false');
+  await expect(block(page, 'first')).toBeHidden();
+  await arrow.tap();
+  await expect(block(page, 'first')).toBeVisible();
+});
+
+test('a tap on a board card\'s Move to moves it without dragging', async ({ app, page }) => {
+  const { sample, task } = require('./support/app');
+  await app.desktop(sample({ tasks: [task(101, { title: 'Garden' })], notes: [], doubts: [] }));
+  await app.open('Task.dc.html');
+  const button = page.getByRole('button', { name: 'Move Garden to' });
+  expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await button.tap();
+  await page.getByRole('menuitem', { name: 'In progress' }).tap();
+  await expect.poll(() => app.saved().tasks[0].status).toBe('in-progress');
+});
+
+test('a tap on a Today row\'s Move… reorders it without dragging', async ({ app, page }) => {
+  const { sample, task, day } = require('./support/app');
+  const row = (id, title) => ({ id, title, task: '', done: false, date: day(0) });
+  await app.desktop(sample({ tasks: [task(101)], notes: [], doubts: [], plan: [row('p1', 'First'), row('p2', 'Second')] }));
+  await app.open('Main.dc.html');
+  const button = page.getByRole('button', { name: 'Move Second in today’s plan' });
+  expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await button.tap();
+  await page.getByRole('menuitem', { name: 'Move to top' }).tap();
+  await expect.poll(() => app.saved().plan.map((p) => p.title)).toEqual(['Second', 'First']);
 });

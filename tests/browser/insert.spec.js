@@ -2,7 +2,7 @@
 const { test, expect } = require('./support/app');
 const h = require('./support/editor');
 const f = require('./support/files');
-const { note, workspace, editor, blocks, block, caret, stored, expectBody, openNotes, openTask, STAMP } = h;
+const { note, workspace, editor, blocks, block, caret, stored, expectBody, openNotes, openRich, openTask, STAMP } = h;
 
 const one = (body) => workspace([note('n1', 'Garden plan', body)]);
 const menu = (page) => page.locator('.nt-slash');
@@ -10,11 +10,11 @@ const option = (page, name) => menu(page).getByRole('option', { name, exact: tru
 const types = (page) => blocks(page).evaluateAll((list) => list.map((b) => b.dataset.blockType));
 const pictures = (page) => editor(page).locator('.nt-picture');
 const names = (app) => Object.keys(app.disk.images);
-const NAMES = ['Text', 'Heading 1', 'Heading 2', 'Heading 3', 'Bulleted list', 'Numbered list', 'To-do list', 'Quote', 'Code block', 'Divider', 'Table', 'Image', 'Note link', 'Task reference'];
+const NAMES = ['Text', 'Heading 1', 'Heading 2', 'Heading 3', 'Toggle', 'Toggle H1', 'Toggle H2', 'Toggle H3', 'Toggle H4', 'Bulleted list', 'Numbered list', 'To-do list', 'Quote', 'Code block', 'Divider', 'Table', 'Image', 'Note link', 'Task reference'];
 
 /* an empty note with the cursor in it */
 async function openEmpty(app, page, body = '') {
-  await openNotes(app, page, one(body));
+  await openRich(app, page, one(body));
   await editor(page).click();
 }
 /* types "/" and a search, and takes the highlighted choice */
@@ -167,7 +167,7 @@ test.describe('the insert button (FR-008, FR-009)', () => {
   const button = (page) => page.getByRole('button', { name: 'Insert block' });
 
   test('turns a line with text into another type without losing the text', async ({ app, page }) => {
-    await openNotes(app, page, one('keep **these** words\n'));
+    await openRich(app, page, one('keep **these** words\n'));
     await caret(block(page, 'keep'), 'end');
     await button(page).click();
     const search = menu(page).getByRole('combobox');
@@ -183,7 +183,7 @@ test.describe('the insert button (FR-008, FR-009)', () => {
   });
 
   test('puts a block that holds no text after the line', async ({ app, page }) => {
-    await openNotes(app, page, one('stay\n'));
+    await openRich(app, page, one('stay\n'));
     await caret(block(page, 'stay'), 'end');
     await button(page).click();
     await option(page, 'Divider').click();
@@ -202,7 +202,7 @@ test.describe('the insert button (FR-008, FR-009)', () => {
   });
 
   test('follows the pointer to another line, and Escape returns to the note', async ({ app, page }) => {
-    await openNotes(app, page, one('first\nsecond\n'));
+    await openRich(app, page, one('first\nsecond\n'));
     await block(page, 'second').hover();
     const at = await button(page).boundingBox();
     const line = await block(page, 'second').boundingBox();
@@ -529,7 +529,7 @@ test.describe('pictures (scenarios 5 to 7)', () => {
   });
 
   test('a file that is too large or unreadable is explained and nothing changes', async ({ app, page }) => {
-    await openNotes(app, page, one('same\n'));
+    await openRich(app, page, one('same\n'));
     await caret(block(page, 'same'), 'end');
     await page.keyboard.press('Enter');
     for (const [file, message] of [[f.file('huge.png', Buffer.concat([f.png(2, 2), Buffer.alloc(20 * 1024 * 1024)])), /larger than 20 MB/], [f.file('broken.png', Buffer.from('not a picture')), /cannot read/]]) {

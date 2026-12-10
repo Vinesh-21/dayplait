@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dayplait: Review</title>
+<script src="./support.js"></script>
+<script src="./store.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Newsreader:opsz,wght@6..72,300&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+</style>
+</helmet>
+<div tabIndex="-1" onKeyDown="{{rootKey}}" style="min-height: 900px; display: flex; flex-wrap: wrap; font-family: 'Inter', sans-serif; letter-spacing: 0.15px; {{t.root}}">
+
+<nav aria-label="Workspace" style="{{railRoot}}">
+<div style="{{brandRow}}">
+<span aria-hidden="true" style="flex: none; width: 44px; height: 44px; border-radius: 12px; background: {{t.btn}}; color: {{t.btnInk}}; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18c0-7 4-11 12-12 0 8-4 12-12 12zM6 18l6-6"></path></svg></span>
+<sc-if value="{{expanded}}" hint-placeholder-val="{{ false }}"><span style="font-family: 'Newsreader', 'Times New Roman', serif; font-weight: 300; font-size: 26px; letter-spacing: -0.3px">Dayplait</span></sc-if>
+</div>
+<button type="button" aria-label="{{railToggleLabel}}" aria-expanded="{{expanded}}" onClick="{{toggleRail}}" style="{{iconBtn}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4zM9 5v14"></path></svg><sc-if value="{{expanded}}" hint-placeholder-val="{{ false }}"><span>Collapse</span></sc-if></button>
+<div style="height: 12px"></div>
+<sc-for list="{{railNav}}" as="n" hint-placeholder-count="6"><a href="{{n.href}}" aria-label="{{n.label}}" title="{{n.label}}" aria-current="{{n.on}}" style="{{n.style}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.d}}"></path></svg><sc-if value="{{expanded}}" hint-placeholder-val="{{ false }}"><span>{{n.label}}</span></sc-if></a></sc-for>
+<div style="flex-grow: 1; min-height: 32px"></div>
+<sc-for list="{{railBottom}}" as="b" hint-placeholder-count="3"><button type="button" aria-label="{{b.label}}" title="{{b.label}}" onClick="{{b.go}}" style="{{b.style}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{b.d}}"></path></svg><sc-if value="{{expanded}}" hint-placeholder-val="{{ false }}"><span>{{b.label}}</span></sc-if></button></sc-for>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 40px 48px; display: flex; flex-direction: column; gap: 24px">
+
+<header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="{{t.eyebrow}}">Weekly review</span>
+<h1 style="{{t.h1}}">{{weekTitle}}</h1>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+<button type="button" onClick="{{prevWeek}}" style="{{t.btnO}}" aria-label="Previous week">&#8592;</button>
+<button type="button" onClick="{{thisWeek}}" style="{{t.btnO}}">This week</button>
+<button type="button" onClick="{{nextWeek}}" style="{{t.btnO}}" aria-label="Next week">&#8594;</button>
+<div style="position: relative; display: inline-flex">
+<button type="button" aria-haspopup="menu" aria-expanded="{{exportOpen}}" onClick="{{toggleExport}}" style="{{t.btnP}}gap: 8px;">Export<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+<sc-if value="{{exportOpen}}" hint-placeholder-val="{{ false }}">
+<div onClick="{{closeExport}}" style="position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 20"></div>
+<div role="menu" style="position: absolute; right: 0; top: 48px; z-index: 21; min-width: 230px; padding: 6px; border-radius: 12px; border: 1px solid {{t.hair}}; background: {{t.cardBg}}; box-shadow: 0 8px 24px rgba(0,0,0,0.18); display: flex; flex-direction: column">
+<sc-for list="{{exportItems}}" as="m" hint-placeholder-count="3"><button type="button" role="menuitem" onClick="{{m.go}}" style="{{t.btnO}}width: 100%; border: 0; justify-content: flex-start; height: 40px; border-radius: 8px;">{{m.label}}</button></sc-for>
+</div>
+</sc-if>
+</div>
+</div>
+</header>
+
+<span aria-live="polite" style="font-size: 14px; color: {{t.muted}}; min-height: 18px; margin-top: -12px">{{msg}}</span>
+
+<sc-if value="{{restoreOpen}}" hint-placeholder-val="{{ false }}">
+<section style="{{t.card}}padding: 20px 24px; display: flex; flex-direction: column; gap: 10px">
+<h2 style="{{t.h3}}font-size: 20px;">Restore from a JSON backup</h2>
+<input id="imp" type="file" accept=".json,application/json" onChange="{{onFile}}" style="font-size: 14px; color: {{t.ink}}">
+<textarea aria-label="Paste backup JSON" rows="3" value="{{pasted}}" onChange="{{onPasted}}" placeholder="Or paste backup JSON here" style="{{t.input}}height: auto; width: 100%; line-height: 1.4; resize: vertical;"></textarea>
+<div style="display: flex; gap: 8px"><button type="button" onClick="{{importPasted}}" style="{{t.btnO}}">Import pasted JSON</button><button type="button" onClick="{{closeRestore}}" style="{{t.btnO}}">Close</button></div>
+</section>
+</sc-if>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<sc-for list="{{stats}}" as="s" hint-placeholder-count="3">
+<div style="{{t.card}}flex: 1 1 200px; padding: 22px 26px; display: flex; flex-direction: column; gap: 6px">
+<span style="{{t.eyebrow}}">{{s.label}}</span>
+<span style="{{t.h1}}font-size: 56px;">{{s.value}}</span>
+<span style="font-size: 14px; color: {{t.muted}}">{{s.sub}}</span>
+</div>
+</sc-for>
+</div>
+<span style="font-size: 14px; color: {{t.muted}}; margin-top: -8px">{{extras}}</span>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+
+<div style="flex: 2 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+<section style="{{t.card}}padding: 24px; display: flex; flex-direction: column; gap: 4px">
+<h2 style="{{t.h2}}margin-bottom: 12px;">Day by day</h2>
+<sc-for list="{{days}}" as="x" hint-placeholder-count="5">
+<button type="button" aria-pressed="{{x.on}}" onClick="{{x.pick}}" style="display: flex; flex-direction: column; gap: 8px; width: 100%; text-align: left; padding: 12px 10px; border: 0; border-radius: 10px; background: {{x.bg}}; color: {{t.ink}}; cursor: pointer; font-family: inherit">
+<span style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px"><span style="font-size: 16px; font-weight: 500; flex: 1 1 140px">{{x.label}}</span><span style="font-size: 14px; color: {{t.muted}}">{{x.summary}}</span></span>
+<span style="height: 8px; border-radius: 9999px; background: {{t.chip}}; overflow: hidden; display: block" aria-hidden="true"><span style="{{x.bar}}"></span></span>
+</button>
+</sc-for>
+</section>
+
+<section style="{{t.card}}padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; gap: 10px">
+<button type="button" onClick="{{prevDay}}" aria-label="Previous day" style="{{t.btnO}}width: 40px; padding: 0;">&#8592;</button>
+<h2 style="{{t.h2}}flex: 1 1 auto; text-align: center; font-size: 24px;">{{dayTitle}}</h2>
+<button type="button" onClick="{{nextDay}}" aria-label="Next day" style="{{t.btnO}}width: 40px; padding: 0;">&#8594;</button>
+</div>
+<div style="display: flex; flex-direction: column">
+<sc-for list="{{dayPlan}}" as="p" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px 0; {{t.row}}">
+<span aria-hidden="true" style="flex: none; width: 18px; height: 18px; border-radius: 4px; border: 1.5px solid {{t.line}}; background: {{p.boxBg}}; display: flex; align-items: center; justify-content: center; color: {{t.btnInk}}; font-size: 12px">{{p.mark}}</span>
+<span style="flex: 1 1 auto; min-width: 0; font-size: 15px; {{p.style}}">{{p.title}}</span>
+<sc-if value="{{p.hasTag}}" hint-placeholder-val="{{ false }}"><span style="{{t.pill}}background: {{p.tagBg}};">{{p.tag}}</span></sc-if>
+<sc-if value="{{p.hasTask}}" hint-placeholder-val="{{ false }}"><a href="Task.dc.html" onClick="{{p.go}}" style="font-size: 13px; color: {{t.muted}}; text-decoration: underline">{{p.task}}</a></sc-if>
+</div>
+</sc-for>
+<sc-if value="{{noDayPlan}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 15px; color: {{t.muted}}">Nothing planned on this day.</p></sc-if>
+</div>
+<sc-if value="{{hasDayLog}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 6px"><span style="{{t.eyebrow}}">Day log</span><p style="margin: 0; padding: 12px 14px; border-radius: 10px; background: {{t.soft}}; border: 1px solid {{t.hair}}; font-size: 15px; line-height: 1.5; white-space: pre-wrap">{{dayLog}}</p></div></sc-if>
+<sc-if value="{{hasDayLogs}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 6px"><span style="{{t.eyebrow}}">Progress logged</span>
+<sc-for list="{{dayLogs}}" as="g" hint-placeholder-count="2"><a href="Task.dc.html" onClick="{{g.go}}" style="display: flex; align-items: center; gap: 10px; font-size: 14px; color: {{t.body}}"><span style="{{t.pill}}font-size: 11px; padding: 3px 8px; background: {{g.tagBg}};">{{g.tag}}</span><span style="text-decoration: underline">{{g.task}}</span><span style="color: {{t.muted}}">{{g.count}}</span></a></sc-for>
+</div></sc-if>
+</section>
+</div>
+
+<div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+<section style="{{t.card}}padding: 24px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="{{t.h3}}">Why plans changed</h2>
+<sc-for list="{{reasons}}" as="r" hint-placeholder-count="3">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; font-size: 15px"><span>{{r.label}}</span><span style="color: {{t.muted}}">{{r.count}} &#183; {{r.pct}}</span></div>
+<div style="height: 10px; border-radius: 9999px; background: {{t.chip}}; overflow: hidden" role="img" aria-label="{{r.label}}: {{r.count}}"><div style="{{r.bar}}"></div></div>
+</div>
+</sc-for>
+<sc-if value="{{noReasons}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 15px; color: {{t.muted}}">No unplanned work this week.</p></sc-if>
+</section>
+
+<section style="{{t.card}}padding: 24px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="{{t.h3}}">Standup draft</h2>
+<div role="group" aria-label="Sections" style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{secTabs}}" as="s" hint-placeholder-count="3"><button type="button" aria-pressed="{{s.on}}" onClick="{{s.toggle}}" style="{{s.style}}">{{s.label}}</button></sc-for>
+</div>
+<sc-for list="{{secBlocks}}" as="s" hint-placeholder-count="3">
+<div style="display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 10px; background: {{t.soft}}; border: 1px solid {{t.hair}}">
+<pre style="margin: 0; font: 14px/1.5 Inter, sans-serif; white-space: pre-wrap; color: {{t.ink}}">{{s.text}}</pre>
+<div><button type="button" onClick="{{s.copy}}" style="{{t.btnO}}{{t.btnS}}">Copy {{s.label}}</button></div>
+</div>
+</sc-for>
+<sc-if value="{{noSecs}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 15px; color: {{t.muted}}">Turn on at least one section.</p></sc-if>
+<div><button type="button" onClick="{{copyAll}}" style="{{t.btnP}}">Copy selected</button></div>
+</section>
+</div>
+</div>
+
+</main>
+
+<sc-if value="{{capOpen}}" hint-placeholder-val="{{ false }}">
+<div onMouseDown="{{closeCap}}" style="position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: rgba(12,10,9,0.45); display: flex; align-items: flex-start; justify-content: center; padding: 72px 16px 16px; box-sizing: border-box; z-index: 50">
+<div role="dialog" aria-modal="true" aria-label="Quick capture and search" onMouseDown="{{stopClick}}" onKeyDown="{{dialogKey}}" style="{{t.card}}width: 100%; max-width: 560px; padding: 24px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 16px 48px rgba(0,0,0,0.25)">
+<div style="display: flex; gap: 8px">
+<sc-for list="{{capTabs}}" as="x" hint-placeholder-count="2"><button type="button" aria-pressed="{{x.on}}" onClick="{{x.pick}}" style="{{x.style}}">{{x.label}}</button></sc-for>
+<div style="flex-grow: 1"></div>
+<button type="button" onClick="{{closeCap}}" style="{{t.btnO}}height: 36px; padding: 0 14px; font-size: 14px;">Close</button>
+</div>
+<sc-if value="{{isCapture}}" hint-placeholder-val="{{ true }}">
+<form onSubmit="{{submitCap}}" style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{capKinds}}" as="k" hint-placeholder-count="5"><button type="button" aria-pressed="{{k.on}}" onClick="{{k.pick}}" style="{{k.style}}">{{k.label}}</button></sc-for>
+</div>
+<label for="captext" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Text</label>
+<input id="captext" type="text" autoFocus="{{capYes}}" value="{{capText}}" onChange="{{onCapText}}" placeholder="{{capPlaceholder}}" style="{{t.input}}width: 100%;">
+<sc-if value="{{showTo}}" hint-placeholder-val="{{ true }}"><input type="text" aria-label="Ask whom" value="{{capTo}}" onChange="{{onCapTo}}" placeholder="Ask whom (Ravi, Priya), or leave empty" style="{{t.input}}width: 100%;"></sc-if>
+<sc-if value="{{showTask}}" hint-placeholder-val="{{ true }}">
+<select aria-label="Task" value="{{capTask}}" onChange="{{onCapTask}}" style="{{t.input}}width: 100%;">
+<option value="">No task</option>
+<sc-for list="{{capTaskOpts}}" as="o" hint-placeholder-count="3"><option value="{{o.id}}">{{o.label}}</option></sc-for>
+</select>
+</sc-if>
+<sc-if value="{{showLearning}}" hint-placeholder-val="{{ true }}"><label style="display: flex; gap: 8px; align-items: center; font-size: 15px"><input type="checkbox" checked="{{capLearning}}" onChange="{{onCapLearning}}" style="width: 18px; height: 18px; margin: 0; accent-color: {{t.btn}}">Learning question</label></sc-if>
+<div style="display: flex; align-items: center; gap: 12px"><button type="submit" style="{{t.btnP}}">Add</button><span aria-live="polite" style="font-size: 14px; color: {{t.muted}}">{{capMsg}}</span></div>
+</form>
+</sc-if>
+<sc-if value="{{isSearch}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<input type="text" aria-label="Search" autoFocus="{{capYes}}" value="{{searchQ}}" onChange="{{onSearchQ}}" placeholder="Search tasks, logs, doubts, notes and boards" style="{{t.input}}width: 100%;">
+<div style="display: flex; flex-direction: column; max-height: 320px; overflow-y: auto">
+<sc-for list="{{results}}" as="r" hint-placeholder-count="3">
+<a href="{{r.href}}" onClick="{{r.go}}" style="display: flex; gap: 12px; align-items: center; padding: 12px 0; color: {{t.ink}}; {{t.row}}"><span style="{{t.pill}}background: {{t.chip}}; color: {{t.ink}};">{{r.kind}}</span><span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 500">{{r.title}}</span><span style="font-size: 13px; color: {{t.muted}}">{{r.sub}}</span></span></a>
+</sc-for>
+<sc-if value="{{noResults}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 8px 0; font-size: 15px; color: {{t.muted}}">No matches.</p></sc-if>
+</div>
+</div>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":1360,"height":900}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { week: '', day: '', msg: '', pasted: '', exportOpen: false, restoreOpen: false, sec: { y: true, t: true, b: true } };
+}
+componentDidMount() { WD.onChange(() => this.forceUpdate()); }
+doImport(text) {
+try {
+const obj = JSON.parse(text);
+if (!obj || !Array.isArray(obj.tasks) || !Array.isArray(obj.notes)) { this.setState({ msg: 'That does not look like a Dayplait backup.' }); return; }
+WD.replaceAll(obj);
+this.setState({ msg: 'Backup restored.', pasted: '', restoreOpen: false });
+} catch (err) {
+this.setState({ msg: 'Could not read that JSON.' });
+}
+}
+renderVals() {
+const self = this;
+const d = WD.load();
+const dark = WD.isDark(d, this.props);
+const t = WD.theme(dark);
+const st = this.state;
+const tk = WD.todayKey();
+const ws = st.week || WD.weekStart(tk);
+const keys = [0, 1, 2, 3, 4, 5, 6].map((i) => WD.addDays(ws, i));
+const selDay = st.day && keys.indexOf(st.day) >= 0 ? st.day : (keys.indexOf(tk) >= 0 ? tk : keys[0]);
+let planned = 0, done = 0, unpl = 0, carried = 0;
+const reasonMap = {};
+const days = keys.map((k) => {
+const items = d.plan.filter((p) => p.date === k);
+const pl = items.filter((p) => !p.unplanned);
+const up = items.filter((p) => p.unplanned);
+const dn = items.filter((p) => p.done).length;
+planned += pl.length; done += dn; unpl += up.length;
+
+up.forEach((p) => { const r = p.reason || 'No reason'; reasonMap[r] = (reasonMap[r] || 0) + 1; });
+const pct = items.length ? Math.round(dn / items.length * 100) : 0;
+return {
+on: k === selDay ? 'true' : 'false',
+bg: k === selDay ? t.hairSoft : 'transparent',
+label: WD.fmtDay(k) + (k === tk ? ' (today)' : ''),
+summary: items.length ? dn + ' of ' + items.length + ' done' + (up.length ? ', ' + up.length + ' unplanned' : '') : 'Nothing planned',
+bar: 'display: block; height: 100%; width: ' + pct + '%; background: ' + t.btn + '; border-radius: 9999px;',
+pick: () => self.setState({ day: k })
+};
+});
+carried = d.plan.filter((p) => p.carriedFrom && keys.indexOf(p.carriedFrom) >= 0).length;
+const inWeek = (iso) => { const k = WD.dayKey(new Date(iso)); return k >= keys[0] && k <= keys[6]; };
+const asked = d.doubts.filter((x) => inWeek(x.askedAt));
+let logs = 0, blockedEvents = 0, removedEvents = 0;
+d.tasks.forEach((x) => (x.logs || []).forEach((g) => { if (inWeek(g.at)) { logs++; if (g.tag === 'Blocked') blockedEvents++; if (g.tag === 'Removed') removedEvents++; } }));
+const blockedNow = d.tasks.filter((x) => x.status === 'blocked').length;
+const total = planned + unpl;
+const palette = ['#f4c5a8', '#a8c8e8', '#c8b8e0', '#a7e5d3', '#f0e0a0'];
+const reasonList = Object.keys(reasonMap).map((r) => ({ label: r, n: reasonMap[r], un: true }));
+if (removedEvents) reasonList.push({ label: 'Taken out of today', n: removedEvents, un: false });
+reasonList.sort((a, b) => b.n - a.n);
+const maxR = reasonList.length ? reasonList[0].n : 1;
+const reasons = reasonList.map((r, i) => ({ label: r.label, count: r.n, pct: r.un && total ? Math.round(r.n / total * 100) + '%' : 'removed', bar: 'height: 100%; width: ' + Math.round(r.n / maxR * 100) + '%; background: ' + palette[i % palette.length] + '; border-radius: 9999px;' }));
+// selected day
+const dayItems = d.plan.filter((p) => p.date === selDay);
+const dayPlan = dayItems.map((p) => ({
+title: p.title,
+boxBg: p.done ? t.btn : 'transparent', mark: p.done ? '\u2713' : '',
+style: p.done ? 'color: ' + t.muted + '; text-decoration: line-through;' : '',
+hasTag: !!(p.unplanned || p.carried), tag: p.unplanned ? (p.reason || 'Unplanned') : 'Carried over', tagBg: p.unplanned ? '#f4c5a8' : (dark ? '#d6d3d1' : '#e7e5e4'),
+hasTask: !!p.task, task: p.task, go: () => WD.setFocus('task', p.task)
+}));
+const perTask = {};
+d.tasks.forEach((x) => (x.logs || []).forEach((g) => { if (WD.dayKey(new Date(g.at)) === selDay) { const o = perTask[x.id] || (perTask[x.id] = { n: 0, tag: g.tag || 'Progress' }); o.n++; if (g.tag && g.tag !== 'Progress') o.tag = g.tag; } }));
+const dayLogs = Object.keys(perTask).map((id) => ({ task: id, count: perTask[id].n + (perTask[id].n === 1 ? ' entry' : ' entries'), tag: perTask[id].tag, tagBg: WD.TAG_BG[perTask[id].tag] || '#e7e5e4', go: () => WD.setFocus('task', id) }));
+const stepDay = (n) => { const nd = WD.addDays(selDay, n); self.setState({ day: nd, week: WD.weekStart(nd) === WD.weekStart(tk) ? '' : WD.weekStart(nd) }); };
+// standup
+const parts = WD.standupParts(d);
+const secDefs = [['y', 'Yesterday', parts.yesterday], ['t', 'Today', parts.today], ['b', 'Blockers', parts.blockers]];
+const copy = (text, label) => () => WD.copyText(text).then((ok) => self.setState({ msg: ok ? label + ' copied to the clipboard.' : 'Copy was blocked here. Select the text and copy it yourself.' }));
+const onSecs = secDefs.filter((s) => st.sec[s[0]]);
+const dl = (name, text, mime, label) => () => { const ok = WD.download(name, text, mime); self.setState({ msg: ok ? label + ' downloaded.' : 'Download was blocked here.', exportOpen: false }); };
+const base = {
+t, dark,
+weekTitle: WD.fmtDay(keys[0]) + ' to ' + WD.fmtDay(keys[6]),
+prevWeek: () => self.setState({ week: WD.addDays(ws, -7), day: '' }),
+nextWeek: () => self.setState({ week: WD.addDays(ws, 7), day: '' }),
+thisWeek: () => self.setState({ week: '', day: '' }),
+stats: [
+{ label: 'Done', value: String(done), sub: 'of ' + total + ' plan items' },
+{ label: 'Carried over', value: String(carried), sub: 'unfinished items moved to a later day' },
+{ label: 'Blocked', value: String(blockedNow), sub: blockedEvents + (blockedEvents === 1 ? ' time' : ' times') + ' marked blocked this week' }
+],
+extras: unpl + ' unplanned \u00b7 ' + asked.length + ' doubts asked \u00b7 ' + logs + ' progress entries',
+days, reasons, noReasons: reasons.length === 0,
+dayTitle: WD.fmtLong(selDay) + (selDay === tk ? ' (today)' : ''),
+prevDay: () => stepDay(-1), nextDay: () => stepDay(1),
+dayPlan, noDayPlan: dayPlan.length === 0,
+hasDayLog: !!(d.dayLogs[selDay] || '').trim(), dayLog: d.dayLogs[selDay] || '',
+hasDayLogs: dayLogs.length > 0, dayLogs,
+secTabs: secDefs.map((s) => ({ label: s[1], style: st.sec[s[0]] ? 'height: 36px; padding: 0 14px; border-radius: 9999px; border: 0; background: ' + t.btn + '; color: ' + t.btnInk + '; font: 500 14px Inter, sans-serif; cursor: pointer;' : t.btnO + t.btnS, on: st.sec[s[0]], toggle: () => self.setState({ sec: Object.assign({}, st.sec, { [s[0]]: !st.sec[s[0]] }) }) })),
+secBlocks: onSecs.map((s) => ({ label: s[1], text: s[2], copy: copy(s[2], s[1]) })),
+noSecs: onSecs.length === 0,
+copyAll: () => { if (onSecs.length) copy(onSecs.map((s) => s[2]).join('\n\n'), 'Standup')(); },
+exportOpen: st.exportOpen,
+toggleExport: () => self.setState({ exportOpen: !st.exportOpen }),
+closeExport: () => self.setState({ exportOpen: false }),
+exportItems: [
+{ label: 'Export JSON (full backup)', go: dl('dayplait-backup-' + tk + '.json', JSON.stringify(d, null, 2), 'application/json', 'JSON') },
+{ label: 'Export Markdown', go: dl('dayplait-' + tk + '.md', WD.exportMarkdown(d), 'text/markdown', 'Markdown') },
+{ label: 'Restore from backup\u2026', go: () => self.setState({ restoreOpen: true, exportOpen: false }) }
+],
+restoreOpen: st.restoreOpen, closeRestore: () => self.setState({ restoreOpen: false }),
+onFile: (e) => {
+const f = e.target.files && e.target.files[0];
+if (!f) return;
+try { const r = new FileReader(); r.onload = () => self.doImport(String(r.result)); r.onerror = () => self.setState({ msg: 'Could not read that file.' }); r.readAsText(f); } catch (err) { self.setState({ msg: 'File reading was blocked here. Paste the JSON instead.' }); }
+},
+pasted: st.pasted,
+onPasted: (e) => self.setState({ pasted: e.target.value }),
+importPasted: () => { if (!st.pasted.trim()) { self.setState({ msg: 'Paste the backup JSON first.' }); return; } self.doImport(st.pasted); },
+msg: st.msg
+};
+return Object.assign(base, WD.withRail(self, d, t, 'Day.dc.html', dark));
+}
+}
+</script>
+</body>
+</html>

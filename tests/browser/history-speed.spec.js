@@ -4,7 +4,7 @@
 const { test, expect } = require('./support/app');
 const h = require('./support/editor');
 const f = require('./support/files');
-const { note, workspace, editor, blocks, block, caret, stored, expectBody, openNotes } = h;
+const { note, workspace, editor, blocks, block, caret, stored, expectBody, openNotes, openRichPage } = h;
 
 const SLOW = process.env.CI ? 3 : 1;
 const action = async (page, name) => { await page.keyboard.press('Shift+F10'); await page.locator('.nt-actions').getByRole('menuitem', { name, exact: true }).click(); };
@@ -15,7 +15,7 @@ test('each kind of change is undone and redone in order', async ({ app, page }) 
   const start = `words here\n\n- [ ] task\n\n| a |\n| --- |\n| 1 |\n\n![](Images/${name})\n\nend\n`;
   await app.desktop(workspace([note('n1', 'Garden plan', start)]));
   app.disk.images[name] = bytes.toString('base64');
-  await app.open('Notes.dc.html');
+  await openRichPage(app, page);
   await expect(editor(page).locator('.nt-picture img')).toBeVisible();
   const seen = [start];
   /* waits for the change to be stored, then long enough for the next one to be a step of its own */

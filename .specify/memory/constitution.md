@@ -89,6 +89,49 @@ exist.
 - **Sidebar:** every page carries the same sidebar, and a change to it MUST be made on all of
   them.
 
+## Notes
+
+These rules apply to the notes feature and sit alongside the Core Principles. Where they overlap,
+the stricter rule applies.
+
+1. **Storage.** A note body MUST always be plain Markdown. Structure that Markdown cannot express
+   (sub pages) MUST be stored as a single-line marker, `::page[<noteId>]`. There MUST NOT be a
+   second storage format.
+2. **Data safety.** Any new note field MUST ship with a migration that fills it for existing
+   notes. Existing fields MUST NOT be dropped. Hidden or removed UI, such as tags and the pin
+   button, MUST keep its stored data (`pinned` stays stored).
+3. **Single source of truth.** A note's place in the tree MUST come from `parent` plus the page
+   markers in the parent's body. Two independent copies of the same relationship MUST NOT be kept.
+   The order of top-level notes is the stored order of the notes; the order of sub pages comes from
+   the page rows.
+4. **Destructive actions.** Deleting a note, deleting a collection and unlinking a task MUST always
+   show a confirmation dialog that states what is affected. Deleting a collection MUST NOT delete
+   its notes.
+5. **Drag and drop.** Every drag and drop action MUST have a non-drag alternative, such as a
+   dropdown or button. Known exception, decided by the owner on 2026-12-05: moving an existing note
+   into another note, or into another collection, in the sidebar is drag-only (the Move to and
+   Collection dropdowns were removed). The owner confirmed on 2026-12-05 that this stays drag-only, with no shortcut. Creating a sub page
+   (`/page`), removing a page row (block actions) and moving blocks (Move up, Move down) MUST keep
+   non-drag paths.
+6. **Controls.** Every control MUST be a real button, input or link with an accessible name and
+   visible focus. Icon-only buttons MUST have an `aria-label`.
+7. **Autosave.** Edits MUST persist immediately. There MUST NOT be a save button.
+8. **Design reuse.** Notes UI MUST reuse the existing design tokens and components, and MUST work
+   in both light and dark mode.
+9. **Cycle safety.** A note MUST NOT be movable inside its own sub pages, at any depth.
+10. **Acceptance scenarios.** Each notes feature MUST have acceptance scenarios that cover empty
+    states: no notes, an empty collection and an empty note.
+11. **Linked tasks.** A note MAY link to several tasks. `tasks` is the list, and `task` MUST stay
+    equal to its first entry so older copies of the app still read it. Linking MUST go through a
+    picker and a confirmation. Unlinking MUST ask for confirmation (rule 4). Each linked task MUST
+    show the note.
+12. **Collections.** The Collection property of a note MUST be shown but not editable on the note.
+    A collection's count MUST show main pages only, not pages inside notes; a note with pages inside MUST show how many. Deleting a collection
+    MUST move its notes to Unsorted and MUST NOT delete them.
+
+Rationale: notes hold people's own writing, so its format, structure and removal need stricter
+guarantees than other items.
+
 ## Development Workflow and Release Gates
 
 **Changes**
@@ -126,4 +169,4 @@ bring the project into line. The maintainer approves them.
 MUST be explained in the pull request and approved by the maintainer. The principles marked
 NON-NEGOTIABLE allow no departure.
 
-**Version**: 1.1.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-11-28
+**Version**: 1.3.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-12-05

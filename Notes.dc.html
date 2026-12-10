@@ -20,6 +20,18 @@
 <style>
 body{margin:0}
 a{color:inherit;text-decoration:none}
+.gut,.acts,.racts{opacity:0;transition:opacity 0.12s}
+.blk:hover .gut,.grp:hover .acts,.grp:focus-within .acts,.rw:hover .racts{opacity:1}
+.gbtn{box-sizing:border-box;width:24px;height:28px;padding:0;border:0;border-radius:6px;background:transparent;color:inherit;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.gbtn:hover,.nrow:hover{background:rgba(120,113,108,0.16)}
+.ghost{border:0;background:transparent;cursor:pointer;font-family:Inter,sans-serif;color:inherit}
+.ghost:hover{background:rgba(120,113,108,0.14)}
+.ghost:focus-visible,.gbtn:focus-visible,.nrow:focus-visible,.notes-side button:focus-visible,.notes-side input:focus-visible{outline:2px solid currentColor;outline-offset:1px}
+.notes-side{flex:0 0 288px;width:288px;box-sizing:border-box;border-right:1px solid;padding:24px 14px;display:flex;flex-direction:column;gap:14px;position:sticky;top:0;height:100vh;overflow-y:auto}
+.notes-page{padding:48px 56px 96px}.notes-bar{padding:14px 24px}
+@media (max-width: 600px){.notes-page{padding:24px 14px 64px}.notes-bar{padding:10px 12px}}
+.app-main.notes-main{padding:0 !important;gap:0 !important}
+@media (max-width: 859px){.notes-side{flex:0 0 auto;width:100%;height:auto;position:static;border-right:0;border-bottom:1px solid;max-height:60vh}}
 </style>
 </head>
 <body>
@@ -44,70 +56,147 @@ a{color:inherit;text-decoration:none}
 </div>
 </nav>
 
-<main class="app-main" style="gap: 24px;">
-
-<header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between">
-<div style="display: flex; flex-direction: column; gap: 8px">
-<span style="{{t.eyebrow}}">Notes library</span>
-<h1 style="{{t.h1}}">Notes</h1>
+<sc-if value="{{sideOpen}}" hint-placeholder-val="{{ true }}">
+<aside class="notes-side" aria-label="Notes sidebar" style="background: {{t.soft}}; border-color: {{t.hair}}">
+<div style="display: flex; align-items: center; gap: 2px; padding: 0 4px">
+<h1 style="{{t.h2}}flex: 1 1 auto; margin: 0;">Notes</h1>
+<button type="button" class="ghost" aria-label="New collection" data-tip="New collection" onClick="{{newColl}}" style="width: 34px; height: 34px; border-radius: 8px; color: {{t.body}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2zM12 10.5v5M9.5 13h5"></path></svg></button>
+<button type="button" class="ghost" aria-label="New note" data-tip="New note" onClick="{{newNote}}" style="width: 34px; height: 34px; border-radius: 8px; color: {{t.body}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+<button type="button" class="ghost" aria-label="Collapse notes sidebar" data-tip="Collapse notes sidebar" onClick="{{toggleSide}}" style="width: 34px; height: 34px; border-radius: 8px; color: {{t.body}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 7l-5 5 5 5M18 7l-5 5 5 5"></path></svg></button>
 </div>
-<button type="button" onClick="{{newNote}}" style="{{t.btnP}}">New note</button>
-</header>
-
-<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
-
-<section aria-label="Note list" style="flex: 1 1 280px; max-width: 360px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
 <label for="nq" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Filter notes</label>
-<input id="nq" type="text" value="{{q}}" onChange="{{onQ}}" placeholder="Filter by title, text or tag" style="{{t.input}}width: 100%;">
-<div style="display: flex; flex-wrap: wrap; gap: 6px">
-<sc-for list="{{tagTabs}}" as="g" hint-placeholder-count="4"><button type="button" aria-pressed="{{g.on}}" onClick="{{g.pick}}" style="{{g.style}}">{{g.label}}</button></sc-for>
+<input id="nq" type="text" value="{{q}}" onChange="{{onQ}}" placeholder="Filter notes" style="{{t.input}}width: 100%; height: 38px; padding: 8px 12px; font-size: 15px;">
+<section aria-label="Notes" style="display: flex; flex-direction: column; gap: 10px; min-height: 0">
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+<div class="grp" role="group" aria-label="{{g.groupLabel}}" onDragOver="{{g.dragOver}}" onDrop="{{g.drop}}" style="{{g.boxStyle}}">
+<div style="display: flex; align-items: center; gap: 2px; min-height: 34px">
+<sc-if value="{{g.isColl}}" hint-placeholder-val="{{ true }}"><button type="button" class="ghost" aria-label="{{g.toggleLabel}}" aria-expanded="{{g.open}}" onClick="{{g.toggle}}" style="flex: none; width: 26px; height: 26px; border-radius: 6px; color: {{t.muted}}; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="{{g.chev}}"><path d="M9 6l6 6-6 6"></path></svg></button></sc-if>
+<sc-if value="{{g.renaming}}" hint-placeholder-val="{{ false }}"><input type="text" aria-label="Collection name" autoFocus="{{g.yes}}" value="{{g.name}}" onChange="{{g.onRename}}" onKeyDown="{{g.renameKey}}" onBlur="{{g.endRename}}" style="flex: 1 1 auto; min-width: 0; box-sizing: border-box; height: 30px; padding: 0 8px; border-radius: 6px; border: 1px solid {{t.line}}; background: {{t.cardBg}}; color: {{t.ink}}; font-family: Inter, sans-serif; font-size: 15px; font-weight: 600"></sc-if>
+<sc-if value="{{g.notRenaming}}" hint-placeholder-val="{{ true }}"><span style="{{g.nameStyle}}">{{g.name}}</span></sc-if>
+<span style="flex: none; font-size: 12px; color: {{t.muted}}; padding: 0 4px">{{g.count}}</span>
+<sc-if value="{{g.isColl}}" hint-placeholder-val="{{ true }}"><span class="acts" style="flex: none; display: flex; align-items: center; color: {{t.muted}}">
+<button type="button" class="gbtn" aria-label="Add a note to {{g.name}}" data-tip="Add a note here" onClick="{{g.addNote}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+<button type="button" class="gbtn" aria-label="Rename {{g.name}}" data-tip="Rename" onClick="{{g.startRename}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"></path></svg></button>
+<button type="button" class="gbtn" aria-label="Delete {{g.name}}" data-tip="Delete collection" onClick="{{g.askDelete}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"></path></svg></button>
+</span></sc-if>
 </div>
-<div style="{{t.card}}padding: 8px 20px; display: flex; flex-direction: column">
-<sc-for list="{{list}}" as="n" hint-placeholder-count="4">
-<button type="button" onClick="{{n.pick}}" aria-current="{{n.on}}" style="text-align: left; background: {{n.bg}}; border: 0; margin: 0 -12px; padding: 14px 12px; border-radius: 12px; cursor: pointer; color: {{t.ink}}; font-family: 'Inter', sans-serif; display: flex; flex-direction: column; gap: 4px">
-<span style="font-size: 16px; font-weight: 500; line-height: 1.3">{{n.title}}</span>
-<span style="font-size: 13px; color: {{t.muted}}">{{n.meta}}</span>
+<sc-if value="{{g.open}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 1px; padding: 0 0 0 {{g.indent}}px">
+<sc-for list="{{g.rows}}" as="n" hint-placeholder-count="3">
+<div class="rw" draggable="{{n.drag}}" onDragStart="{{n.dragStart}}" onDragEnd="{{n.dragEnd}}" onDragOver="{{n.dragOver}}" onDrop="{{n.drop}}" style="{{n.wrapStyle}}">
+<sc-if value="{{n.hasKids}}" hint-placeholder-val="{{ false }}"><button type="button" class="ghost" aria-label="{{n.toggleLabel}}" aria-expanded="{{n.open}}" onClick="{{n.toggle}}" style="flex: none; width: 22px; height: 26px; border-radius: 6px; color: {{t.muted}}; display: flex; align-items: center; justify-content: center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="{{n.chev}}"><path d="M9 6l6 6-6 6"></path></svg></button></sc-if>
+<sc-if value="{{n.noKids}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="flex: none; width: 22px"></span></sc-if>
+<button type="button" class="nrow" onClick="{{n.pick}}" aria-current="{{n.on}}" style="text-align: left; flex: 1 1 auto; min-width: 0; background: transparent; border: 0; border-radius: 8px; padding: 8px 4px; cursor: pointer; color: {{t.ink}}; font-family: 'Inter', sans-serif; font-size: 15px; display: flex; align-items: center; gap: 8px; opacity: {{n.dim}}">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{t.muted}}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M7 3h7l4 4v14H7zM14 3v4h4"></path></svg>
+<span style="flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500">{{n.title}}</span>
+<sc-if value="{{n.hasKids}}" hint-placeholder-val="{{ false }}"><span aria-label="{{n.kidLabel}}" style="{{n.kidStyle}}">{{n.kidCount}}</span></sc-if>
+<sc-if value="{{n.hasTask}}" hint-placeholder-val="{{ false }}"><span style="flex: none; font-size: 11px; color: {{t.muted}}">{{n.task}}</span></sc-if>
 </button>
+</div>
 </sc-for>
-<sc-if value="{{noList}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 16px 0; font-size: 15px; color: {{t.muted}}">No notes match.</p></sc-if>
+<sc-if value="{{g.showHint}}" hint-placeholder-val="{{ false }}"><p role="status" style="margin: 0; padding: 6px 10px 8px; font-size: 13px; color: {{t.muted}}">{{g.hint}}</p></sc-if>
 </div>
+</sc-if>
+</div>
+</sc-for>
+<sc-if value="{{noList}}" hint-placeholder-val="{{ false }}"><div style="padding: 8px 10px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start"><p role="status" style="margin: 0; font-size: 14px; color: {{t.muted}}">{{emptyText}}</p><sc-if value="{{noNotes}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{newNote}}" style="{{t.btnP}}{{t.btnS}}">New note</button></sc-if></div></sc-if>
 </section>
+</aside>
+</sc-if>
 
-<section aria-label="Note" style="flex: 3 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<main class="app-main notes-main" style="background: {{t.cardBg}}; min-width: 0">
+<div class="notes-bar" style="display: flex; align-items: center; gap: 6px; border-bottom: 1px solid {{t.hairSoft}}">
+<sc-if value="{{sideClosed}}" hint-placeholder-val="{{ false }}"><button type="button" class="ghost" aria-label="Open notes sidebar" data-tip="Open notes sidebar" onClick="{{toggleSide}}" style="width: 34px; height: 34px; border-radius: 8px; color: {{t.body}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4zM9 5v14"></path></svg></button></sc-if>
+<nav aria-label="Breadcrumb" style="flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 2px; overflow: hidden; white-space: nowrap">
+<sc-for list="{{crumbs}}" as="c" hint-placeholder-count="2">
+<sc-if value="{{c.canGo}}" hint-placeholder-val="{{ false }}"><button type="button" class="ghost" onClick="{{c.go}}" style="padding: 4px 6px; border-radius: 6px; font-size: 14px; color: {{t.muted}}; white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis">{{c.label}}</button></sc-if>
+<sc-if value="{{c.noGo}}" hint-placeholder-val="{{ true }}"><span aria-current="{{c.current}}" style="padding: 4px 6px; font-size: 14px; color: {{c.color}}; overflow: hidden; text-overflow: ellipsis">{{c.label}}</span></sc-if>
+<sc-if value="{{c.sep}}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="font-size: 14px; color: {{t.muted}}">/</span></sc-if>
+</sc-for>
+</nav>
 <sc-if value="{{hasNote}}" hint-placeholder-val="{{ true }}">
-<div style="{{t.card}}padding: 28px; display: flex; flex-direction: column; gap: 16px">
-<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+<button type="button" class="ghost" onClick="{{removeNote}}" style="height: 34px; padding: 0 12px; border-radius: 8px; font-size: 14px; font-weight: 500; color: {{t.ink}}">Delete</button>
+</sc-if>
+</div>
+
+<section aria-label="Note" style="flex: 1 1 auto; min-width: 0">
+<sc-if value="{{hasNote}}" hint-placeholder-val="{{ true }}">
+<div class="notes-page" style="width: 100%; max-width: 860px; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px">
 <label for="ntitle" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Title</label>
-<input id="ntitle" type="text" value="{{title}}" onChange="{{onTitle}}" style="{{t.input}}flex: 1 1 260px; min-width: 0; font-size: 20px; font-weight: 500;">
-<button type="button" aria-pressed="{{pinned}}" onClick="{{togglePin}}" style="{{pinStyle}}">{{pinLabel}}</button>
-<button type="button" onClick="{{removeNote}}" style="{{t.btnO}}{{t.btnS}}">Delete</button>
+<input id="ntitle" type="text" value="{{title}}" onChange="{{onTitle}}" placeholder="Untitled" style="box-sizing: border-box; width: 100%; padding: 0 0 0 36px; border: 0; outline-offset: 4px; background: transparent; color: {{t.ink}}; font-family: 'Newsreader', 'Times New Roman', serif; font-weight: 300; font-size: clamp(30px, 4vw, 44px); line-height: 1.15; letter-spacing: -0.8px">
+
+<div role="group" aria-label="Properties" style="display: flex; flex-direction: column; padding: 12px 0 12px 36px; margin-bottom: 8px; border-bottom: 1px solid {{t.hairSoft}}">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; min-height: 40px; padding: 4px 0">
+<span style="flex: none; width: 104px; font-size: 14px; color: {{t.muted}}; padding-top: 7px">Tasks</span>
+<div style="flex: 1 1 280px; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<sc-for list="{{taskChips}}" as="k" hint-placeholder-count="2">
+<span style="display: inline-flex; align-items: center; max-width: 100%; min-width: 0; box-sizing: border-box; border-radius: 8px; border: 1px solid {{t.hair}}; background: {{t.soft}}; color: {{t.ink}}; font-size: 14px">
+<a href="Task.dc.html" onClick="{{k.open}}" style="flex: 1 1 auto; display: inline-flex; align-items: center; gap: 10px; min-width: 0; padding: 6px 4px 6px 12px; color: inherit"><span style="flex: none; font-weight: 600; white-space: nowrap">{{k.id}}</span><span style="flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{k.title}}</span><span style="{{t.pill}}flex: none; white-space: nowrap; background: {{k.bg}}; letter-spacing: 0.5px; font-size: 11px; padding: 3px 8px;">{{k.status}}</span></a>
+<button type="button" class="ghost" aria-label="{{k.unlinkLabel}}" data-tip="{{k.unlinkLabel}}" onClick="{{k.unlink}}" style="flex: none; width: 28px; height: 28px; margin-right: 4px; border-radius: 6px; color: {{t.muted}}; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</span>
+</sc-for>
+<button type="button" class="ghost" onClick="{{askLink}}" style="height: 32px; padding: 0 12px; border-radius: 8px; font-size: 14px; color: {{t.muted}}">{{linkLabel}}</button>
 </div>
-<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
-<label for="ntags" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Tags</label>
-<input id="ntags" type="text" value="{{tags}}" onChange="{{onTags}}" placeholder="Tags, comma separated" style="{{t.input}}flex: 1 1 200px; min-width: 0;">
-<label for="ntask" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Linked task</label>
-<select id="ntask" value="{{task}}" onChange="{{onTask}}" style="{{t.input}}max-width: 240px;">
-<option value="">No task</option>
-<sc-for list="{{taskOpts}}" as="o" hint-placeholder-count="3"><option value="{{o.id}}">{{o.label}}</option></sc-for>
-</select>
 </div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 40px">
+<span id="ncoll-label" style="flex: none; width: 104px; font-size: 14px; color: {{t.muted}}">Collection</span>
+<span id="ncoll" aria-labelledby="ncoll-label" style="font-size: 14px; color: {{t.body}}">{{collLabel}}</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 40px">
+<span style="flex: none; width: 104px; font-size: 14px; color: {{t.muted}}">Edited</span>
+<span style="font-size: 14px; color: {{t.body}}">{{stamp}}</span>
+</div>
+</div>
+
 <sc-if value="{{locked}}" hint-placeholder-val="{{ false }}"><p role="status" class="nt-message" style="color: {{t.muted}}">{{locked}}</p></sc-if>
-<div class="nt-host nt-page" data-note="{{noteId}}" style="{{noteVars}}"></div>
-<div style="font-size: 13px; color: {{t.muted}}">{{stamp}}</div>
-</div>
+<div style="padding: 0 0 0 36px; min-width: 0"><div class="nt-host nt-page" data-note="{{noteId}}" style="{{noteVars}}"></div></div>
 
-<sc-if value="{{hasBacklinks}}" hint-placeholder-val="{{ false }}">
-<div style="{{t.card}}padding: 20px 24px; display: flex; flex-direction: column; gap: 4px">
-<h2 style="{{t.h3}}margin-bottom: 8px;">Linked from</h2>
-<sc-for list="{{backlinks}}" as="b" hint-placeholder-count="2"><button type="button" onClick="{{b.pick}}" style="text-align: left; background: none; border: 0; padding: 10px 0; cursor: pointer; font: inherit; font-size: 15px; color: {{t.ink}}; {{t.row}}">{{b.title}}</button></sc-for>
+<div style="display: flex; flex-direction: column; gap: 2px; margin: 32px 0 0 36px; padding-top: 16px; border-top: 1px solid {{t.hairSoft}}">
+<h2 style="{{t.h3}}font-size: 20px; margin-bottom: 6px;">Linked from</h2>
+<sc-for list="{{backlinks}}" as="b" hint-placeholder-count="2"><button type="button" class="nrow" onClick="{{b.pick}}" style="text-align: left; background: none; border: 0; padding: 8px 10px; margin: 0 -10px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 15px; color: {{t.ink}}">{{b.title}}</button></sc-for>
+<sc-if value="{{noBacklinks}}" hint-placeholder-val="{{ false }}"><p role="status" style="margin: 0; font-size: 14px; color: {{t.muted}}">No other note links here yet. Write [[{{crumbTitle}}]] in another note to link it.</p></sc-if>
+</div>
 </div>
 </sc-if>
+<sc-if value="{{noNote}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="width: 100%; max-width: 860px; margin: 0 auto; box-sizing: border-box; padding: 96px 56px; display: flex; flex-direction: column; gap: 16px; align-items: flex-start">
+<h2 style="{{t.h2}}">No note open</h2>
+<p style="margin: 0; font-size: 16px; color: {{t.muted}}">{{noNoteText}}</p>
+<button type="button" onClick="{{newNote}}" style="{{t.btnP}}">New note</button>
+</div>
 </sc-if>
-<sc-if value="{{noNote}}" hint-placeholder-val="{{ false }}"><div style="{{t.card}}padding: 40px; color: {{t.muted}}; font-size: 16px">Select a note, or create a new one.</div></sc-if>
 </section>
-
-</div>
 </main>
+
+<sc-if value="{{dlgOpen}}" hint-placeholder-val="{{ false }}">
+<div class="modal-overlay" onMouseDown="{{closeDlg}}">
+<div class="modal-dialog" role="dialog" aria-modal="true" aria-label="{{dTitle}}" onMouseDown="{{stopClick}}" onKeyDown="{{dlgKey}}" style="{{t.card}}display: flex; flex-direction: column; gap: 16px; background: {{t.cardBg}}">
+<h2 style="{{t.h3}}margin: 0;">{{dTitle}}</h2>
+<sc-if value="{{dIsPick}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<input type="text" aria-label="Search tasks" autoFocus="{{capYes}}" value="{{dq}}" onChange="{{onDq}}" placeholder="Search tasks" style="{{t.input}}width: 100%;">
+<div style="display: flex; flex-direction: column; max-height: 320px; overflow-y: auto">
+<sc-for list="{{dTasks}}" as="x" hint-placeholder-count="3"><button type="button" class="nrow" onClick="{{x.pick}}" style="text-align: left; border: 0; background: transparent; padding: 12px 10px; border-radius: 8px; cursor: pointer; color: {{t.ink}}; font-family: Inter, sans-serif; display: flex; align-items: center; gap: 12px"><span style="flex: none; font-size: 14px; font-weight: 600; width: 74px">{{x.id}}</span><span style="flex: 1 1 auto; min-width: 0; font-size: 15px">{{x.title}}</span><span style="{{t.pill}}flex: none; background: {{x.bg}}; font-size: 11px; letter-spacing: 0.5px; padding: 3px 8px;">{{x.status}}</span></button></sc-for>
+<sc-if value="{{dNoTasks}}" hint-placeholder-val="{{ false }}"><p role="status" style="margin: 0; padding: 8px 10px; font-size: 15px; color: {{t.muted}}">No tasks match.</p></sc-if>
+</div>
+</div>
+<div style="display: flex; justify-content: flex-end"><button type="button" onClick="{{closeDlg}}" style="{{t.btnO}}">Cancel</button></div>
+</sc-if>
+<sc-if value="{{dIsConfirm}}" hint-placeholder-val="{{ true }}">
+<p style="margin: 0; font-size: 16px; line-height: 1.55; color: {{t.body}}">{{dBody}}</p>
+<div style="display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 12px; border: 1px solid {{t.hair}}; background: {{t.soft}}">
+<span style="font-size: 15px; font-weight: 500; color: {{t.ink}}">{{dNote}}</span>
+<span style="display: flex; align-items: center; gap: 10px; font-size: 14px; color: {{t.body}}"><span style="font-weight: 600">{{dTaskId}}</span><span style="flex: 1 1 auto; min-width: 0">{{dTaskTitle}}</span></span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end">
+<button type="button" onClick="{{dGoBack}}" style="{{t.btnO}}margin-right: auto;">Back</button>
+<button type="button" onClick="{{closeDlg}}" style="{{t.btnO}}">Cancel</button>
+<button type="button" autoFocus="{{capYes}}" onClick="{{dRun}}" style="{{t.btnP}}">Link task</button>
+</div>
+</sc-if>
+</div>
+</div>
+</sc-if>
 
 <sc-if value="{{capOpen}}" hint-placeholder-val="{{ false }}">
 <div class="modal-overlay" onMouseDown="{{closeCap}}">
@@ -156,7 +245,7 @@ a{color:inherit;text-decoration:none}
 class Component extends DCLogic {
 constructor(props) {
 super(props);
-this.state = { selId: '', q: '', tag: '', tagFor: '', tagText: '', locked: '' };
+this.state = { selId: '', q: '', side: true, shut: {}, collShut: {}, renaming: '', dragId: '', over: '', locked: '', dlg: null };
 }
 componentDidMount() {
 const f = WD.takeFocus('notes');
@@ -171,6 +260,10 @@ this.syncEditor();
 }
 componentWillUnmount() {
 this.closeEditor();
+}
+/* the tree rules live in note-editor/tree.mjs; until that module has loaded the list is flat */
+tree() {
+return window.WDNotes && window.WDNotes.tree;
 }
 /* nothing is changed until a copy of the data has been kept */
 prepare() {
@@ -204,29 +297,65 @@ editorOptions(id, body) {
 return {
 id, body,
 readOnly: !this.ready,
+toolbar: false,
+blocks: 'notes',
 placeholder: 'Write here',
 notes: () => WD.load().notes,
 tasks: () => WD.load().tasks,
 openNote: (title) => this.openByTitle(title),
+openPage: (pageId) => this.show(pageId),
+createPage: () => this.createPage(id),
 openTask: (task) => { WD.setFocus('task', task); window.location.href = 'Task.dc.html'; },
 images: WD.images,
 openLink: WD.openLink,
 notice: (text) => WD.toast(text),
 onChange: (text) => {
-const note = WD.load().notes.find((n) => n.id === id);
+const d = WD.load();
+const note = d.notes.find((n) => n.id === id);
 if (!note) return;
+const T = this.tree();
+const before = T ? T.rows(note.body).ids : [];
 note.body = text;
 note.updatedAt = new Date().toISOString();
+/* a page row taken out of the body sends its page to the top level; the page is kept */
+if (T) {
+const after = T.rows(text).ids;
+before.filter((x) => after.indexOf(x) < 0).forEach((childId) => {
+const child = d.notes.find((n) => n.id === childId);
+if (child && child.parent === id) child.parent = '';
+});
+}
 this.commit();
 }
 };
 }
+/* a new note under this one; the editor puts its row in the body, at the cursor */
+createPage(parentId) {
+const T = this.tree();
+const d = WD.load();
+if (!T || !d.notes.some((n) => n.id === parentId)) return '';
+const now = new Date().toISOString();
+const made = T.addPage(d.notes, parentId, { id: WD.uid('n'), createdAt: now, updatedAt: now }, false);
+d.notes = made.notes;
+WD.save();
+return made.id;
+}
+/* opens a note, with every page above it open in the list */
+show(id) {
+const d = WD.load();
+const T = this.tree();
+const shut = Object.assign({}, this.state.shut);
+if (T) T.ancestors(d.notes, id).forEach((a) => { delete shut[a.id]; });
+this.setState({ selId: id, shut });
+}
 openByTitle(title) {
 const notes = WD.load().notes;
-const hit = notes.find((n) => (n.title || '').toLowerCase() === title.toLowerCase());
-if (hit) { this.setState({ selId: hit.id }); return; }
+const same = notes.filter((n) => (n.title || '').toLowerCase() === title.toLowerCase());
+/* two notes with one title: the oldest */
+const hit = same.sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''))[0];
+if (hit) { this.show(hit.id); return; }
 const nowIso = new Date().toISOString();
-const nn = { id: WD.uid('n'), title: title, tags: [], task: '', pinned: false, body: '', createdAt: nowIso, updatedAt: nowIso };
+const nn = { id: WD.uid('n'), title: title, tags: [], task: '', tasks: [], pinned: false, parent: '', collection: '', body: '', createdAt: nowIso, updatedAt: nowIso };
 notes.unshift(nn);
 WD.save();
 this.setState({ selId: nn.id });
@@ -235,77 +364,284 @@ commit() {
 WD.save();
 this.forceUpdate();
 }
+/* deleting a collection asks first and says what happens to what is in it */
+deleteColl(c) {
+const use = WD.collectionUse(c.id);
+const d = WD.load();
+const main = d.notes.filter((n) => n.collection === c.id && (!n.parent || !d.notes.some((m) => m.id === n.parent))).length;
+const sub = use.notes - main;
+const part = (k, one, many) => k + ' ' + (k === 1 ? one : many);
+const notesText = part(main, 'main page', 'main pages') + (sub > 0 ? ' and the ' + part(sub, 'page', 'pages') + ' inside them' : '');
+const kept = !use.boards && !use.notes ? 'It is empty.' : (use.boards && use.notes ? part(use.boards, 'board', 'boards') + ' and ' + notesText : use.boards ? part(use.boards, 'board', 'boards') : notesText) + ' in it will move to Unsorted and will not be deleted.';
+return WD.confirm({ title: 'Delete this collection?', message: '"' + (c.name || 'Untitled') + '" will be removed. ' + kept, confirmLabel: 'Delete collection' }).then((yes) => { if (yes) { WD.deleteCollection(c.id); this.forceUpdate(); } });
+}
+/* a note dropped on another: inside it (a sub page), or just before or after it */
+dropNote(id, target, zone) {
+const T = this.tree();
+const d = WD.load();
+if (!T) return;
+const res = zone === 'in' ? T.move(d.notes, id, target) : T.moveNear(d.notes, id, target, zone);
+if (res.refused) { WD.toast(res.refused); return; }
+d.notes = res.notes;
+if (zone === 'in') { const shut = Object.assign({}, this.state.shut); delete shut[target]; this.setState({ shut }); }
+this.commit();
+}
+/* a note dropped on a collection, or on Unsorted: it goes to the top level of it */
+dropOnGroup(id, collection) {
+const T = this.tree();
+const d = WD.load();
+const note = d.notes.find((n) => n.id === id);
+if (!T || !note) return;
+if (!note.parent && (note.collection || '') === collection) return;
+d.notes = T.moveToCollection(d.notes, id, collection).notes;
+if (collection) { const collShut = Object.assign({}, this.state.collShut); delete collShut[collection]; this.setState({ collShut }); }
+this.commit();
+}
 renderVals() {
 const self = this;
 const d = WD.load();
 const dark = WD.isDark(d, this.props);
 const t = WD.theme(dark);
-const on = 'height: 34px; padding: 0 14px; border-radius: 9999px; border: 0; background: ' + t.btn + '; color: ' + t.btnInk + '; font-family: Inter, sans-serif; font-size: 14px; font-weight: 500; cursor: pointer;';
-const off = 'height: 34px; padding: 0 13px; border-radius: 9999px; border: 1px solid ' + t.line + '; background: transparent; color: ' + t.ink + '; font-family: Inter, sans-serif; font-size: 14px; font-weight: 500; cursor: pointer;';
+const T = this.tree();
+if (!T) setTimeout(() => self.forceUpdate(), 60);
 const notes = d.notes;
-let cur = notes.find((n) => n.id === this.state.selId);
+const colls = d.collections || [];
+const byId = {};
+notes.forEach((n) => { byId[n.id] = n; });
+const collIds = {};
+colls.forEach((c) => { collIds[c.id] = true; });
+let cur = byId[this.state.selId];
 if (!cur && notes.length && !this.state.selId) cur = notes.slice().sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''))[0];
 const touch = () => { if (cur) cur.updatedAt = new Date().toISOString(); };
+const stop = (e) => { if (e && e.stopPropagation) e.stopPropagation(); };
+const tasksOf = (n) => WD.noteTasks(n);
+const setTasks = (n, arr) => { n.tasks = arr; n.task = arr[0] || ''; };
+/* a note is in the collection of the note at the top of its pages */
+const collOf = (n) => { let x = n; let g = 0; while (x.parent && byId[x.parent] && g++ < 40) x = byId[x.parent]; return x.collection || ''; };
+const collName = (id) => { const c = colls.find((x) => x.id === id); return c ? c.name : ''; };
 
-// tags
-const tagSet = {};
-notes.forEach((n) => (n.tags || []).forEach((g) => { tagSet[g] = true; }));
-const tagList = [''].concat(Object.keys(tagSet).sort());
-/* the chosen tag may no longer be on any note */
-const activeTag = tagSet[this.state.tag] ? this.state.tag : '';
-const tagTabs = tagList.map((g) => ({ label: g === '' ? 'All' : g, on: activeTag === g, style: activeTag === g ? on : off, pick: () => self.setState({ tag: g }) }));
-
-// list
+// sidebar: a group for each collection, and Unsorted
 const ql = this.state.q.trim().toLowerCase();
-const shown = notes.filter((n) => {
-if (activeTag && (n.tags || []).indexOf(activeTag) < 0) return false;
-if (!ql) return true;
-return (n.title + ' ' + WD.noteText(n.body) + ' ' + (n.tags || []).join(' ')).toLowerCase().indexOf(ql) >= 0;
-}).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.updatedAt || '').localeCompare(a.updatedAt || ''));
-const list = shown.map((n) => ({
-title: (n.pinned ? 'Pinned: ' : '') + (n.title || 'Untitled'),
-meta: ((n.tags || []).join(', ') || 'No tags') + ' · ' + WD.ageLabel(n.updatedAt),
-on: !!cur && cur.id === n.id,
-bg: cur && cur.id === n.id ? t.chip : 'transparent',
-pick: () => self.setState({ selId: n.id })
-}));
+const matches = (n) => !ql || (n.title + ' ' + WD.noteText(n.body) + ' ' + (n.tags || []).join(' ')).toLowerCase().indexOf(ql) >= 0;
+const overId = this.state.over;
+const ndrag = this.state.dragId;
+/* drop zones on a row: the top edge is before, the bottom edge after, the middle makes a sub page */
+const zoneFrom = (e, allowIn) => {
+try {
+const r = e.currentTarget.getBoundingClientRect();
+const y = e.clientY - r.top;
+if (allowIn) return y < r.height * 0.28 ? 'before' : y > r.height * 0.72 ? 'after' : 'in';
+return y < r.height * 0.5 ? 'before' : 'after';
+} catch (x) { return 'in'; }
+};
+const zoneStyle = (key) => {
+if (overId === key + ':before') return 'box-shadow: inset 0 2px 0 0 ' + t.ink + ';';
+if (overId === key + ':after') return 'box-shadow: inset 0 -2px 0 0 ' + t.ink + ';';
+if (overId === key + ':in') return 'outline: 2px solid ' + t.ink + '; outline-offset: -2px;';
+return '';
+};
+const rowOf = (n, depth, kids, open) => {
+const tk = tasksOf(n);
+const on = !!cur && cur.id === n.id;
+return {
+title: n.title || 'Untitled', hasTask: tk.length > 0, task: tk.length > 1 ? tk[0] + ' +' + (tk.length - 1) : (tk[0] || ''),
+on, dim: ndrag === n.id ? 0.4 : 1,
+hasKids: kids > 0, noKids: kids === 0, open, kidCount: kids, kidStyle: depth === 0 ? 'flex: none; min-width: 18px; box-sizing: border-box; padding: 0 6px; border-radius: 9999px; background: ' + t.chip + '; font-size: 11px; line-height: 18px; text-align: center; color: ' + t.body + ';' : 'flex: none; min-width: 14px; font-size: 11px; font-weight: 400; line-height: 18px; text-align: center; color: ' + t.muted + '; opacity: 0.7;', kidLabel: kids + (kids === 1 ? ' page inside' : ' pages inside'),
+chev: 'transform: rotate(' + (open ? 90 : 0) + 'deg); transition: transform 0.12s;',
+toggleLabel: (open ? 'Hide pages inside ' : 'Show pages inside ') + (n.title || 'Untitled'),
+toggle: () => { const shut = Object.assign({}, self.state.shut); if (open) shut[n.id] = true; else delete shut[n.id]; self.setState({ shut }); },
+wrapStyle: 'display: flex; align-items: center; border-radius: 8px; padding-left: ' + (depth * 16) + 'px; background: ' + (on ? t.chip : 'transparent') + ';' + zoneStyle('n:' + n.id),
+pick: () => self.show(n.id),
+drag: !ql && !!T,
+dragStart: (e) => { try { e.dataTransfer.setData('text/plain', n.id); e.dataTransfer.effectAllowed = 'move'; } catch (x) {} self.setState({ dragId: n.id }); },
+dragEnd: () => self.setState({ dragId: '', over: '' }),
+dragOver: (e) => {
+if (!ndrag || ndrag === n.id) return;
+e.preventDefault(); stop(e);
+const k = 'n:' + n.id + ':' + zoneFrom(e, true);
+if (self.state.over !== k) self.setState({ over: k });
+},
+drop: (e) => {
+e.preventDefault(); stop(e);
+const zone = zoneFrom(e, true);
+self.setState({ dragId: '', over: '' });
+if (ndrag && ndrag !== n.id) self.dropNote(ndrag, n.id, zone);
+}
+};
+};
+const rowsFor = (gid) => {
+if (ql) return notes.filter((n) => (gid ? collOf(n) === gid : !collIds[collOf(n)]) && matches(n)).map((n) => rowOf(n, 0, 0, false));
+if (!T) return notes.filter((n) => (gid ? n.collection === gid : !collIds[n.collection])).map((n) => rowOf(n, 0, 0, false));
+const out = [];
+const shown = {};
+const walk = (n, depth) => {
+if (shown[n.id]) return;
+shown[n.id] = true;
+const kids = T.children(notes, n.id);
+const open = !self.state.shut[n.id];
+out.push(rowOf(n, depth, kids.length, open));
+if (open) kids.forEach((k) => walk(k, depth + 1));
+};
+notes.filter((n) => (!n.parent || !byId[n.parent]) && (gid ? n.collection === gid : !collIds[n.collection])).forEach((n) => walk(n, 0));
+return out;
+};
+const boxStyle = (gid) => 'display: flex; flex-direction: column; border-radius: 10px; padding: 2px 4px; ' + (overId === 'g:' + gid ? 'outline: 2px solid ' + t.ink + '; outline-offset: -2px; background: ' + t.chip + ';' : '');
+const groupOver = (gid) => (e) => { if (!ndrag) return; e.preventDefault(); if (self.state.over !== 'g:' + gid) self.setState({ over: 'g:' + gid }); };
+const groupDrop = (gid) => (e) => { e.preventDefault(); const id = ndrag; self.setState({ dragId: '', over: '' }); if (id) self.dropOnGroup(id, gid); };
+const nameBase = 'flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; ';
+const newNoteIn = (collection) => {
+const nowIso = new Date().toISOString();
+const nn = { id: WD.uid('n'), title: 'Untitled', tags: [], task: '', tasks: [], pinned: false, parent: '', collection: collection || '', body: '', createdAt: nowIso, updatedAt: nowIso };
+notes.unshift(nn);
+WD.save();
+const collShut = Object.assign({}, self.state.collShut);
+if (collection) delete collShut[collection];
+self.setState({ selId: nn.id, q: '', collShut });
+};
+let groups = colls.map((c) => {
+const rows = rowsFor(c.id);
+const open = ql ? true : !self.state.collShut[c.id];
+const finish = () => { if (!(c.name || '').trim()) c.name = 'Untitled collection'; WD.save(); if (self.state.renaming === c.id) self.setState({ renaming: '' }); };
+return {
+isColl: true, groupLabel: c.name, name: c.name, count: notes.filter((n) => (!n.parent || !byId[n.parent]) && n.collection === c.id).length, rows, open, indent: 18,
+chev: 'transform: rotate(' + (open ? 90 : 0) + 'deg); transition: transform 0.12s;',
+toggleLabel: (open ? 'Collapse ' : 'Expand ') + c.name,
+toggle: () => { const collShut = Object.assign({}, self.state.collShut); if (open) collShut[c.id] = true; else delete collShut[c.id]; self.setState({ collShut }); },
+renaming: this.state.renaming === c.id, notRenaming: this.state.renaming !== c.id, yes: true,
+nameStyle: nameBase + 'font-size: 15px; font-weight: 600; color: ' + t.ink + ';',
+onRename: (e) => { c.name = e.target.value; WD.save(); self.forceUpdate(); },
+renameKey: (e) => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); c.name = c.name || e.target.value; finish(); } },
+endRename: finish,
+startRename: () => self.setState({ renaming: c.id }),
+addNote: () => newNoteIn(c.id),
+askDelete: () => self.deleteColl(c),
+showHint: open && rows.length === 0 && !ql,
+hint: 'This collection is empty. Drag a note here, or add one with +.',
+boxStyle: boxStyle(c.id), dragOver: groupOver(c.id), drop: groupDrop(c.id)
+};
+});
+const loose = rowsFor('');
+groups.push({
+isColl: false, groupLabel: 'Unsorted', name: 'Unsorted', count: notes.filter((n) => (!n.parent || !byId[n.parent]) && !collIds[n.collection]).length, rows: loose, open: true, indent: 4,
+chev: '', toggleLabel: '', toggle: () => {},
+renaming: false, notRenaming: true, yes: true,
+nameStyle: nameBase + 'font-size: 12px; font-weight: 600; letter-spacing: 0.96px; text-transform: uppercase; color: ' + t.muted + '; padding-left: 6px;',
+onRename: () => {}, renameKey: () => {}, endRename: () => {}, startRename: () => {}, addNote: () => {}, askDelete: () => {},
+showHint: loose.length === 0 && !ql && notes.length > 0, hint: 'Nothing here. Drop a note to take it out of a collection.',
+boxStyle: boxStyle(''), dragOver: groupOver(''), drop: groupDrop('')
+});
+if (ql) groups = groups.filter((g) => g.rows.length > 0);
+if (!notes.length) groups = groups.filter((g) => g.isColl);
+const emptyText = !notes.length ? 'No notes yet. Create your first note.' : 'No notes match.';
 
-const backlinks = cur ? notes.filter((n) => n.id !== cur.id && (n.body || '').toLowerCase().indexOf('[[' + (cur.title || '').toLowerCase() + ']]') >= 0).map((n) => ({ title: n.title || 'Untitled', pick: () => self.setState({ selId: n.id }) })) : [];
+const backlinks = cur ? notes.filter((n) => n.id !== cur.id && (n.body || '').toLowerCase().indexOf('[[' + (cur.title || '').toLowerCase() + ']]') >= 0).map((n) => ({ title: n.title || 'Untitled', pick: () => self.show(n.id) })) : [];
+
+// the path above the title: the collection (or Unsorted), the pages above, then this note
+const chain = cur && T ? T.ancestors(notes, cur.id).concat([cur]) : (cur ? [cur] : []);
+const crumbs = cur
+? [{ label: collName(collOf(cur)) || 'Unsorted', canGo: false, noGo: true, sep: true, current: false, color: t.muted, go: () => {} }].concat(chain.map((a, i) => ({ label: a.title || 'Untitled', canGo: i < chain.length - 1, noGo: i === chain.length - 1, sep: i < chain.length - 1, current: i === chain.length - 1 ? 'page' : false, color: t.ink, go: () => self.show(a.id) })))
+: [{ label: 'Notes', canGo: false, noGo: true, sep: false, current: false, color: t.muted, go: () => {} }];
+
+// linked tasks
+const linkedIds = cur ? tasksOf(cur) : [];
+const taskChips = linkedIds.map((id) => d.tasks.find((x) => x.id === id)).filter(Boolean).map((x) => ({
+id: x.id, title: x.title, status: WD.STATUS_LABEL[x.status] || x.status, bg: WD.PILL[x.status] || t.chip,
+open: () => WD.setFocus('task', x.id),
+unlinkLabel: 'Unlink ' + x.id,
+unlink: () => WD.confirm({ title: 'Unlink this task?', message: x.id + ' ' + x.title + ' will no longer be linked to "' + (cur.title || 'Untitled') + '". The task and the note are both kept.', confirmLabel: 'Unlink' }).then((yes) => { if (!yes || !cur) return; setTasks(cur, tasksOf(cur).filter((k) => k !== x.id)); touch(); self.commit(); })
+}));
+const dlg = this.state.dlg;
+const closeDlg = () => self.setState({ dlg: null });
+const dTaskObj = dlg && dlg.taskId ? d.tasks.find((x) => x.id === dlg.taskId) : null;
+const dv = { dlgOpen: false, dIsPick: false, dIsConfirm: false, dTitle: '', dBody: '', dq: '', dTasks: [], dNoTasks: false, dNote: '', dTaskId: '', dTaskTitle: '', dRun: closeDlg };
+if (dlg && cur) {
+dv.dq = dlg.q || '';
+if (dlg.kind === 'pick') {
+dv.dlgOpen = true; dv.dIsPick = true; dv.dTitle = 'Link a task';
+const dq = (dlg.q || '').trim().toLowerCase();
+dv.dTasks = d.tasks.filter((x) => linkedIds.indexOf(x.id) < 0 && (!dq || (x.id + ' ' + x.title).toLowerCase().indexOf(dq) >= 0)).map((x) => ({
+id: x.id, title: x.title, status: WD.STATUS_LABEL[x.status] || x.status, bg: WD.PILL[x.status] || t.chip,
+pick: () => self.setState({ dlg: { kind: 'link', taskId: x.id } })
+}));
+dv.dNoTasks = dv.dTasks.length === 0;
+} else if (dlg.kind === 'link' && dTaskObj) {
+dv.dlgOpen = true; dv.dIsConfirm = true; dv.dTitle = 'Link this note to a task?';
+dv.dBody = 'The note will show on the task page, and the task will show on the note.' + (linkedIds.length ? ' This note already has ' + linkedIds.length + ' linked task' + (linkedIds.length === 1 ? '' : 's') + '; this one is added to them.' : '');
+dv.dNote = cur.title || 'Untitled'; dv.dTaskId = dTaskObj.id; dv.dTaskTitle = dTaskObj.title;
+dv.dRun = () => { if (linkedIds.indexOf(dTaskObj.id) < 0) setTasks(cur, linkedIds.concat([dTaskObj.id])); touch(); self.setState({ dlg: null }); self.commit(); };
+}
+}
+dv.closeDlg = closeDlg;
+dv.dGoBack = () => self.setState({ dlg: { kind: 'pick', q: '' } });
+dv.onDq = (e) => self.setState({ dlg: Object.assign({}, self.state.dlg, { q: e.target.value }) });
+dv.dlgKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeDlg(); } };
 
 const base = {
 t, dark,
 nav: WD.nav('Notes.dc.html', t),
 themeLabel: dark ? 'Light mode' : 'Dark mode',
 toggleDark: () => { d.dark = !dark; WD.save(); self.forceUpdate(); },
+sideOpen: this.state.side, sideClosed: !this.state.side,
+toggleSide: () => self.setState({ side: !self.state.side }),
 q: this.state.q,
 onQ: (e) => self.setState({ q: e.target.value }),
-tagTabs, list, noList: list.length === 0,
-newNote: () => {
-const nowIso = new Date().toISOString();
-const nn = { id: WD.uid('n'), title: 'Untitled note', tags: [], task: '', pinned: false, body: '', createdAt: nowIso, updatedAt: nowIso };
-notes.unshift(nn);
+groups, noList: !notes.length || (!!ql && groups.length === 0), noNotes: !notes.length, emptyText,
+newColl: () => {
+const c = { id: WD.uid('c'), name: 'New collection' };
+d.collections = (d.collections || []).concat([c]);
 WD.save();
-self.setState({ selId: nn.id, q: '', tag: '' });
+self.setState({ renaming: c.id, side: true });
 },
+newNote: () => newNoteIn(''),
 hasNote: !!cur, noNote: !cur,
+noNoteText: notes.length ? 'Pick a note from the sidebar, or start a new one.' : 'No notes yet. Create your first note to start writing.',
 title: cur ? cur.title : '',
-tags: cur ? (this.state.tagFor === cur.id ? this.state.tagText : (cur.tags || []).join(', ')) : '',
-task: cur ? (cur.task || '') : '',
+collLabel: cur ? (collName(collOf(cur)) || 'Unsorted') : '',
+crumbs, crumbTitle: cur ? (cur.title || 'Untitled') : '',
+taskChips,
+linkLabel: taskChips.length ? 'Link another task' : 'Link a task',
+askLink: () => self.setState({ dlg: { kind: 'pick', q: '' } }),
 noteId: (this.noteId = cur ? cur.id : ''),
 noteVars: WD.noteVars(t),
 locked: this.state.locked,
-taskOpts: d.tasks.map((x) => ({ id: x.id, label: x.id + ' ' + x.title })),
 onTitle: (e) => { if (!cur) return; cur.title = e.target.value; touch(); self.commit(); },
-onTags: (e) => { if (!cur) return; self.setState({ tagFor: cur.id, tagText: e.target.value }); cur.tags = e.target.value.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean); touch(); self.commit(); },
-onTask: (e) => { if (!cur) return; cur.task = e.target.value; touch(); self.commit(); },
-pinned: cur ? !!cur.pinned : false,
-pinLabel: cur && cur.pinned ? 'Unpin' : 'Pin',
-pinStyle: cur && cur.pinned ? t.btnP + t.btnS : t.btnO + t.btnS,
-togglePin: () => { if (!cur) return; cur.pinned = !cur.pinned; self.commit(); },
-removeNote: () => { if (!cur) return; const id = cur.id; WD.confirm({ title: 'Delete this note?', message: cur.title || 'Untitled note' }).then((yes) => { if (!yes) return; const now = WD.load(); now.notes = now.notes.filter((n) => n.id !== id); self.setState({ selId: '' }); self.commit(); }); },
-stamp: cur ? 'Created ' + WD.fmtDateTime(cur.createdAt) + ' · Updated ' + WD.ageLabel(cur.updatedAt) : '',
-backlinks, hasBacklinks: backlinks.length > 0
+removeNote: () => {
+if (!cur || !T) return;
+const id = cur.id;
+const count = T.deleteCount(notes, id);
+const message = '"' + (cur.title || 'Untitled') + '" will be deleted' + (count ? ' along with its ' + count + (count === 1 ? ' sub page' : ' sub pages') : '') + '. Linked tasks are kept.' + (count ? ' A copy of your data is kept first, and Undo is offered.' : '');
+WD.confirm({ title: 'Delete this note?', message, confirmLabel: count ? 'Delete note and sub pages' : 'Delete note' }).then((yes) => {
+if (!yes) return;
+/* several notes at once: a copy is kept first, and Undo is offered */
+(count ? WD.snapshot('before-delete-note') : Promise.resolve('')).then(() => {
+const now = WD.load();
+const before = now.notes;
+const note = before.find((n) => n.id === id);
+if (!note) return;
+const parent = note.parent && before.find((n) => n.id === note.parent);
+const parentBody = parent ? parent.body : '';
+const res = T.deleteNote(before, id);
+const gone = before.filter((n) => !res.notes.some((m) => m.id === n.id));
+now.notes = res.notes;
+WD.save();
+self.setState({ selId: '' });
+if (count) {
+WD.toast('Deleted ' + (count + 1) + ' notes.', { label: 'Undo', run: () => {
+const again = WD.load();
+gone.forEach((n) => { if (!again.notes.some((m) => m.id === n.id)) again.notes.unshift(n); });
+const p = parent && again.notes.find((n) => n.id === parent.id);
+if (p && T.rows(p.body).ids.indexOf(id) < 0) p.body = p.body === T.withoutRow(parentBody, id) ? parentBody : T.withRow(p.body, id);
+WD.save();
+self.setState({ selId: id });
+} });
+}
+}, () => WD.toast('The note was not deleted, because a copy of your data could not be kept first.'));
+});
+},
+stamp: cur ? 'Updated ' + WD.ageLabel(cur.updatedAt) + ' · Created ' + WD.fmtDateTime(cur.createdAt) : '',
+backlinks, noBacklinks: backlinks.length === 0
 };
+Object.assign(base, dv);
 return Object.assign(base, WD.captureVals(self, d, t));
 }
 }

@@ -4,7 +4,7 @@
 const { test, expect } = require('./support/app');
 const h = require('./support/editor');
 const f = require('./support/files');
-const { note, workspace, editor, block, caret, stored, expectBody, openNotes, EVERYTHING } = h;
+const { note, workspace, editor, block, caret, stored, expectBody, openNotes, openRichPage, EVERYTHING } = h;
 
 const bytes = f.png(120, 60);
 const NAME = require('crypto').createHash('sha256').update(bytes).digest('hex') + '.png';
@@ -18,7 +18,7 @@ test('a full editing session asks for nothing outside the app and breaks no rule
   page.on('request', (r) => asked.push(r.url()));
   await app.desktop(workspace([note('n1', 'Garden plan', EVERYTHING + `\n![bed](Images/${NAME})\n![web](https://example.com/web.png)\n[web](https://example.com/page)\n<img src="https://example.com/raw.png">\n`), note('n2', 'Seed list', 'seeds\n')]));
   app.disk.images[NAME] = bytes.toString('base64');
-  await app.open('Notes.dc.html');
+  await openRichPage(app, page);
   await expect(editor(page).locator('.nt-picture img')).toBeVisible();
   await page.context().setOffline(true);
 
@@ -69,6 +69,7 @@ test('a full editing session asks for nothing outside the app and breaks no rule
   /* another note, the Tasks page with its still notes, and back */
   await page.context().setOffline(false);
   await expect.poll(() => stored(app, 'n1').body).toContain('Offline');
+  await app.open('Notes.dc.html');
   await page.getByRole('button', { name: /Seed list/ }).first().click();
   await expect(block(page, 'seeds')).toBeVisible();
   await page.evaluate(() => window.sessionStorage.setItem('dayplait-focus', JSON.stringify({ page: 'task', id: 'TASK-101' })));

@@ -541,3 +541,34 @@ test('random blocks with line breaks are stored as shown', () => {
     assert.equal(md.split(out.body).segments.length, 1, JSON.stringify(out.body));
   }
 });
+
+/* ---------- sub pages: specs/002-lite-notion-note-page/contracts/page-marker.md ---------- */
+test('a line that is exactly ::page[id] is a page block, and is written back unchanged', () => {
+  for (const body of ['::page[n_1]', '::page[n_1]\n', 'a\n\n::page[n_1]\n::page[n-2]\n\nb\n', '\n\n::page[x]\n\n', '::page[a]\r\n::page[b]\r\n']) {
+    const blocks = md.read(body).filter((b) => b.type === 'page');
+    assert.ok(blocks.length >= 1, body);
+    assert.equal(md.write(md.read(body), body).body, body);
+  }
+  assert.deepEqual(md.read('a\n::page[n_1]\nb').map((b) => b.type === 'page' ? b.id : b.type), ['paragraph', 'n_1', 'paragraph']);
+});
+
+test('lines that only look like a page marker stay ordinary text', () => {
+  for (const line of ['::page[ab] x', ' ::page[ab]', '::page[]', '::page[a b]', '::page[ab] ', '::Page[ab]', '::page[a]b', ':page[a]']) {
+    const [block] = md.read(line);
+    assert.equal(block.type, 'paragraph', JSON.stringify(line));
+    assert.equal(md.write(md.read(line), line).body, line);
+  }
+});
+
+test('a page marker inside a code fence is code', () => {
+  const body = '```\n::page[n_1]\n```';
+  assert.deepEqual(md.read(body).map((b) => b.type), ['codeBlock']);
+  assert.equal(md.write(md.read(body), body).body, body);
+});
+
+test('a page block moved or added is written as one marker line; search text leaves it out', () => {
+  const out = md.write([{ type: 'page', id: 'n_9' }, { type: 'paragraph', content: [{ text: 'x' }] }], '');
+  assert.ok(out.body.startsWith('::page[n_9]'));
+  assert.deepEqual(out.fellBack, []);
+  assert.equal(md.plain('hello\n::page[n_9]\nworld'), 'hello\nworld');
+});

@@ -6,6 +6,8 @@
 
 **Status**: Draft
 
+**Superseded in part (2026-12-05)**: on the Notes page, `specs/002-lite-notion-note-page` removes the floating toolbar and the divider, table and picture entries of the `/` menu (stored ones still show). The Tasks page keeps everything described here.
+
 **Input**: User description: "Replace the current markdown-source-plus-preview note editor with a
 Notion-style WYSIWYG editing experience. Users should never need to type or see markdown syntax to
 format their notes.

@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased
+
+## 0.6.0-beta.1 - 2026-12-10 (beta)
+
+### Added
+- Tasks: subtasks on a task, with progress on its card; a **Move to** button on board cards (no drag needed); counts of linked notes, open doubts and boards; every status change written to the progress log with a tag (Started, Blocked, Unblocked, Done, Reopened, Moved out of today, Progress). Moving a task to Done with open subtasks asks whether to tick them.
+- Today: a **Move…** menu on each plan row (Move up, Move down, Move to top, Move to bottom), drag and `Alt` + `Up` / `Down`; suggested reasons when taking work out of today; the day a carried-over item started from; the standup summary starts collapsed.
+- Doubts: group by Person, Task or Age; a Stale filter; people shown as chips with past names suggested; **Mark as nudged**; keep an answer as a note or in the task log; answered doubts in a collapsed section.
+- Review: **Carried over** and **Blocked** totals, an Interruptions chart that includes work taken out of today, a one-day stepper, a standup draft with sections you can switch off and copy, and Restore inside the Export menu.
+- Notes: toggles. **Toggle** and **Toggle H1** to **H4** in the `/` menu make a line with an arrow that hides the blocks inside it (text, lists, tables, pictures, pages and more). Stored as `<details>` lines in the Markdown. Whether one is open is not saved in the note.
+- Notes: pages inside notes. **Page** in the `/` menu makes a new page and a row for it in the text. The note list is now a tree that follows the order of the rows. Notes can be dragged onto each other.
+- Notes: collections hold notes as well as boards. They are groups in a collapsible sidebar, with Unsorted for the rest. Create, rename and delete them there.
+- Notes: a breadcrumb, a large title and a property block (tasks, collection, edited) on the note page.
+- Notes: a note can be linked to several tasks, through a search and a confirmation. Each of its tasks shows it. `task` stays as the first of the new `tasks` list.
+- Notes: drop a note on the top or bottom edge of another to put it before or after, or on a collection to move it there.
+- A Move up and Move down choice in a block's actions, as well as dragging.
+- Deleting a note with pages inside asks first, says how many pages go with it, keeps a copy of your data, and offers Undo.
+
+### Changed
+- Notes: no formatting toolbar, and tags are no longer shown (they stay in your data and in search). The `/` menu offers every block, plus page and toggles: text, headings, lists, to-do, quote, code, divider, table, picture and page.
+- Notes: **+** beside a block adds a line below it.
+- Notes: the list keeps the order you give it by dragging, instead of putting the latest change first. The pin button is gone; a note's stored pin is kept.
+- Notes: a collection's count is its main pages only. The Collection property is shown, not chosen.
+- Notes: the page layout follows the new design: sidebar beside the page, large serif title, and a property block.
+- Deleting a collection says how many boards and notes it holds. They are kept, in Unsorted.
+- Unlinking a note's task asks first.
+- Every note gets two new fields, `parent` and `collection`, filled when the data is opened. Notes without them open at the top level, unchanged.
+
 ## 0.5.1 - 2026-11-29
 
 ### Fixed

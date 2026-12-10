@@ -68,8 +68,14 @@ a{color:inherit;text-decoration:none}
 
 <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
 <section style="{{t.card}}flex: 2 1 420px; min-width: 0; padding: 24px; display: flex; flex-direction: column; gap: 4px">
-<h2 style="{{t.h2}}margin-bottom: 12px;">Day by day</h2>
-<sc-for list="{{days}}" as="x" hint-placeholder-count="5">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px">
+<h2 style="{{t.h2}}">Day by day</h2>
+<div style="display: flex; gap: 8px">
+<button type="button" onClick="{{prevDay}}" disabled="{{atFirstDay}}" style="{{t.btnO}}height: 44px; padding: 0 16px; font-size: 14px;">Previous day</button>
+<button type="button" onClick="{{nextDay}}" disabled="{{atLastDay}}" style="{{t.btnO}}height: 44px; padding: 0 16px; font-size: 14px;">Next day</button>
+</div>
+</div>
+<sc-for list="{{dayView}}" as="x" hint-placeholder-count="1">
 <div style="padding: 14px 0; display: flex; flex-direction: column; gap: 8px; {{t.row}}">
 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
 <span style="font-size: 16px; font-weight: 500; flex: 1 1 140px">{{x.label}}</span>
@@ -84,9 +90,23 @@ a{color:inherit;text-decoration:none}
 
 <div style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
 <section style="{{t.card}}padding: 24px; display: flex; flex-direction: column; gap: 10px">
-<h2 style="{{t.h3}}">Why plans changed</h2>
-<sc-for list="{{reasons}}" as="r" hint-placeholder-count="3"><div style="display: flex; justify-content: space-between; font-size: 15px; padding: 6px 0; {{t.row}}"><span>{{r.label}}</span><span style="color: {{t.muted}}">{{r.count}}</span></div></sc-for>
-<sc-if value="{{noReasons}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 15px; color: {{t.muted}}">No unplanned work this week.</p></sc-if>
+<h2 style="{{t.h3}}">Interruptions</h2>
+<sc-for list="{{reasons}}" as="r" hint-placeholder-count="3"><div style="display: flex; flex-direction: column; gap: 4px; font-size: 15px; padding: 6px 0; {{t.row}}"><div style="display: flex; justify-content: space-between"><span>{{r.label}}</span><span style="color: {{t.muted}}">{{r.count}}</span></div><div style="height: 8px; border-radius: 9999px; background: {{t.chip}}; overflow: hidden" aria-hidden="true"><div style="{{r.bar}}"></div></div></div></sc-for>
+<sc-if value="{{noReasons}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 15px; color: {{t.muted}}">No interruptions this week.</p></sc-if>
+</section>
+
+<section aria-label="Standup draft" style="{{t.card}}padding: 24px; display: flex; flex-direction: column; gap: 10px">
+<h2 style="{{t.h3}}">Standup draft</h2>
+<sc-for list="{{standupSections}}" as="q" hint-placeholder-count="3">
+<div style="display: flex; flex-direction: column; gap: 6px; padding: 6px 0; {{t.row}}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between">
+<label style="display: flex; gap: 8px; align-items: center; font-size: 15px; min-height: 44px"><input type="checkbox" checked="{{q.on}}" onChange="{{q.flip}}" aria-label="{{q.switchLabel}}" style="width: 22px; height: 22px; margin: 0; accent-color: {{t.btn}}">{{q.title}}</label>
+<button type="button" onClick="{{q.copy}}" aria-label="{{q.copyLabel}}" style="{{t.btnO}}height: 44px; padding: 0 14px; font-size: 14px;">Copy</button>
+</div>
+<sc-if value="{{q.on}}" hint-placeholder-val="{{ true }}"><pre style="margin: 0; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; font-family: Inter, sans-serif; color: {{t.body}}">{{q.text}}</pre></sc-if>
+</div>
+</sc-for>
+<span aria-live="polite" style="font-size: 14px; color: {{t.muted}}">{{standupMsg}}</span>
 </section>
 
 <section style="{{t.card}}padding: 24px; display: flex; flex-direction: column; gap: 12px">
@@ -100,14 +120,17 @@ a{color:inherit;text-decoration:none}
 <div style="{{t.ctxMenu}}">
 <button type="button" onClick="{{exportJson}}" style="{{t.ctxItem}}">Export JSON</button>
 <button type="button" onClick="{{exportMd}}" style="{{t.ctxItem}}">Export Markdown</button>
+<button type="button" onClick="{{openRestore}}" style="{{t.ctxItem}}">Restore from backup…</button>
 </div>
 </sc-if>
 </div>
 </div>
+<sc-if value="{{restoreOpen}}" hint-placeholder-val="{{ false }}">
 <label for="imp" style="font-size: 14px; color: {{t.muted}}; margin-top: 6px">Restore from a JSON backup</label>
 <input id="imp" type="file" accept=".json,application/json" onChange="{{onFile}}" style="font-size: 14px; color: {{t.ink}}">
 <textarea aria-label="Paste backup JSON" rows="3" value="{{pasted}}" onChange="{{onPasted}}" placeholder="Or paste backup JSON here" style="{{t.input}}height: auto; width: 100%; line-height: 1.4; resize: vertical;"></textarea>
 <div><button type="button" onClick="{{importPasted}}" style="{{t.btnO}}">Import pasted JSON</button></div>
+</sc-if>
 <span aria-live="polite" style="font-size: 14px; color: {{t.muted}}">{{msg}}</span>
 </section>
 </div>
@@ -162,7 +185,7 @@ a{color:inherit;text-decoration:none}
 class Component extends DCLogic {
 constructor(props) {
 super(props);
-this.state = { week: '', msg: '', pasted: '', exportMenu: false };
+this.state = { week: '', day: '', msg: '', pasted: '', exportMenu: false, restoreOpen: false, off: {}, standupMsg: '' };
 }
 componentDidMount() {
 WD.onChange(() => this.forceUpdate());
@@ -204,23 +227,39 @@ const asked = d.doubts.filter((x) => inWeek(x.askedAt));
 const answered = asked.filter((x) => x.status === 'answered').length;
 let logs = 0;
 d.tasks.forEach((x) => (x.logs || []).forEach((g) => { if (inWeek(g.at)) logs++; }));
-const reasons = Object.keys(week.reasons).map((r) => ({ label: r, count: week.reasons[r] })).sort((a, b) => b.count - a.count);
+const list = week.interruptions || Object.keys(week.reasons).map((r) => ({ label: r, count: week.reasons[r] })).sort((a, b) => b.count - a.count);
+const most = list.reduce((m, r) => Math.max(m, r.count), 1);
+const reasons = list.map((r) => Object.assign({}, r, { bar: 'height: 100%; width: ' + Math.round(r.count / most * 100) + '%; background: ' + t.btn + '; border-radius: 9999px;' }));
+const dayAt = Math.max(0, keys.indexOf(this.state.day || (keys.indexOf(tk) >= 0 ? tk : keys[0])));
+const parts = typeof WD.standupParts === 'function' ? WD.standupParts(d) : [];
+const copyText = (text, label) => (WD.copyText ? WD.copyText(text) : Promise.resolve(false)).then((ok) => self.setState({ standupMsg: ok ? label + ' copied.' : 'Copy was blocked here. Select the text and copy it yourself.' }));
 const base = {
 t, dark,
 nav: WD.nav('Day.dc.html', t),
 themeLabel: dark ? 'Light mode' : 'Dark mode',
 toggleDark: () => { d.dark = !dark; WD.save(); self.forceUpdate(); },
 weekTitle: WD.fmtDay(keys[0]) + ' to ' + WD.fmtDay(keys[6]),
-prevWeek: () => self.setState({ week: WD.addDays(ws, -7) }),
-nextWeek: () => self.setState({ week: WD.addDays(ws, 7) }),
-thisWeek: () => self.setState({ week: '' }),
+prevWeek: () => self.setState({ week: WD.addDays(ws, -7), day: '' }),
+nextWeek: () => self.setState({ week: WD.addDays(ws, 7), day: '' }),
+thisWeek: () => self.setState({ week: '', day: '' }),
 stats: [
-{ label: 'Plan items done', value: String(week.done), sub: 'of ' + week.total + ' on the plan' },
+{ label: 'Done', value: String(week.done), sub: 'of ' + week.total + ' on the plan' },
+{ label: 'Carried over', value: String(week.carried || 0), sub: 'moved to a later day' },
+{ label: 'Blocked', value: String(week.blocked || 0), sub: 'times a task was blocked' },
 { label: 'Unplanned work', value: String(week.unplanned), sub: week.total ? Math.min(100, Math.round(week.unplanned / week.total * 100)) + '% of the week' : 'none' },
 { label: 'Doubts asked', value: String(asked.length), sub: answered + ' answered' },
 { label: 'Progress logs', value: String(logs), sub: 'across tasks' }
 ],
 days, reasons, noReasons: reasons.length === 0,
+dayView: [days[dayAt]],
+atFirstDay: dayAt === 0,
+atLastDay: dayAt === keys.length - 1,
+prevDay: () => self.setState({ day: keys[Math.max(0, dayAt - 1)] }),
+nextDay: () => self.setState({ day: keys[Math.min(keys.length - 1, dayAt + 1)] }),
+standupSections: parts.map((q) => ({ title: q.title, text: q.text, on: !self.state.off[q.id], switchLabel: 'Include ' + q.title, copyLabel: 'Copy ' + q.title, flip: () => self.setState({ off: Object.assign({}, self.state.off, { [q.id]: !self.state.off[q.id] }) }), copy: () => copyText(q.text, q.title) })),
+standupMsg: this.state.standupMsg,
+restoreOpen: this.state.restoreOpen,
+openRestore: () => self.setState({ restoreOpen: true, exportMenu: false }),
 exportMenuOpen: !!self.state.exportMenu,
 toggleExportMenu: () => self.setState({ exportMenu: !self.state.exportMenu }),
 closeExportMenu: () => self.setState({ exportMenu: false }),
