@@ -38,6 +38,8 @@ fails, the fallback is a second console binary shipped as an extra resource.
 HTTP port served by the app (rejected: needs the app running, opens a port, conflicts with Principle II's
 spirit and FR-035).
 
+**Result (CI run 48493513211, 2026-12-10):** the real release build of `Dayplait --io` was driven over real pipes by `tests/agent-io.test.js` with the packed host and no `node_modules`. It passed on macOS and on Windows (windows-latest). The approach stands. The agreeing GitHub issue has not been opened.
+
 ## R3. A hand-written MCP subset
 
 **Decision**: JSON-RPC 2.0 over newline-delimited standard input and output. Implemented methods:
