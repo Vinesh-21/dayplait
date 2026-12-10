@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.6.0-beta.2 - 2026-12-10 (beta)
+
+### Changed
+- Behind the scenes, ahead of agent access (not finished, nothing new to use yet): writes to your data file are now locked so two programs cannot overwrite each other, and the app can tell cheaply when the file changed. A windowless `--io` mode of the app and storage for agent settings are in place but not used yet. Your data and screens are unchanged.
+
 ## 0.6.0-beta.1 - 2026-12-10 (beta)
 
 ### Added
