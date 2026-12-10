@@ -18,6 +18,12 @@
 - Q: Can some data be kept out of agents' sight? → A: Yes, with one switch per page in Settings (Today, Tasks, Doubts, Notes, Canvas, Review). A page that is off is invisible to agents.
 - Q: Where do agent-drawn boards go, and how are they told apart? → A: Into an "Agent diagrams" collection, created the first time an agent draws something, with each board named from its title and marked as drawn by an agent. The person can move a board out of the collection like any other.
 
+### Changes made during planning, 2026-12-10
+
+- Deleting a note or collection and linking or unlinking a task are human-only, because the constitution's Notes rules 4 and 11 require a confirmation or picker an agent cannot give. Recently deleted therefore covers tasks, plan items, questions and boards.
+- Boards and pictures are returned and exported as SVG in this release; PNG stays in the app.
+- FR-036 now says unsaved text that cannot be applied is kept in a backup and the person is told, matching how the app treats any change made elsewhere.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Describe a flow or architecture and get a diagram on the canvas (Priority: P1)
@@ -176,7 +182,7 @@ An agent that connects to Dayplait for the first time can ask what it can do and
 - **FR-038**: The person MUST be able to choose, per page (Today, Tasks, Doubts, Notes, Canvas, Review), whether agents can see and change it. A page that is switched off MUST be invisible to agents: its contents are never returned, it is left out of searches and the list of abilities, and anything linked from another page shows only that a link exists.
 - **FR-003**: Agent access MUST work only on the person's own computer, and MUST NOT send Dayplait data to any other computer or service. No usage data is collected.
 - **FR-037**: Every agent request MUST carry an access key made in Settings, and requests without the right key MUST be refused. The person MUST be able to make a new key at any time, which stops every assistant using the old one. The key MUST NOT be shown in the activity record or returned to agents.
-- **FR-004**: Actions that delete or replace the whole record (delete everything, restore a backup, replace a damaged file, change the storage folder, change agent permissions) MUST be available only to the person in the app, and MUST be refused when an agent asks.
+- **FR-004**: Actions that delete or replace the whole record (delete everything, restore a backup, replace a damaged file, change the storage folder, change agent permissions) and actions that the app always confirms with a dialog or a picker (delete a note, delete a collection, link a task to a note, unlink one) MUST be available only to the person in the app, and MUST be refused or not offered when an agent asks.
 - **FR-005**: Before an agent makes a change, the system MUST keep a copy of the data that the person can restore from Settings, unless an agent change was made in the last 30 minutes (a burst of work shares one copy). The copy MUST NOT use up the 14 daily copies, and each copy MUST be labelled with its time.
 - **FR-006**: Settings MUST show a record of what agents changed, with when and what, so the person can review it.
 - **FR-007**: Every refusal MUST say in plain words what was refused and why, and MUST leave the data untouched.
@@ -193,9 +199,9 @@ An agent that connects to Dayplait for the first time can ask what it can do and
 - **FR-012**: A change made by an agent MUST follow the same rules as the same change made in the app, including task numbering, the required reason for a blocked task, carry-over of unfinished items, and the validation of imported content.
 - **FR-013**: A change made of several steps MUST be applied entirely or not at all.
 - **FR-014**: An agent's changes MUST NOT overwrite data that the app has not yet seen or that was changed elsewhere, and MUST NOT lose changes made in the open app.
-- **FR-015**: When an agent deletes a single item (a task, note, question or board), the item MUST move to a "recently deleted" list in the app for 30 days, from which the person can restore it. The agent MUST NOT need the person's confirmation, and the deletion MUST appear in the activity record.
+- **FR-015**: When an agent deletes a single task, plan item, question or board, the item MUST move to a "recently deleted" list in the app for 30 days, from which the person can restore it. The agent MUST NOT need the person's confirmation, and the deletion MUST appear in the activity record.
 - **FR-035**: Agents MUST be able to read and change data while the app is closed, and while it is open.
-- **FR-036**: While the app is open, a change made by an agent MUST appear in it within 5 seconds without a restart, and MUST NOT discard anything the person has typed but not yet saved.
+- **FR-036**: While the app is open, a change made by an agent MUST appear in it within 5 seconds without a restart. If the person has text not yet saved that cannot be applied alongside it, that text MUST be kept in a backup and the person MUST be told.
 
 **Canvas diagrams**
 
@@ -208,9 +214,9 @@ An agent that connects to Dayplait for the first time can ask what it can do and
 - **FR-021**: The agent MUST be able to choose the flow direction (left to right or top to bottom) and a title for the board.
 - **FR-022**: Agents MUST be able to read a board back as a list of parts, connections, groups and labels, including those drawn or edited by hand.
 - **FR-023**: Agents MUST be able to add, rename, reconnect and remove parts on an existing board by their name, without moving shapes the agent was not asked to change.
-- **FR-024**: Agents MUST be able to get a picture of a board and a list of problems found on it (overlaps, labels that do not fit, connections through shapes, disconnected parts).
+- **FR-024**: Agents MUST be able to get a picture of a board (as an SVG drawing in this release) and a list of problems found on it (overlaps, labels that do not fit, connections through shapes, disconnected parts).
 - **FR-025**: Agents MUST be able to add sticky notes, text, code blocks and pictures to a board, and to place them near an existing part.
-- **FR-026**: Agents MUST be able to export a board as a PNG or SVG picture as the person can.
+- **FR-026**: Agents MUST be able to export a board as an SVG picture. PNG export stays in the app in this release.
 - **FR-027**: Diagram text in a common text form for flowcharts MUST be accepted as an alternative to the part-and-connection description, and invalid or unsupported text MUST be refused with the position of the fault.
 - **FR-028**: Sequence diagrams and data-model diagrams MUST be supported after flowcharts and architectures.
 - **FR-029**: Diagrams drawn by agents MUST use the app's existing colours, fonts and hand-drawn style, and MUST follow the current light or dark theme.
@@ -235,7 +241,7 @@ An agent that connects to Dayplait for the first time can ask what it can do and
 - **Group**: a named container holding parts.
 - **Board**: a canvas page holding shapes; may be drawn by an agent, by hand, or both. A board drawn by an agent is marked as such and kept in the "Agent diagrams" collection until moved.
 - **Problem report**: the list of faults found on a board.
-- **Recently deleted item**: a task, note, question or board deleted by an agent, kept for 30 days and restorable by the person.
+- **Recently deleted item**: a task, plan item, question or board deleted by an agent, kept for 30 days and restorable by the person.
 - **Restore point**: a copy of the data kept before the first agent change after 30 minutes without any agent change, labelled with its time.
 - **Activity record**: one line in the list of what agents changed, with time, kind of change and what it touched.
 
@@ -266,7 +272,7 @@ An agent that connects to Dayplait for the first time can ask what it can do and
 - Agents may edit any board, including ones drawn by hand, because a restore point is always kept first.
 - Agent access settings are kept with the app's other settings, and agent changes use the same data file and the same protections as the app.
 - Content from agents is treated as untrusted, in line with how the app treats all imported content.
-- The "recently deleted" list is new to the app. It is used for items deleted by agents, and whether items deleted by hand also go there is a decision for planning.
+- The "recently deleted" list is new to the app. In this release it holds only items deleted by agents; items deleted by hand keep today's behaviour.
 - No new paid or restrictively licensed component will be shipped. Any new dependency has to meet the project's licence rules and be justified in the change that adds it.
 - Existing data opens unchanged. Agent access starts off for every existing user.
 - Agents work whether or not the Dayplait window is open. When it is closed, changes are saved straight to the person's data and are there the next time the app opens. When it is open, the app takes up an agent's change as it happens, so a new diagram appears on screen without restarting. Decided with the maintainer.
