@@ -77,4 +77,74 @@ registry.register({
   },
 });
 
+
+// ---- changes (a note can be made, added to and edited; never deleted, moved between collections or unlinked by an agent) ----
+const str = (max, extra) => Object.assign({ type: 'string', maxLength: max }, extra);
+const findNote = (d, id) => { const n = d.notes.find((x) => x.id === id); if (!n) throw new Error(`There is no note with the id "${id}". Use notes_search to find it.`); return n; };
+const cleanTags = (tags) => [...new Set((tags || []).map((t) => String(t).trim().replace(/^#/, '')).filter(Boolean))].slice(0, 30);
+const BODY = 100000;
+const touch = (n) => { n.updatedAt = new Date().toISOString(); };
+
+registry.register({
+  name: 'note_create', page: 'notes', access: 'write',
+  description: 'Create a note with a title and a Markdown body. It can go inside another note as a page (parent), into an existing collection, and carry tags and links to tasks. A note made inside a parent also gets its page row there, so the tree stays whole.',
+  input: { properties: { title: str(200), body: str(BODY), parent: str(80), collection: str(80), tags: { type: 'array', maxItems: 30, items: { type: 'string', maxLength: 60 } }, tasks: { type: 'array', maxItems: 30, items: { type: 'string', pattern: '^TASK-\\d{1,9}$' } } }, required: ['title'] },
+  async handler(input, api) {
+    const out = await api.write((d, WD) => {
+      const title = String(input.title).trim();
+      if (!title) throw new Error('The title cannot be empty.');
+      const tasks = [...new Set(input.tasks || [])];
+      tasks.forEach((k) => { if (!d.tasks.some((t) => t.id === k)) throw new Error(`There is no task ${k}. Use tasks_list to see them.`); });
+      const parent = input.parent ? findNote(d, input.parent) : null;
+      if (input.collection && !d.collections.some((c) => c.id === input.collection)) throw new Error(`There is no collection with the id "${input.collection}". Use notes_tree to see them.`);
+      const now = new Date().toISOString();
+      const n = { id: WD.uid('n'), title, tags: cleanTags(input.tags), task: tasks[0] || '', tasks, parent: parent ? parent.id : '', collection: parent ? parent.collection || '' : input.collection || '', pinned: false, body: input.body || '', createdAt: now, updatedAt: now };
+      d.notes.unshift(n);
+      if (parent) { parent.body = String(parent.body || '').replace(/\s*$/, '') + (parent.body ? '\n' : '') + `::page[${n.id}]\n`; touch(parent); }
+      return { result: { id: n.id, title: n.title, parent: n.parent }, summary: `Created the note "${clip(title, 60)}"`, ids: [n.id] };
+    });
+    return out.result;
+  },
+});
+
+registry.register({
+  name: 'note_append', page: 'notes', access: 'write',
+  description: "Add text to the end of a note. What is already there, its tags and its links are kept.",
+  input: { properties: { id: str(80), text: str(BODY) }, required: ['id', 'text'] },
+  async handler(input, api) {
+    const out = await api.write((d) => {
+      const n = findNote(d, input.id);
+      if (!input.text.trim()) throw new Error('There is nothing to add.');
+      const body = String(n.body || '');
+      if (body.length + input.text.length > BODY * 2) throw new Error('The note would become too long.');
+      n.body = body + (body && !body.endsWith('\n') ? '\n' : '') + input.text + (input.text.endsWith('\n') ? '' : '\n');
+      touch(n);
+      return { result: { id: n.id, length: n.body.length }, summary: `Added to the note "${clip(n.title, 60)}"`, ids: [n.id] };
+    });
+    return out.result;
+  },
+});
+
+registry.register({
+  name: 'note_update', page: 'notes', access: 'write',
+  description: "Change a note's title, tags or whole body. A replaced body is kept by the restore point made before the first change. Page rows (::page[id]) in the body are kept: a replacement that leaves one out is refused, so pages inside the note are never lost.",
+  input: { properties: { id: str(80), title: str(200), body: str(BODY), tags: { type: 'array', maxItems: 30, items: { type: 'string', maxLength: 60 } } }, required: ['id'] },
+  async handler(input, api) {
+    const out = await api.write((d) => {
+      const n = findNote(d, input.id);
+      if (input.title !== undefined) { if (!input.title.trim()) throw new Error('The title cannot be empty.'); n.title = input.title.trim(); }
+      if (input.tags !== undefined) n.tags = cleanTags(input.tags);
+      if (input.body !== undefined) {
+        const keep = childIds(n), has = new Set(childIds({ body: input.body }));
+        const lost = keep.filter((k) => !has.has(k));
+        if (lost.length) throw new Error(`The new body drops the page row${lost.length > 1 ? 's' : ''} ${lost.map((k) => '::page[' + k + ']').join(', ')}. Keep ${lost.length > 1 ? 'them' : 'it'}, or the pages inside this note would be lost.`);
+        n.body = input.body;
+      }
+      touch(n);
+      return { result: { id: n.id, title: n.title }, summary: `Updated the note "${clip(n.title, 60)}"`, ids: [n.id] };
+    });
+    return out.result;
+  },
+});
+
 module.exports = { children, tree };

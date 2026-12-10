@@ -270,9 +270,9 @@ nudgeStyle: stale ? t.btnP + t.btnS : t.btnO + t.btnS,
 isAnswered: x.status === 'answered',
 startAnswer: () => self.setState({ answeringId: key, answerText: '' }),
 cancel: () => self.setState({ answeringId: '', answerText: '' }),
-save: () => { x.status = 'answered'; x.answer = self.state.answerText.trim(); x.answeredAt = new Date().toISOString(); self.setState({ answeringId: '', answerText: '' }); self.commit(); },
+save: () => { WD.answerDoubt(x, self.state.answerText); self.setState({ answeringId: '', answerText: '' }); self.commit(); },
 reopen: () => { x.status = 'open'; delete x.answeredAt; self.commit(); },
-markNudged: () => { x.nudgedAt = new Date().toISOString(); self.setState({ nudgeId: '' }); self.commit(); },
+markNudged: () => { WD.markNudged(x); self.setState({ nudgeId: '' }); self.commit(); },
 remove: () => { WD.confirm({ title: 'Delete this doubt?', message: x.text }).then((yes) => { if (!yes) return; const now = WD.load(); now.doubts = now.doubts.filter((y) => y.id !== x.id); self.commit(); }); },
 startEdit: () => self.setState({ editId: key, editText: x.text, editTo: x.askedTo.join(', '), editTask: x.task || '', editLearning: !!x.learning }),
 cancelEdit: () => self.setState({ editId: '' }),
@@ -371,7 +371,7 @@ if (e && e.preventDefault) e.preventDefault();
 const v = self.state.nText.trim();
 if (!v) return;
 const people = WD.people(self.state.nTo);
-d.doubts.unshift({ id: WD.uid('d'), text: v, task: self.state.nTask, learning: self.state.nLearning, askedTo: people, status: 'open', answer: '', askedAt: new Date().toISOString() });
+WD.addDoubt(d, v, self.state.nTask, self.state.nLearning, people);
 self.setState({ nText: '', nTo: '', nLearning: false });
 self.commit();
 }

@@ -783,6 +783,21 @@
     task.status = status;
     d.plan.forEach(function (p) { if (p.task === task.id && p.date >= tk) p.done = status === 'done'; });
   }
+  /* ---------- adding things: one place for the pages, the quick capture and agents ---------- */
+  function addPlanItem(d, task, day) { var p = { id: uid('p'), title: task.title, task: task.id, done: false, date: day || todayKey() }; d.plan.push(p); return p; }
+  function addUnplanned(d, title, reason, day) { var p = { id: uid('p'), title: title, task: '', done: false, date: day || todayKey(), unplanned: true, reason: String(reason || '').trim() || 'Unplanned' }; d.plan.push(p); return p; }
+  function addTask(d, title) { var t = { id: nextTaskId(d), title: title, status: 'todo', link: '', desc: '', dateMode: 'none', createdAt: new Date().toISOString(), logs: [] }; d.tasks.push(t); return t; }
+  function addDoubt(d, text, task, learning, askedTo) { var x = { id: uid('d'), text: text, task: task || '', learning: !!learning, askedTo: askedTo || [], status: 'open', answer: '', askedAt: new Date().toISOString() }; d.doubts.unshift(x); return x; }
+  function answerDoubt(x, answer) { x.status = 'answered'; x.answer = String(answer || '').trim(); x.answeredAt = new Date().toISOString(); return x; }
+  function markNudged(x) { x.nudgedAt = new Date().toISOString(); return x; }
+  function addSubtask(task, text) { if (!task.subs) task.subs = []; var q = { id: uid('s'), text: text, done: false }; task.subs.push(q); return q; }
+  /* a task taken out of today's plan: the entry is dropped and the reason goes in its log */
+  function moveOutOfToday(d, task, reason, day) {
+    var tk = day || todayKey();
+    logStatus(task, reason, 'Moved out of today');
+    d.plan = d.plan.filter(function (p) { return !(p.task === task.id && p.date === tk); });
+  }
+
   /* when a doubt was last chased: the later of asked and nudged */
   function lastAsk(x) { return x.nudgedAt || x.askedAt; }
   /* a doubt that was asked of someone and has gone two days without a chase */
@@ -1078,15 +1093,15 @@
         var v = cap.text.trim();
         if (!v) { set({ msg: 'Type something first.' }); return; }
         var nowIso = new Date().toISOString();
-        if (cap.kind === 'doubt') d.doubts.unshift({ id: uid('d'), text: v, task: cap.task, learning: cap.learning, askedTo: people(cap.to), status: 'open', answer: '', askedAt: nowIso });
+        if (cap.kind === 'doubt') addDoubt(d, v, cap.task, cap.learning, people(cap.to));
         else if (cap.kind === 'note') d.notes.unshift({ id: uid('n'), title: v, tags: [], task: cap.task, pinned: false, body: '', createdAt: nowIso, updatedAt: nowIso });
         else if (cap.kind === 'log') {
           var tk = d.tasks.find(function (x) { return x.id === cap.task; });
           if (!tk) { set({ msg: 'Pick a task for the log.' }); return; }
           if (!tk.logs) tk.logs = [];
           tk.logs.unshift({ id: uid('l'), at: nowIso, text: v });
-        } else if (cap.kind === 'unplanned') d.plan.push({ id: uid('p'), title: v, task: '', done: false, date: todayKey(), unplanned: true, reason: cap.to.trim() || 'Unplanned' });
-        else d.tasks.push({ id: nextTaskId(d), title: v, status: 'todo', link: '', desc: '', dateMode: 'none', createdAt: nowIso, logs: [] });
+        } else if (cap.kind === 'unplanned') addUnplanned(d, v, cap.to);
+        else addTask(d, v);
         save();
         set({ text: '', to: '', msg: cap.kind === 'unplanned' ? 'Added to today.' : 'Added.' });
         self.forceUpdate();
@@ -1455,7 +1470,7 @@
 
   window.WD = {
     load: load, save: save, uid: uid, onChange: onChange, isDark: isDark, theme: theme, nav: nav,
-    PILL: PILL, STATUS_LABEL: STATUS_LABEL, noteTasks: noteTasks, groupOpenByPerson: groupOpenByPerson, nextTaskId: nextTaskId,
+    PILL: PILL, STATUS_LABEL: STATUS_LABEL, noteTasks: noteTasks, groupOpenByPerson: groupOpenByPerson, nextTaskId: nextTaskId, addPlanItem: addPlanItem, addUnplanned: addUnplanned, addTask: addTask, addDoubt: addDoubt, answerDoubt: answerDoubt, markNudged: markNudged, addSubtask: addSubtask, moveOutOfToday: moveOutOfToday, logStatus: logStatus, setTaskStatus: setTaskStatus, removeTask: removeTask,
     dayKey: dayKey, todayKey: todayKey, addDays: addDays, keyToDate: keyToDate, fmtDay: fmtDay, fmtLong: fmtLong, fmtDateTime: fmtDateTime,
     ageDays: ageDays, ageLabel: ageLabel, weekStart: weekStart, clone: clone,
     setFocus: setFocus, takeFocus: takeFocus, navCollapsed: navCollapsed, setNavCollapsed: setNavCollapsed, people: people, setTaskStatus: setTaskStatus, logStatus: logStatus, lastAsk: lastAsk, carriedFrom: carriedFrom, keepAnswerAsNote: keepAnswerAsNote, keepAnswerInLog: keepAnswerInLog, removeTask: removeTask, weekStats: weekStats,

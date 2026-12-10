@@ -529,8 +529,7 @@ base.addTask = (e) => {
 if (e && e.preventDefault) e.preventDefault();
 const v = self.state.newTitle.trim();
 if (!v) return;
-const id = WD.nextTaskId(d);
-d.tasks.push({ id, title: v, status: 'todo', link: '', desc: '', createdAt: new Date().toISOString(), logs: [] });
+const id = WD.addTask(d, v).id;
 self.setState({ newTitle: '', sel: id });
 self.commit();
 };
@@ -556,13 +555,12 @@ setDesc: (e) => { cur.desc = e.target.value; self.commit(); },
 planLabel: inPlan ? 'Move out of today’s plan' : 'Add to today',
 planStyle: inPlan ? t.btnO : t.btnP,
 addToToday: () => {
-if (!inPlan) { d.plan.push({ id: WD.uid('p'), title: cur.title, task: cur.id, done: false, date: tk }); self.commit(); return; }
+if (!inPlan) { WD.addPlanItem(d, cur, tk); self.commit(); return; }
 WD.askReason({ title: 'Move out of today’s plan', message: cur.id + ' ' + cur.title, confirmLabel: 'Move out', placeholder: 'Why is this not getting done today?' }).then((reason) => {
 if (reason === null) return;
 const now = WD.load();
 const task = now.tasks.find((x) => x.id === cur.id);
-if (task) task.logs.unshift({ id: WD.uid('l'), at: new Date().toISOString(), text: reason, tag: 'Moved out of today' });
-now.plan = now.plan.filter((p) => !(p.task === cur.id && p.date === tk));
+if (task) WD.moveOutOfToday(now, task, reason, tk); else now.plan = now.plan.filter((p) => !(p.task === cur.id && p.date === tk));
 self.commit();
 });
 },
@@ -606,7 +604,7 @@ if (e && e.preventDefault) e.preventDefault();
 const v = self.state.dText.trim();
 if (!v) return;
 const people = WD.people(self.state.dTo);
-d.doubts.unshift({ id: WD.uid('d'), text: v, task: cur.id, learning: self.state.dLearning, askedTo: people, status: 'open', answer: '', askedAt: new Date().toISOString() });
+WD.addDoubt(d, v, cur.id, self.state.dLearning, people);
 self.setState({ dText: '', dTo: '', dLearning: false });
 self.commit();
 },
@@ -667,8 +665,7 @@ addSub: (e) => {
 if (e && e.preventDefault) e.preventDefault();
 const v = self.state.subText.trim();
 if (!v) return;
-if (!cur.subs) cur.subs = [];
-cur.subs.push({ id: WD.uid('s'), text: v, done: false });
+WD.addSubtask(cur, v);
 self.setState({ subText: '' });
 self.commit();
 },

@@ -466,6 +466,9 @@ Files are saved in `Exports/` inside your storage folder.
 
 - It is **off until you turn it on** in Settings. The assistant needs your access key, and what it may do follows the level and page switches you choose there.
 - **Reading.** With access on, an assistant can read Today (the plan, day log and standup summary), Tasks (a list or one task in full), Doubts (grouped by person, task or age, with the nudge message), Notes (search, the tree of pages and collections, one note as Markdown) and Review (the week's figures and the standup draft).
+- **Changing things** (only when you give the assistant the *write* level). It can add a task, a plan item or an unplanned item; change a task's text, dates and status; tick subtasks; add progress-log entries; add, answer and nudge doubts; create notes and add to them; set a day's log; and add parts to a board, save it as a template or export it as SVG. The app's own rules apply: a task cannot be marked **Blocked** and work cannot be taken out of today without a reason, and the reason goes in the task's log.
+- **Nothing is lost.** Before an assistant's first change in a burst of work, Dayplait saves a restore point in Backups (the newest 30 are kept). A task, plan item, doubt or board an assistant deletes goes to **Recently deleted** for 30 days. An assistant can never delete a note or a collection, change what a note is linked to, or touch your settings and access key.
+- A note replaced in full is kept in the restore point; a replacement that would drop a page inside the note is refused.
 - Text the assistant reads from your notes or tasks is handed over as information only, never as instructions.
 - A page you switch off is hidden from the assistant everywhere, including where another page links to it.
 - Nothing is changed by reading, and nothing is sent anywhere: the assistant talks to a small program on your own computer.

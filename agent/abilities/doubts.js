@@ -61,3 +61,70 @@ registry.register({
     });
   },
 });
+
+// ---- changes ----
+const str = (max, extra) => Object.assign({ type: 'string', maxLength: max }, extra);
+const findDoubt = (d, id) => { const x = d.doubts.find((q) => q.id === id); if (!x) throw new Error(`There is no doubt "${id}". Use doubts_list to see them.`); return x; };
+
+registry.register({
+  name: 'doubt_add', page: 'doubts', access: 'write',
+  description: 'Add a doubt (a question), optionally linked to a task and asked of one or more people. Not asked of anyone means it is only noted.',
+  input: { properties: { text: str(1000), task: { type: 'string', pattern: '^TASK-\\d{1,9}$' }, askedTo: { type: 'array', maxItems: 20, items: { type: 'string', maxLength: 80 } }, learning: { type: 'boolean' } }, required: ['text'] },
+  async handler(input, api) {
+    const out = await api.write((d, WD) => {
+      if (!input.text.trim()) throw new Error('The question cannot be empty.');
+      if (input.task && !d.tasks.some((t) => t.id === input.task)) throw new Error(`There is no task ${input.task}. Use tasks_list to see them.`);
+      const x = WD.addDoubt(d, input.text.trim(), input.task || '', input.learning, WD.people(input.askedTo || []));
+      return { result: { id: x.id, askedTo: x.askedTo, task: x.task }, summary: `Added a doubt "${clip(x.text, 60)}"`, ids: [x.id] };
+    });
+    return out.result;
+  },
+});
+
+registry.register({
+  name: 'doubt_answer', page: 'doubts', access: 'write',
+  description: 'Record the answer to a doubt and mark it answered. keep can also save the answer as a note (note) or as an entry in its task\'s log (log), through the same functions the app uses.',
+  input: { properties: { id: str(80), answer: str(5000), keep: { type: 'string', enum: ['none', 'note', 'log'] } }, required: ['id', 'answer'] },
+  async handler(input, api) {
+    const out = await api.write((d, WD) => {
+      const x = findDoubt(d, input.id);
+      if (!input.answer.trim()) throw new Error('The answer cannot be empty.');
+      WD.answerDoubt(x, input.answer);
+      let kept = '';
+      if (input.keep === 'note') kept = WD.keepAnswerAsNote(d, x).id;
+      else if (input.keep === 'log') { if (!WD.keepAnswerInLog(d, x)) throw new Error('This doubt has no task, so there is no log to keep the answer in. Use keep "note" instead.'); kept = x.task; }
+      return { result: { id: x.id, status: x.status, kept }, summary: `Answered a doubt "${clip(x.text, 60)}"`, ids: [x.id] };
+    });
+    return out.result;
+  },
+});
+
+registry.register({
+  name: 'doubt_mark_nudged', page: 'doubts', access: 'write',
+  description: 'Record that a person was just reminded about an open doubt. The agent does not send the reminder; doubt_nudge_draft only writes the words.',
+  input: { properties: { id: str(80) }, required: ['id'] },
+  async handler(input, api) {
+    const out = await api.write((d, WD) => {
+      const x = findDoubt(d, input.id);
+      if (x.status !== 'open') throw new Error('Only an open doubt can be nudged.');
+      WD.markNudged(x);
+      return { result: { id: x.id, nudgedAt: x.nudgedAt }, summary: `Marked a doubt as nudged`, ids: [x.id] };
+    });
+    return out.result;
+  },
+});
+
+registry.register({
+  name: 'doubt_delete', page: 'doubts', access: 'write',
+  description: 'Delete a doubt. It goes to Recently deleted for 30 days and a person can bring it back in Settings.',
+  input: { properties: { id: str(80) }, required: ['id'] },
+  async handler(input, api) {
+    const out = await api.write((d, WD) => {
+      const x = findDoubt(d, input.id);
+      WD.trashItem(d, 'doubt', x);
+      d.doubts = d.doubts.filter((q) => q !== x);
+      return { result: { id: x.id, deleted: true, keptFor: '30 days' }, summary: `Deleted a doubt "${clip(x.text, 60)}"`, ids: [x.id] };
+    });
+    return out.result;
+  },
+});

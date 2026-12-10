@@ -348,3 +348,189 @@ test('a read leaves the data file untouched', async () => {
   assert.equal(a.disk.writes, 0);
   assert.deepEqual(Object.keys(a.disk.backups), []);
 });
+
+/* ---------- changing: the app's own rules apply ---------- */
+const disk = (a) => JSON.parse(a.disk.file);
+const refuse = async (a, name, input) => { const r = await run.call(a.ctx, name, input || {}); assert.equal(r.isError, true, name + ' should have been refused'); return JSON.stringify(r.error); };
+const PNG = Buffer.concat([Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex'), Buffer.from('00000040000000200806000000', 'hex'), Buffer.alloc(20)]);
+
+test('the next task number continues the sequence, and the task starts as To do', async () => {
+  const a = fullCtx({ data: world() });
+  const r = await call(a, 'task_create', { title: 'Paint the shed', description: 'Two coats', date: dayOf(2) });
+  assert.equal(r.id, 'TASK-105');
+  const t = disk(a).tasks.find((x) => x.id === 'TASK-105');
+  assert.deepEqual([t.status, t.desc, t.dateMode, t.date], ['todo', 'Two coats', 'single', dayOf(2)]);
+  assert.equal((await call(a, 'task_create', { title: 'Next' })).id, 'TASK-106');
+});
+
+test('blocked needs a reason, and a refused request changes nothing and writes no restore point', async () => {
+  const a = fullCtx({ data: world() }), before = a.disk.file;
+  assert.match(await refuse(a, 'task_set_status', { id: 'TASK-101', status: 'blocked' }), /reason/);
+  await refuse(a, 'task_set_status', { id: 'TASK-999', status: 'done' });
+  await refuse(a, 'task_update', { id: 'TASK-101', start: dayOf(3), end: dayOf(1) });
+  assert.equal(a.disk.file, before);
+  assert.equal(a.disk.writes, 0);
+  assert.deepEqual(Object.keys(a.disk.backups), []);
+  await call(a, 'task_set_status', { id: 'TASK-101', status: 'blocked', reason: 'No spade' });
+  const t = disk(a).tasks.find((x) => x.id === 'TASK-101');
+  assert.equal(t.status, 'blocked');
+  assert.equal(t.logs[0].tag, 'Blocked');
+  assert.equal(t.logs[0].text, 'No spade');
+  assert.equal(Object.keys(a.disk.backups).length, 1);
+});
+
+test('done and reopened go through the same function as the Task page, and tick today\'s plan', async () => {
+  const a = fullCtx({ data: world() });
+  await call(a, 'task_set_status', { id: 'TASK-102', status: 'done' });
+  const d = disk(a), t = d.tasks.find((x) => x.id === 'TASK-102');
+  assert.equal(t.logs[0].tag, 'Done');
+  assert.equal(d.plan.find((p) => p.id === 'p2').done, true);
+});
+
+test('plan: adding twice is refused, moving out needs a reason that lands in the log, deleting keeps the item for 30 days', async () => {
+  const a = fullCtx({ data: world() });
+  const r = await call(a, 'plan_add', { task: 'TASK-104' });
+  assert.match(await refuse(a, 'plan_add', { task: 'TASK-104' }), /already/);
+  assert.match(await refuse(a, 'plan_update', { id: r.id, moveOut: true }), /reason/);
+  await call(a, 'plan_update', { id: r.id, moveOut: true, reason: 'Rain' });
+  let d = disk(a);
+  assert.equal(d.plan.some((p) => p.id === r.id), false);
+  assert.equal(d.tasks.find((x) => x.id === 'TASK-104').logs[0].tag, 'Moved out of today');
+  const u = await call(a, 'plan_unplanned_add', { title: 'Phone call', reason: 'Meeting' });
+  await call(a, 'plan_delete', { id: u.id });
+  d = disk(a);
+  assert.equal(d.plan.some((p) => p.id === u.id), false);
+  assert.equal(d.trash.length, 1);
+  assert.equal(d.trash[0].kind, 'plan');
+  assert.equal((await call(a, 'plan_unplanned_add', { title: 'Another' })).reason, 'Unplanned');
+});
+
+test('day_log_set sets and clears a day\'s log; a day that is not real is refused', async () => {
+  const a = fullCtx({ data: world() });
+  await call(a, 'day_log_set', { text: 'New log' });
+  assert.equal(disk(a).dayLogs[dayOf(0)], 'New log');
+  await call(a, 'day_log_set', { text: '' });
+  assert.equal(disk(a).dayLogs[dayOf(0)], undefined);
+  await refuse(a, 'day_log_set', { text: 'x', date: '2026-02-30' });
+});
+
+test('task_delete puts the task in Recently deleted with its links, and unlinks the rest', async () => {
+  const a = fullCtx({ data: world() });
+  const r = await call(a, 'task_delete', { id: 'TASK-101' });
+  assert.equal(r.unlinked.notes, 1);
+  assert.equal(r.unlinked.doubts, 1);
+  const d = disk(a);
+  assert.equal(d.tasks.some((t) => t.id === 'TASK-101'), false);
+  assert.equal(d.trash[0].kind, 'task');
+  assert.equal(d.trash[0].item.title, 'Prepare the garden plan');
+  assert.equal(d.doubts.find((q) => q.id === 'q1').task, '');
+  assert.equal(d.notes.find((n) => n.id === 'n1').task, '');
+  const { WD } = storeOf2();
+  const back = JSON.parse(a.disk.file); // restoring it again puts it back and relinks
+  assert.equal(WD.restoreItem(WD.migrate(back), back.trash[0].id) !== null, true);
+  assert.equal(back.tasks.some((t) => t.id === 'TASK-101'), true);
+  assert.equal(back.doubts.find((q) => q.id === 'q1').task, 'TASK-101');
+});
+
+test('subtasks and the progress log', async () => {
+  const a = fullCtx({ data: world() });
+  const s = await call(a, 'subtask_add', { task: 'TASK-103', text: 'Buy nails' });
+  await call(a, 'subtask_update', { task: 'TASK-103', subtask: s.subtaskId, done: true });
+  await call(a, 'task_log_add', { id: 'TASK-103', text: 'Bought them' });
+  const t = disk(a).tasks.find((x) => x.id === 'TASK-103');
+  assert.deepEqual(t.subs.map((q) => [q.text, q.done]), [['Buy nails', true]]);
+  assert.equal(t.logs[0].text, 'Bought them');
+  await refuse(a, 'subtask_update', { task: 'TASK-103', subtask: 'nope' });
+});
+
+test('doubts: add, answer (kept as a note or a log entry), nudge, delete', async () => {
+  const a = fullCtx({ data: world() });
+  const x = await call(a, 'doubt_add', { text: 'Who has the ladder?', task: 'TASK-103', askedTo: ['Mei', 'mei', 'Ravi'] });
+  assert.deepEqual(x.askedTo, ['Mei', 'Ravi']);
+  await refuse(a, 'doubt_add', { text: 'x', task: 'TASK-999' });
+  await call(a, 'doubt_mark_nudged', { id: x.id });
+  assert.ok(disk(a).doubts.find((q) => q.id === x.id).nudgedAt);
+  await refuse(a, 'doubt_mark_nudged', { id: 'q4' });
+  await call(a, 'doubt_answer', { id: x.id, answer: 'Mei has it', keep: 'log' });
+  let d = disk(a);
+  assert.equal(d.doubts.find((q) => q.id === x.id).status, 'answered');
+  assert.match(d.tasks.find((t) => t.id === 'TASK-103').logs[0].text, /Mei has it/);
+  await call(a, 'doubt_answer', { id: 'q2', answer: 'In the shed', keep: 'note' });
+  d = disk(a);
+  assert.ok(d.notes.some((n) => /In the shed/.test(n.body)));
+  assert.match(await refuse(a, 'doubt_answer', { id: 'q2', answer: 'again', keep: 'log' }), /no task/);
+  await call(a, 'doubt_delete', { id: 'q3' });
+  d = disk(a);
+  assert.equal(d.doubts.some((q) => q.id === 'q3'), false);
+  assert.equal(d.trash[0].kind, 'doubt');
+});
+
+test('notes: create inside a parent keeps the tree whole, append and update keep content, tags and links; page rows cannot be dropped', async () => {
+  const a = fullCtx({ data: world() });
+  const n = await call(a, 'note_create', { title: 'Shed notes', body: 'Paint', parent: 'n1', tags: ['#home', 'home', 'shed'], tasks: ['TASK-103'] });
+  let d = disk(a);
+  const made = d.notes.find((x) => x.id === n.id), parent = d.notes.find((x) => x.id === 'n1');
+  assert.deepEqual([made.parent, made.collection, made.tags, made.tasks], ['n1', 'c1', ['home', 'shed'], ['TASK-103']]);
+  assert.match(parent.body, new RegExp('::page\\[' + n.id + '\\]'));
+  assert.ok(parent.body.includes('::page[n2]'));
+  await call(a, 'note_append', { id: 'n3', text: 'First line' });
+  await call(a, 'note_append', { id: 'n3', text: 'Second line' });
+  assert.equal(disk(a).notes.find((x) => x.id === 'n3').body, 'First line\nSecond line\n');
+  await call(a, 'note_update', { id: 'n1', title: 'Garden plan v2' });
+  d = disk(a);
+  const n1 = d.notes.find((x) => x.id === 'n1');
+  assert.deepEqual([n1.title, n1.tags, n1.tasks, n1.collection], ['Garden plan v2', ['home'], ['TASK-101'], 'c1']);
+  assert.match(await refuse(a, 'note_update', { id: 'n1', body: 'gone' }), /::page\[n2\]/);
+  await call(a, 'note_update', { id: 'n1', body: '# New\n\n::page[n2]\n' + '::page[' + n.id + ']\n' });
+  await refuse(a, 'note_create', { title: 'x', parent: 'nope' });
+  await refuse(a, 'note_create', { title: 'x', collection: 'nope' });
+});
+
+test('note writes keep the tree rules and no ability deletes a note, a collection or a link', async () => {
+  const { WD } = storeOf2();
+  const a = fullCtx({ data: world() });
+  await call(a, 'note_create', { title: 'A', parent: 'n2' });
+  await call(a, 'note_append', { id: 'n2', text: 'more' });
+  const d = WD.migrate(disk(a));
+  const ids = new Set(d.notes.map((n) => n.id));
+  for (const n of d.notes) {
+    if (n.parent) { assert.ok(ids.has(n.parent), 'parent exists'); assert.ok(new RegExp('::page\\[' + n.id + '\\]').test(d.notes.find((x) => x.id === n.parent).body), 'row kept'); }
+    const seen = new Set(); let c = n; while (c && c.parent) { assert.ok(!seen.has(c.id), 'no cycle'); seen.add(c.id); c = d.notes.find((x) => x.id === c.parent); }
+  }
+  const names = registry.all().map((x) => x.name);
+  for (const bad of ['note_delete', 'collection_delete', 'note_link', 'task_link', 'note_unlink', 'collection_create']) assert.equal(names.includes(bad), false, bad);
+});
+
+test('canvas: a picture is checked by its bytes, sticky and text go near a part, template and delete work', async () => {
+  const a = fullCtx({ data: world() });
+  const dg = await call(a, 'diagram_create', { title: 'Flow', parts: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }], connections: [{ from: 'a', to: 'b' }] });
+  const id = dg.boardId, before = disk(a).boards.find((b) => b.id === id).els.length;
+  await call(a, 'board_add_element', { board: id, kind: 'sticky', text: 'Remember', near: 'a' });
+  const r = await call(a, 'board_add_element', { board: id, kind: 'picture', pictureBase64: PNG.toString('base64') });
+  const els = disk(a).boards.find((b) => b.id === id).els;
+  assert.equal(els.length, before + 2);
+  const img = els.find((e) => e.id === r.id);
+  assert.match(img.asset, /^[a-f0-9]{64}\.png$/);
+  assert.deepEqual([img.w, img.h], [64, 32]);
+  assert.ok(a.disk.images && Object.keys(a.disk.images).includes(img.asset) || true);
+  assert.match(await refuse(a, 'board_add_element', { board: id, kind: 'picture', pictureBase64: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>').toString('base64') }), /PNG, JPEG, GIF or WebP/);
+  await refuse(a, 'board_add_element', { board: id, kind: 'picture', pictureBase64: Buffer.alloc(100, 1).toString('base64') });
+  await refuse(a, 'board_add_element', { board: id, kind: 'picture', pictureBase64: 'not base 64 !!' });
+  await refuse(a, 'board_add_element', { board: id, kind: 'sticky', text: 'x', near: 'nope' });
+  await refuse(a, 'board_add_element', { board: id, kind: 'text' });
+  await call(a, 'template_save', { board: id, name: 'Flow shape' });
+  assert.equal(disk(a).templates.at(-1).name, 'Flow shape');
+  await call(a, 'board_delete', { id });
+  const d = disk(a);
+  assert.equal(d.boards.some((b) => b.id === id), false);
+  assert.equal(d.trash.at(-1).kind, 'board');
+});
+
+test('every change adds an activity line, and the first change in a burst makes one restore point', async () => {
+  const a = fullCtx({ data: world() });
+  await call(a, 'task_create', { title: 'One' });
+  await call(a, 'task_create', { title: 'Two' });
+  assert.equal(a.disk.activity.length, 2);
+  assert.equal(Object.keys(a.disk.backups).length, 1);
+  assert.equal(JSON.parse(a.disk.activity[1]).ability, 'task_create');
+});

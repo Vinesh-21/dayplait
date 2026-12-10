@@ -297,7 +297,7 @@ const plannedTaskIds = today.map((p) => p.task).filter(Boolean);
 const pickable = d.tasks.filter((x) => x.status !== 'done' && plannedTaskIds.indexOf(x.id) < 0).map((x) => ({
 id: x.id,
 title: x.title,
-add: () => { d.plan.push({ id: WD.uid('p'), title: x.title, task: x.id, done: false, date: tk }); self.commit(); }
+add: () => { WD.addPlanItem(d, x, tk); self.commit(); }
 }));
 const groups = WD.groupOpenByPerson(d).map((g) => {
 const oldest = g.items.reduce((m, x) => (x.askedAt < m ? x.askedAt : m), g.items[0].askedAt);
@@ -323,7 +323,7 @@ summary: planned + ' planned, ' + unplanned + ' unplanned, ' + doneCount + ' don
 pickable,
 noPick: pickable.length === 0,
 autoFill: () => {
-d.tasks.filter((x) => x.status === 'in-progress' && plannedTaskIds.indexOf(x.id) < 0).forEach((x) => d.plan.push({ id: WD.uid('p'), title: x.title, task: x.id, done: false, date: tk }));
+d.tasks.filter((x) => x.status === 'in-progress' && plannedTaskIds.indexOf(x.id) < 0).forEach((x) => WD.addPlanItem(d, x, tk));
 self.commit();
 },
 uTitle: this.state.uTitle,
@@ -334,7 +334,7 @@ addUnplanned: (e) => {
 if (e && e.preventDefault) e.preventDefault();
 const v = self.state.uTitle.trim();
 if (!v) return;
-d.plan.push({ id: WD.uid('p'), title: v, task: '', done: false, date: tk, unplanned: true, reason: self.state.uReason });
+WD.addUnplanned(d, v, self.state.uReason, tk);
 self.setState({ uTitle: '' });
 self.commit();
 },

@@ -6,7 +6,7 @@
 
 ### Added
 - Canvas: boards an assistant drew from a description are kept in an **Agent diagrams** collection with a small **Agent** mark, and **Remove agent mark** clears it. (The assistant side is not switched on yet in this beta.)
-- Agent access (groundwork, not yet switched on): the program an assistant talks to can read Today, Tasks, Doubts, Notes and Review, list and check boards, and draw a diagram from a description of its parts and connections.
+- Agent access (groundwork, not yet switched on): the program an assistant talks to can read Today, Tasks, Doubts, Notes and Review, list and check boards, and draw a diagram from a description of its parts and connections. With the write level it can also change each page under the app's own rules (a reason for Blocked or for taking work out of today), with a restore point first and Recently deleted for what it removes.
 
 ### Changed
 - Behind the scenes, ahead of agent access (not finished, nothing new to use yet): writes to your data file are now locked so two programs cannot overwrite each other, and the app can tell cheaply when the file changed. A windowless `--io` mode of the app and storage for agent settings are in place but not used yet. Your data and screens are unchanged.
