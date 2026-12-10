@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.6.0 - 2026-12-10
+
+The first stable release since 0.5.1. It brings together everything from the two 0.6.0 betas (listed below) and adds the Action Priority Matrix and workspace polish. **Back up your data folder before updating**: newer data fields are added when you open the app, so go back to 0.5.1 only from that backup.
+
 ### Added
 - Tasks: optional **Effort** and **Impact** ratings (Low or High) and a **Matrix** view with four groups (Quick Wins, Major Projects, Fill Ins, Thankless Tasks) and an Unrated tray; drag a card or use **Move to**. Today's **Add to today** list is sorted by group, Review shows tasks finished this week by group, and agents can set and filter ratings (`effort`, `impact`, `group`).
 - Notes: drag the sidebar edge to resize it (220 to 520 px); it floats above the note. Keyboard: Left, Right, Home, End, Enter.
@@ -19,6 +23,7 @@
 
 ### Fixed
 - Canvas: text no longer disappears or jumps when you zoom while typing.
+- Agent diagrams: drawing a very large diagram (300 parts, 600 arrows) is faster; the arrow router no longer rescans neighbouring lines for every step.
 
 ## 0.6.0-beta.2 - 2026-12-10 (beta)
 

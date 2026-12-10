@@ -398,16 +398,17 @@
     }
     /* A*: from the stub of one port to the stub of the other, in horizontal and vertical stretches */
     /* an arrow already running on a line closer than LANE counts as a neighbour: shared lanes are avoided */
-    function near(vert, i, j) {
-      var n = 0;
+    /* kept up to date by mark(): how many neighbouring lines already carry an arrow, so a search does not rescan them */
+    var nearH = new Uint8Array(X * Y), nearV = new Uint8Array(X * Y);
+    function near(vert, i, j) { return vert ? nearV[i * Y + j] : nearH[j * X + i]; }
+    function bump(vert, i, j) {
       if (!vert) {
-        for (var a = j - 1; a >= 0 && ys[j] - ys[a] < LANE * 0.9; a--) n += segUse.h[a * X + i] ? 1 : 0;
-        for (var b = j + 1; b < Y && ys[b] - ys[j] < LANE * 0.9; b++) n += segUse.h[b * X + i] ? 1 : 0;
+        for (var a = j - 1; a >= 0 && ys[j] - ys[a] < LANE * 0.9; a--) nearH[a * X + i]++;
+        for (var b = j + 1; b < Y && ys[b] - ys[j] < LANE * 0.9; b++) nearH[b * X + i]++;
       } else {
-        for (var c = i - 1; c >= 0 && xs[i] - xs[c] < LANE * 0.9; c--) n += segUse.v[c * Y + j] ? 1 : 0;
-        for (var e = i + 1; e < X && xs[e] - xs[i] < LANE * 0.9; e++) n += segUse.v[e * Y + j] ? 1 : 0;
+        for (var c = i - 1; c >= 0 && xs[i] - xs[c] < LANE * 0.9; c--) nearV[c * Y + j]++;
+        for (var e = i + 1; e < X && xs[e] - xs[i] < LANE * 0.9; e++) nearV[e * Y + j]++;
       }
-      return n;
     }
     var work = null, spent = 0, budget = (opts && opts.budget) || 1200000;
     function search(s, t, capN) {
@@ -448,8 +449,8 @@
     function mark(path) {
       for (var k = 1; k < path.length; k++) {
         var p = path[k - 1], q = path[k], i0 = xi[Math.min(p.x, q.x)], i1 = xi[Math.max(p.x, q.x)], j0 = yi[Math.min(p.y, q.y)], j1 = yi[Math.max(p.y, q.y)], i, j;
-        if (p.y === q.y) for (i = i0; i < i1; i++) segUse.h[j0 * X + i] = Math.min(255, segUse.h[j0 * X + i] + 1);
-        else for (j = j0; j < j1; j++) segUse.v[i0 * Y + j] = Math.min(255, segUse.v[i0 * Y + j] + 1);
+        if (p.y === q.y) for (i = i0; i < i1; i++) { if (!segUse.h[j0 * X + i]) bump(0, i, j0); segUse.h[j0 * X + i] = Math.min(255, segUse.h[j0 * X + i] + 1); }
+        else for (j = j0; j < j1; j++) { if (!segUse.v[i0 * Y + j]) bump(1, i0, j); segUse.v[i0 * Y + j] = Math.min(255, segUse.v[i0 * Y + j] + 1); }
       }
     }
     function simplify(pts) {

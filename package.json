@@ -1,6 +1,6 @@
 {
   "name": "dayplait",
-  "version": "0.6.0-beta.2",
+  "version": "0.6.0",
   "description": "Dayplait: a personal work planner with tasks, doubts, notes and a whiteboard.",
   "scripts": {
     "dev": "vite",
