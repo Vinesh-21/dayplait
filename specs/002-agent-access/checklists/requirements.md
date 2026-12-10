@@ -34,6 +34,7 @@
 - Clarification resolved: agents work with the app closed or open (FR-035, FR-036, SC-013).
 - The spec names no protocol or library. The Assumptions mention "a standard open protocol" and
   "a command line" as capabilities, because the four named assistants are the stated audience.
+- Clarify session 2026-12-10: 5 questions answered (restore point per 30-minute burst, recently deleted list, access key, per-page switches, "Agent diagrams" collection). FR-005, FR-015, FR-037, FR-038 and FR-039 added or changed.
 - Constitution checks: FR-003 and SC-012 (II Local and Private), FR-005, FR-013, FR-014 and FR-015
   (I Data Is Never Lost), FR-010 and FR-030 (III Imported Content Is Untrusted), FR-034 and
   SC-011 (IV Verified), the licence assumption (V), and the dependency assumption (VI).

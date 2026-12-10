@@ -16,6 +16,7 @@
 - Q: How can an agent's deletion of a single item be undone? → A: Deleted items go to a "recently deleted" list for 30 days, from which the person can restore them; agents never need confirmation.
 - Q: How does Dayplait know a request comes from an assistant the person set up? → A: A secret access key made in Settings and pasted into each assistant's setup; requests without it are refused, and making a new key cuts off every assistant.
 - Q: Can some data be kept out of agents' sight? → A: Yes, with one switch per page in Settings (Today, Tasks, Doubts, Notes, Canvas, Review). A page that is off is invisible to agents.
+- Q: Where do agent-drawn boards go, and how are they told apart? → A: Into an "Agent diagrams" collection, created the first time an agent draws something, with each board named from its title and marked as drawn by an agent. The person can move a board out of the collection like any other.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -33,7 +34,8 @@ A person is working in an agent chat and writes, for example, "draw the checkout
 2. **Given** a description of an architecture with grouped parts (for example Frontend, API and Data), **When** the agent draws it, **Then** each group is shown as a visible container holding its parts, and connections between parts in different groups are drawn between those parts.
 3. **Given** a diagram the agent has just drawn, **When** the person moves, resizes or retypes a shape by hand, **Then** its arrows stay attached and follow it, exactly as on any board they drew themselves.
 4. **Given** a diagram with long labels, **When** it is drawn, **Then** every label is fully readable inside its shape without being cut off or running over its neighbours.
-5. **Given** the same description sent twice, **When** the agent draws it both times, **Then** the result is two separate boards and no existing board is changed.
+5. **Given** an agent draws its first diagram, **When** the person opens the canvas, **Then** the board is in an "Agent diagrams" collection, named from its title, and marked as drawn by an agent. The person's own boards are unchanged.
+6. **Given** the same description sent twice, **When** the agent draws it both times, **Then** the result is two separate boards and no existing board is changed.
 
 ---
 
@@ -198,6 +200,7 @@ An agent that connects to Dayplait for the first time can ask what it can do and
 **Canvas diagrams**
 
 - **FR-016**: An agent MUST be able to create a board from a description of parts, the connections between them and optional groups, without giving any positions or sizes.
+- **FR-039**: A board drawn by an agent MUST be put in a collection named "Agent diagrams", created the first time an agent draws something, MUST be named from its title, and MUST show a mark that it was drawn by an agent. The person MUST be able to move it to another collection and remove the mark by editing the board.
 - **FR-017**: Each part MUST be able to be a step, a decision, a start or end, a data store, an external system, a note or a block of code or text, and MUST carry a label.
 - **FR-018**: Connections MUST support a label and a direction, MUST be attached to their parts so they follow when a part is moved, and MUST avoid running through other parts where an unobstructed route exists.
 - **FR-019**: The system MUST arrange parts so that none overlap, spacing is even, flow reads in one direction, and each label fits wholly inside its shape.
@@ -230,7 +233,7 @@ An agent that connects to Dayplait for the first time can ask what it can do and
 - **Part**: one item in a diagram, with a stable name, a label and a kind (step, decision, start or end, data store, external system, note, code or text).
 - **Connection**: a directed link between two parts, with an optional label.
 - **Group**: a named container holding parts.
-- **Board**: a canvas page holding shapes; may be drawn by an agent, by hand, or both.
+- **Board**: a canvas page holding shapes; may be drawn by an agent, by hand, or both. A board drawn by an agent is marked as such and kept in the "Agent diagrams" collection until moved.
 - **Problem report**: the list of faults found on a board.
 - **Recently deleted item**: a task, note, question or board deleted by an agent, kept for 30 days and restorable by the person.
 - **Restore point**: a copy of the data kept before the first agent change after 30 minutes without any agent change, labelled with its time.
