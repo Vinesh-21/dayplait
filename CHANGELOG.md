@@ -4,6 +4,9 @@
 
 ## 0.6.0-beta.2 - 2026-12-10 (beta)
 
+### Added
+- Canvas: boards an assistant drew from a description are kept in an **Agent diagrams** collection with a small **Agent** mark, and **Remove agent mark** clears it. (The assistant side is not switched on yet in this beta.)
+
 ### Changed
 - Behind the scenes, ahead of agent access (not finished, nothing new to use yet): writes to your data file are now locked so two programs cannot overwrite each other, and the app can tell cheaply when the file changed. A windowless `--io` mode of the app and storage for agent settings are in place but not used yet. Your data and screens are unchanged.
 

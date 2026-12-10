@@ -375,6 +375,14 @@ Some Markdown the editor cannot format, such as a `####` heading or raw web mark
 | **✕** | Deletes a board, or a collection (its boards are kept). |
 | **Templates** | Blank, Flowchart, System architecture, Brainstorm, Retro board, and your own. |
 
+### Boards drawn by an agent
+**Use case:** an AI assistant such as Claude Code, Copilot or Gemini CLI drew a flow or an architecture for you from a description.
+
+- These boards are kept in a collection called **Agent diagrams** and carry a small **Agent** mark in the list and **Drawn by an agent** under *This board*.
+- Everything on them is an ordinary shape and arrow. Drag a shape and its arrows follow. Edit, move or delete them as you like.
+- **Remove agent mark** (in *This board*) clears the mark once the board is yours. Renaming the **Agent diagrams** collection is fine: it is still found by its fixed id, so a second one is never made.
+- Agent access is off until you turn it on in Settings, and an assistant can only do what you allow there.
+
 ### Tools
 
 | Key | Tool | Use it for |

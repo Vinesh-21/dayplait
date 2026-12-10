@@ -82,9 +82,9 @@ description: "Task list for Agent Access"
 - [X] T034 [P] [US1] Create `agent/abilities/canvas.js` with `boards_list`, `board_check`, and `board_render` (SVG from the existing `renderEl` and `exportScale`; dark when `d.dark` is `true`, light otherwise, including when it is automatic)
 - [X] T035 [US1] In `agent/abilities/canvas.js` add `diagram_create` through `withWrite`: validate, lay out, build, `agentCollection(d)`, push the board, return `{ boardId, collection, graph, problems }`; refused at read-only level; two identical calls make two boards
 - [X] T036 [US1] Tests in `tests/agent-abilities.test.js` for `diagram_create`: the board is in the data, in "Agent diagrams", marked, with bound arrows; a bad description changes nothing; the same description twice gives two boards; read-only is refused
-- [ ] T037 [US1] In `Canvas.dc.html` and the boards panel in `canvas-editor.js` show a small "Drawn by an agent" mark on boards with `origin: 'agent'` (labelled, readable in dark mode and at 340 px) and add a board menu item "Remove agent mark" that clears `origin`
-- [ ] T038 [US1] Browser spec `tests/browser/agent-diagram.spec.js`: open a data file holding an agent board, check the collection, mark and menu item; drag a shape and check its arrows follow (SC-003); measure every label with real fonts against the margin from research R7; run in chromium, webkit, touch and narrow; also dark mode and with the boards and layers panels open (constitution IV)
-- [ ] T039 [P] [US1] Add a "Boards drawn by an agent" part to the Canvas section of `docs/USAGE.md` and a line to `CHANGELOG.md`
+- [X] T037 [US1] In `Canvas.dc.html` and the boards panel in `canvas-editor.js` show a small "Drawn by an agent" mark on boards with `origin: 'agent'` (labelled, readable in dark mode and at 340 px) and add a board menu item "Remove agent mark" that clears `origin`
+- [X] T038 [US1] Browser spec `tests/browser/agent-diagram.spec.js`: open a data file holding an agent board, check the collection, mark and menu item; drag a shape and check its arrows follow (SC-003); measure every label with real fonts against the margin from research R7; run in chromium, webkit, touch and narrow; also dark mode and with the boards and layers panels open (constitution IV)
+- [X] T039 [P] [US1] Add a "Boards drawn by an agent" part to the Canvas section of `docs/USAGE.md` and a line to `CHANGELOG.md`
 
 ---
 
