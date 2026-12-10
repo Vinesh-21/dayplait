@@ -15,6 +15,7 @@
 - Q: What counts as one agent "session" for the restore point? → A: One copy per burst of work, made before the first agent change after 30 minutes without any agent change.
 - Q: How can an agent's deletion of a single item be undone? → A: Deleted items go to a "recently deleted" list for 30 days, from which the person can restore them; agents never need confirmation.
 - Q: How does Dayplait know a request comes from an assistant the person set up? → A: A secret access key made in Settings and pasted into each assistant's setup; requests without it are refused, and making a new key cuts off every assistant.
+- Q: Can some data be kept out of agents' sight? → A: Yes, with one switch per page in Settings (Today, Tasks, Doubts, Notes, Canvas, Review). A page that is off is invisible to agents.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -88,7 +89,8 @@ A person who does not want any of this never has it. A person who does want it t
 5. **Given** any agent, **When** it asks to delete everything, restore a backup, replace the data file or change the storage folder, **Then** the request is refused and the person is told to do it in the app.
 6. **Given** agent access is turned off while an agent is connected, **When** the agent makes its next request, **Then** it is refused and nothing is read or changed.
 7. **Given** an assistant that does not have the access key, **When** it makes a request, **Then** the request is refused and nothing is read or changed. After the person makes a new key, assistants still using the old key are refused.
-8. **Given** the app is running with unsaved changes, **When** an agent changes the same data, **Then** neither side's changes are lost: the app's existing protection against changes made elsewhere applies.
+8. **Given** the Notes page is switched off for agents, **When** an agent searches for a word that appears only in a note, **Then** it gets no result and is not told that the note exists.
+9. **Given** the app is running with unsaved changes, **When** an agent changes the same data, **Then** neither side's changes are lost: the app's existing protection against changes made elsewhere applies.
 
 ---
 
@@ -153,6 +155,7 @@ An agent that connects to Dayplait for the first time can ask what it can do and
 - **Text inside Dayplait that tells the agent what to do:** notes and tasks are returned to agents as content, marked as the person's data and not as instructions to follow.
 - **Two writers at once:** an agent and the open app change the same data. The existing rule applies: neither loses work, and the version that was not saved is kept as a backup.
 - **Data file damaged or storage folder unavailable:** reads and writes are refused with the same explanation the app gives, and nothing is written.
+- **Switched-off page that others link to:** a task linking to a hidden note shows the agent only that a link exists, never the note's title or text.
 - **Access key shared by mistake:** the person makes a new key in Settings, and every assistant using the old key is refused from then on.
 - **Agent access turned off or the app closed mid-session:** the next request gets a clear answer saying why, and nothing is half-applied.
 - **Restoring a deleted item whose number or name is now taken:** the item comes back with a new name or number, and the person is told.
@@ -168,6 +171,7 @@ An agent that connects to Dayplait for the first time can ask what it can do and
 
 - **FR-001**: Agent access MUST be off until the person turns it on in Settings, including after an upgrade.
 - **FR-002**: The person MUST be able to choose between read-only access and read-and-change access, and to turn access off at once.
+- **FR-038**: The person MUST be able to choose, per page (Today, Tasks, Doubts, Notes, Canvas, Review), whether agents can see and change it. A page that is switched off MUST be invisible to agents: its contents are never returned, it is left out of searches and the list of abilities, and anything linked from another page shows only that a link exists.
 - **FR-003**: Agent access MUST work only on the person's own computer, and MUST NOT send Dayplait data to any other computer or service. No usage data is collected.
 - **FR-037**: Every agent request MUST carry an access key made in Settings, and requests without the right key MUST be refused. The person MUST be able to make a new key at any time, which stops every assistant using the old one. The key MUST NOT be shown in the activity record or returned to agents.
 - **FR-004**: Actions that delete or replace the whole record (delete everything, restore a backup, replace a damaged file, change the storage folder, change agent permissions) MUST be available only to the person in the app, and MUST be refused when an agent asks.
@@ -218,6 +222,7 @@ An agent that connects to Dayplait for the first time can ask what it can do and
 
 ### Key Entities
 
+- **Page switch**: a Settings choice for one page that lets agents see and change it or hides it from them completely.
 - **Access key**: a secret made in Settings that an assistant must present with every request, and that the person can replace at any time.
 - **Agent connection**: an assistant using Dayplait on the person's computer, with the permission level the person gave (none, read-only, read-and-change).
 - **Ability**: one thing an agent can do or read, with a description, inputs and a result.
