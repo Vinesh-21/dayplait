@@ -570,3 +570,14 @@ test('a board drawn by hand can be read and changed, and the restore point keeps
   assert.equal(disk(a).boards[0].els.filter((e) => e.type === 'arrow').length, 1);
   assert.equal(Object.values(a.disk.backups).some((t) => !JSON.parse(t).boards[0].els.some((e) => e.type === 'arrow')), true);
 });
+
+test('reading is quick on a big workspace: 500 tasks and 500 plan rows in under half a second (SC-012)', async () => {
+  const tasks = [], plan = [];
+  for (let i = 0; i < 500; i++) { tasks.push(taskOf(1000 + i, { title: 'Task number ' + i, status: ['todo', 'in-progress', 'blocked', 'done'][i % 4], logs: [{ id: 'l' + i, at: ago(1), text: 'did something' }] })); plan.push({ id: 'p' + i, title: 'Row ' + i, task: 'TASK-' + (1000 + i), done: i % 2 === 0, date: dayOf(0) }); }
+  const a = fullCtx({ data: dataOf({ tasks, plan }) });
+  for (const [name, input] of [['get_today', {}], ['tasks_list', { limit: 200 }], ['task_get', { id: 'TASK-1250' }], ['review_get', {}]]) {
+    const t0 = Date.now(), r = await run.call(a.ctx, name, input), ms = Date.now() - t0;
+    assert.equal(r.isError, false, name + JSON.stringify(r.error));
+    assert.ok(ms < 500, `${name} took ${ms} ms`);
+  }
+});

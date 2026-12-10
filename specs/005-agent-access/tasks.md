@@ -225,7 +225,7 @@ description: "Task list for Agent Access"
 
 - [ ] T093 [P] Time the limits: 300 parts and 600 connections laid out in under 2 seconds, a read ability on 500 tasks and 500 plan rows in under 500 ms, an agent change visible in the open app within 5 seconds (SC-013); record numbers in `specs/005-agent-access/research.md`
 - [ ] T094 [P] Run the security review on `agent/`, `src-tauri/src/io.rs` and the new Rust commands (path handling, `safe_name`, key handling, refusal paths) and fix what it finds
-- [ ] T095 [P] Check that every agent-supplied value reaches storage only through `cleanEl`, `cleanBoard`, `migrate` or the note Markdown functions, and that `agent-access.json` and `agent-activity.jsonl` are never read as code (Principle III)
+- [X] T095 [P] Check that every agent-supplied value reaches storage only through `cleanEl`, `cleanBoard`, `migrate` or the note Markdown functions, and that `agent-access.json` and `agent-activity.jsonl` are never read as code (Principle III)
 - [ ] T096 Run `npm test`, `python3 scripts/check-licences.py`, `npm run build`, `npm run build:agent`, `cargo test --locked --manifest-path src-tauri/Cargo.toml`, and the browser projects in `.github/workflows/test.yml`; confirm `THIRD-PARTY-NOTICES.md` needs no change
 - [ ] T097 Run `specs/005-agent-access/quickstart.md` end to end on macOS and on Windows with a throwaway data folder; record results, and anything not tried, in `docs/releases/v0.6.0-beta.2.md`
 - [ ] T098 Release preparation for `0.6.0-beta.2` when the owner decides: set the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, finish `CHANGELOG.md` and `docs/releases/v0.6.0-beta.2.md`, and check the constitution's release steps
