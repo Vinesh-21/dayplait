@@ -2,11 +2,27 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
-use std::time::UNIX_EPOCH;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_opener::OpenerExt;
 
+pub mod io;
+
 const DATA_FILE: &str = "dayplait-data.json";
+/// The app identifier in `tauri.conf.json`; it names the folders the app keeps its files in.
+const IDENTIFIER: &str = "io.github.vinesh-21.dayplait";
+/// Agent access settings and the record of what agents changed (specs/005-agent-access).
+const AGENT_FILE: &str = "agent-access.json";
+const ACTIVITY_FILE: &str = "agent-activity.jsonl";
+const ACTIVITY_LOCK: &str = "agent-activity.lock";
+const LOCK_FILE: &str = "dayplait-data.lock";
+const MAX_AGENT_SETTINGS: usize = 16 * 1024;
+const MAX_ACTIVITY_LINE: usize = 4096;
+const KEEP_ACTIVITY: usize = 1000;
+/// A lock older than this was left behind by a program that stopped.
+const LOCK_STALE_MS: u128 = 10_000;
+/// How long a save waits for another save to finish.
+const LOCK_WAIT_MS: u128 = 3_000;
 const CONFIG_FILE: &str = "settings.json";
 /// What the data file and the application were called under the previous name.
 const OLD_DATA_FILE: &str = "workday-data.json";
@@ -46,6 +62,61 @@ fn config_path(app: &AppHandle) -> Result<PathBuf, String> {
   Ok(app.path().app_config_dir().map_err(|e| e.to_string())?.join(CONFIG_FILE))
 }
 
+/// The two folders the app uses: where data goes unless another folder was chosen, and where
+/// `settings.json` lives.
+struct Folders {
+  data: PathBuf,
+  config: PathBuf,
+}
+
+/// The folders Tauri gives the app, worked out from the operating system's own folders
+/// so that the windowless `--io` mode, which has no `AppHandle`, finds the same ones.
+fn folders_for(os: &str, home: Option<&str>, appdata: Option<&str>, xdg_data: Option<&str>, xdg_config: Option<&str>) -> Result<Folders, String> {
+  let given = |v: Option<&str>| v.map(str::trim).filter(|s| !s.is_empty()).map(PathBuf::from);
+  let need = |v: Option<&str>, what: &str| given(v).ok_or_else(|| format!("Cannot find your {what} folder, so Dayplait's data folder is unknown."));
+  match os {
+    "macos" => {
+      let base = need(home, "home")?.join("Library").join("Application Support").join(IDENTIFIER);
+      Ok(Folders { data: base.clone(), config: base })
+    }
+    "windows" => {
+      let base = need(appdata, "AppData")?.join(IDENTIFIER);
+      Ok(Folders { data: base.clone(), config: base })
+    }
+    _ => {
+      let data = match given(xdg_data) {
+        Some(d) => d,
+        None => need(home, "home")?.join(".local").join("share"),
+      };
+      let config = match given(xdg_config) {
+        Some(d) => d,
+        None => need(home, "home")?.join(".config"),
+      };
+      Ok(Folders { data: data.join(IDENTIFIER), config: config.join(IDENTIFIER) })
+    }
+  }
+}
+
+fn folders_from_env() -> Result<Folders, String> {
+  let get = |k: &str| std::env::var(k).ok();
+  folders_for(
+    std::env::consts::OS,
+    get("HOME").as_deref(),
+    get("APPDATA").as_deref(),
+    get("XDG_DATA_HOME").as_deref(),
+    get("XDG_CONFIG_HOME").as_deref(),
+  )
+}
+
+/// The settings file, read without any side effect. A missing file is a first run.
+fn read_config_file(p: &Path) -> Result<Config, String> {
+  match fs::read_to_string(p) {
+    Ok(s) => serde_json::from_str(&s).map_err(|e| format!("The settings file {} is damaged: {e}", p.display())),
+    Err(e) if e.kind() == ErrorKind::NotFound => Ok(Config::default()),
+    Err(e) => Err(format!("Cannot read the settings file {}: {e}", p.display())),
+  }
+}
+
 /// A missing settings file means a first run. One that cannot be read is an error,
 /// so a damaged setting never silently moves the data somewhere else.
 fn read_config(app: &AppHandle) -> Result<Config, String> {
@@ -55,11 +126,7 @@ fn read_config(app: &AppHandle) -> Result<Config, String> {
     let old_config = old(app.path().app_config_dir().map_err(|e| e.to_string())?)?;
     import_previous_app(&old_config, &old(default_dir(app)?)?, &p, &default_dir(app)?)?;
   }
-  match fs::read_to_string(&p) {
-    Ok(s) => serde_json::from_str(&s).map_err(|e| format!("The settings file {} is damaged: {e}", p.display())),
-    Err(e) if e.kind() == ErrorKind::NotFound => Ok(Config::default()),
-    Err(e) => Err(format!("Cannot read the settings file {}: {e}", p.display())),
-  }
+  read_config_file(&p)
 }
 
 fn write_config(app: &AppHandle, cfg: &Config) -> Result<(), String> {
@@ -81,8 +148,10 @@ fn active_dir(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 fn info(app: &AppHandle) -> Result<StorageInfo, String> {
-  let def = default_dir(app)?;
-  let cfg = read_config(app);
+  Ok(storage_info_from(default_dir(app)?, read_config(app)))
+}
+
+fn storage_info_from(def: PathBuf, cfg: Result<Config, String>) -> StorageInfo {
   let (chosen, configured) = match &cfg {
     Ok(c) => (c.storage_dir.clone(), c.configured || c.storage_dir.is_some()),
     Err(_) => (None, true),
@@ -91,7 +160,7 @@ fn info(app: &AppHandle) -> Result<StorageInfo, String> {
   let error = active.as_ref().err().cloned();
   let dir = active.unwrap_or_else(|_| chosen.map(PathBuf::from).unwrap_or_else(|| def.clone()));
   let file = dir.join(DATA_FILE);
-  Ok(StorageInfo {
+  StorageInfo {
     configured,
     available: error.is_none(),
     error,
@@ -100,7 +169,7 @@ fn info(app: &AppHandle) -> Result<StorageInfo, String> {
     dir: dir.to_string_lossy().into(),
     has_data: file.is_file(),
     file: file.to_string_lossy().into(),
-  })
+  }
 }
 
 /// Write via a temp file and rename so a crash never leaves a half-written file.
@@ -113,7 +182,66 @@ fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), String> {
   let mut f = fs::File::create(&tmp).map_err(|e| e.to_string())?;
   f.write_all(bytes).and_then(|_| f.sync_all()).map_err(|e| e.to_string())?;
   drop(f);
-  fs::rename(&tmp, path).map_err(|e| e.to_string())
+  rename_over(&tmp, path)
+}
+
+/// Replace `path` with `tmp`. On Windows another program that has the file open (a sync
+/// service, a virus scanner, a second Dayplait) makes the rename fail for a moment, so it is
+/// tried again for up to two seconds.
+fn rename_over(tmp: &Path, path: &Path) -> Result<(), String> {
+  let give_up = Instant::now() + Duration::from_millis(2000);
+  loop {
+    match fs::rename(tmp, path) {
+      Ok(()) => return Ok(()),
+      Err(e) if cfg!(windows) && e.kind() == ErrorKind::PermissionDenied && Instant::now() < give_up => std::thread::sleep(Duration::from_millis(25)),
+      Err(e) => return Err(e.to_string()),
+    }
+  }
+}
+
+fn now_ms() -> u128 {
+  SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0)
+}
+
+/// A lock file that is removed when it goes out of scope.
+struct Lock(PathBuf);
+
+impl Drop for Lock {
+  fn drop(&mut self) {
+    let _ = fs::remove_file(&self.0);
+  }
+}
+
+/// Take `name` inside `dir` so that two programs (the app and the agent host) never run the
+/// read-compare-replace of the data file at the same time. A lock left behind by a program that
+/// stopped is taken over after ten seconds.
+fn take_lock(dir: &Path, name: &str) -> Result<Lock, String> {
+  let path = dir.join(name);
+  let started = Instant::now();
+  loop {
+    match fs::OpenOptions::new().write(true).create_new(true).open(&path) {
+      Ok(mut f) => {
+        let _ = write!(f, "{} {}", std::process::id(), now_ms());
+        return Ok(Lock(path));
+      }
+      Err(e) if e.kind() == ErrorKind::AlreadyExists => {
+        let taken_at = fs::read_to_string(&path).ok().and_then(|t| t.split_whitespace().nth(1).and_then(|s| s.parse::<u128>().ok()));
+        let stale = match taken_at {
+          Some(at) => now_ms().saturating_sub(at) > LOCK_STALE_MS,
+          None => fs::metadata(&path).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|d| d.as_millis() > LOCK_STALE_MS),
+        };
+        if stale {
+          let _ = fs::remove_file(&path);
+          continue;
+        }
+        if started.elapsed().as_millis() > LOCK_WAIT_MS {
+          return Err("Dayplait is saving somewhere else right now. Try again in a moment.".into());
+        }
+        std::thread::sleep(Duration::from_millis(20));
+      }
+      Err(e) => return Err(format!("Cannot save: {e}")),
+    }
+  }
 }
 
 /// Turn any text into a file name that is safe on macOS and Windows.
@@ -274,6 +402,8 @@ struct WriteResult {
 /// The first replacement of each day keeps the previous file as a backup.
 fn write_data_in(dir: &Path, json: &str, accept: &[String], day: &str) -> Result<WriteResult, String> {
   identity(json).map_err(|e| format!("Refusing to save invalid data: {e}"))?;
+  fs::create_dir_all(dir).map_err(|e| format!("Cannot save: {e}"))?;
+  let _lock = take_lock(dir, LOCK_FILE)?;
   if let Some(old) = read_data_in(dir)? {
     let found = identity(&old).map_err(|e| format!("The data file is damaged, so it was left unchanged: {e}"))?;
     if !accept.contains(&found) {
@@ -367,6 +497,140 @@ fn read_image_in(dir: &Path, name: &str) -> Result<Vec<u8>, String> {
   fs::read(image_path(dir, name)?).map_err(|e| format!("Cannot read the picture: {e}"))
 }
 
+/// When the data file last changed and how big it is, from the file's metadata without reading it.
+#[derive(Serialize, PartialEq, Debug)]
+struct FileStamp {
+  /// Milliseconds since 1970.
+  modified: u64,
+  size: u64,
+}
+
+fn data_stamp_in(dir: &Path) -> Result<Option<FileStamp>, String> {
+  let p = dir.join(DATA_FILE);
+  match fs::metadata(&p) {
+    Ok(m) if m.is_file() => {
+      let modified = m.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as u64);
+      Ok(Some(FileStamp { modified, size: m.len() }))
+    }
+    Ok(_) => Err(format!("{} is not a file", p.display())),
+    Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+    Err(e) => Err(format!("Cannot read {}: {e}", p.display())),
+  }
+}
+
+/// `agent-access.json`: the text, or None when agent access was never set up.
+fn agent_settings_read_in(dir: &Path) -> Result<Option<String>, String> {
+  let p = dir.join(AGENT_FILE);
+  match fs::read_to_string(&p) {
+    Ok(t) => Ok(Some(t)),
+    Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+    Err(e) => Err(format!("Cannot read {}: {e}", p.display())),
+  }
+}
+
+fn is_hex(v: &serde_json::Value) -> bool {
+  v.as_str().is_some_and(|s| s.len() <= 128 && s.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
+/// The shape of `agent-access.json` (data-model.md): only these keys, and only these kinds of value.
+fn check_agent_settings(text: &str) -> Result<(), String> {
+  if text.len() > MAX_AGENT_SETTINGS {
+    return Err("The agent settings are too large.".into());
+  }
+  let v: serde_json::Value = serde_json::from_str(text).map_err(|e| format!("The agent settings are not valid JSON: {e}"))?;
+  let o = v.as_object().ok_or("The agent settings must be a JSON object.")?;
+  for (k, val) in o {
+    let ok = match k.as_str() {
+      "v" | "keyMadeAt" => val.is_number() || val.is_string(),
+      "enabled" => val.is_boolean(),
+      "level" => matches!(val.as_str(), Some("read") | Some("write")),
+      "pages" => val.as_object().is_some_and(|p| p.values().all(|b| b.is_boolean())),
+      "keySalt" | "keyHash" => val.as_str() == Some("") || is_hex(val),
+      _ => false,
+    };
+    if !ok {
+      return Err(format!("The agent settings have an unknown or invalid value: {k}"));
+    }
+  }
+  Ok(())
+}
+
+fn agent_settings_write_in(dir: &Path, text: &str) -> Result<(), String> {
+  check_agent_settings(text)?;
+  atomic_write(&dir.join(AGENT_FILE), text.as_bytes())
+}
+
+/// Add one line (a JSON object, no line break) to `agent-activity.jsonl` and keep the last 1,000.
+fn agent_activity_append_in(dir: &Path, line: &str) -> Result<(), String> {
+  if line.len() > MAX_ACTIVITY_LINE || line.contains('\n') || line.contains('\r') {
+    return Err("An activity line must be one short line.".into());
+  }
+  let v: serde_json::Value = serde_json::from_str(line).map_err(|e| format!("An activity line must be JSON: {e}"))?;
+  if !v.is_object() {
+    return Err("An activity line must be a JSON object.".into());
+  }
+  fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+  let _lock = take_lock(dir, ACTIVITY_LOCK)?;
+  let p = dir.join(ACTIVITY_FILE);
+  let old = match fs::read_to_string(&p) {
+    Ok(t) => t,
+    Err(e) if e.kind() == ErrorKind::NotFound => String::new(),
+    Err(e) => return Err(format!("Cannot read {}: {e}", p.display())),
+  };
+  let mut lines: Vec<&str> = old.lines().filter(|l| !l.trim().is_empty()).collect();
+  lines.push(line);
+  let from = lines.len().saturating_sub(KEEP_ACTIVITY);
+  let mut text = lines[from..].join("\n");
+  text.push('\n');
+  atomic_write(&p, text.as_bytes())
+}
+
+/// The newest lines first, at most `limit` (and never more than 1,000).
+fn agent_activity_list_in(dir: &Path, limit: usize) -> Result<Vec<String>, String> {
+  let p = dir.join(ACTIVITY_FILE);
+  let text = match fs::read_to_string(&p) {
+    Ok(t) => t,
+    Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+    Err(e) => return Err(format!("Cannot read {}: {e}", p.display())),
+  };
+  Ok(text.lines().rev().filter(|l| !l.trim().is_empty()).take(limit.min(KEEP_ACTIVITY)).map(String::from).collect())
+}
+
+#[tauri::command]
+fn data_stamp(app: AppHandle) -> Result<Option<FileStamp>, String> {
+  data_stamp_in(&active_dir(&app)?)
+}
+
+#[tauri::command]
+fn agent_settings_read(app: AppHandle) -> Result<Option<String>, String> {
+  agent_settings_read_in(&active_dir(&app)?)
+}
+
+#[tauri::command]
+fn agent_settings_write(app: AppHandle, text: String) -> Result<(), String> {
+  agent_settings_write_in(&active_dir(&app)?, &text)
+}
+
+#[tauri::command]
+fn agent_activity_list(app: AppHandle, limit: usize) -> Result<Vec<String>, String> {
+  agent_activity_list_in(&active_dir(&app)?, limit)
+}
+
+#[derive(Serialize)]
+struct AgentPaths {
+  /// The program an assistant starts to reach the data folder.
+  exe: String,
+  /// The host file that ships beside it.
+  host: String,
+}
+
+#[tauri::command]
+fn agent_paths(app: AppHandle) -> Result<AgentPaths, String> {
+  let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+  let host = app.path().resource_dir().map_err(|e| e.to_string())?.join("agent").join("dayplait-agent.mjs");
+  Ok(AgentPaths { exe: exe.to_string_lossy().into(), host: host.to_string_lossy().into() })
+}
+
 #[tauri::command]
 fn save_image(app: AppHandle, name: String, data: String) -> Result<(), String> {
   save_image_in(&active_dir(&app)?, &name, &b64_decode(&data)?)
@@ -407,10 +671,14 @@ fn list_backups(app: AppHandle) -> Result<Vec<Backup>, String> {
 
 #[tauri::command]
 fn read_backup(app: AppHandle, name: String) -> Result<String, String> {
-  if Path::new(&name).file_name().and_then(|n| n.to_str()) != Some(name.as_str()) {
+  read_backup_in(&active_dir(&app)?, &name)
+}
+
+fn read_backup_in(dir: &Path, name: &str) -> Result<String, String> {
+  if Path::new(name).file_name().and_then(|n| n.to_str()) != Some(name) {
     return Err("Not a backup name".into());
   }
-  fs::read_to_string(active_dir(&app)?.join(BACKUP_DIR).join(name)).map_err(|e| e.to_string())
+  fs::read_to_string(dir.join(BACKUP_DIR).join(name)).map_err(|e| e.to_string())
 }
 
 /// Move a data file that cannot be used into the Backups folder, byte for byte.
@@ -464,11 +732,15 @@ fn set_storage_dir(app: AppHandle, dir: Option<String>) -> Result<StorageInfo, S
 /// Save a file into <storage dir>/<subdir>/<name>. Unless `overwrite` is set,
 /// an existing file is kept and the new one gets a numbered name.
 fn save_file(app: &AppHandle, subdir: &str, name: &str, bytes: &[u8], overwrite: bool) -> Result<String, String> {
+  save_file_in(&active_dir(app)?, subdir, name, bytes, overwrite)
+}
+
+fn save_file_in(base: &Path, subdir: &str, name: &str, bytes: &[u8], overwrite: bool) -> Result<String, String> {
   let file = safe_name(name);
   if file.is_empty() {
     return Err("Empty file name".into());
   }
-  let mut dir = active_dir(app)?;
+  let mut dir = base.to_path_buf();
   let sub = safe_name(subdir);
   if !sub.is_empty() {
     dir = dir.join(sub);
@@ -713,7 +985,8 @@ pub fn run() {
     )
     .invoke_handler(tauri::generate_handler![
       storage_info, read_data, write_data, set_storage_dir, save_text, save_base64, save_backup, list_backups, read_backup,
-      set_aside_data, save_image, read_image, list_libraries, save_library, delete_library, open_link
+      set_aside_data, save_image, read_image, list_libraries, save_library, delete_library, open_link,
+      data_stamp, agent_settings_read, agent_settings_write, agent_activity_list, agent_paths
     ])
     .setup(|app| {
       if cfg!(debug_assertions) {
@@ -932,5 +1205,110 @@ mod tests {
     let dir = temp_dir("unused");
     fs::write(dir.join("board.png"), "1").unwrap();
     assert_eq!(unused_path(&dir, "board.png"), dir.join("board (2).png"));
+  }
+
+  #[test]
+  fn the_folders_follow_the_systems_own_conventions() {
+    let mac = folders_for("macos", Some("/Users/ann"), None, None, None).unwrap();
+    assert_eq!(mac.data, PathBuf::from("/Users/ann/Library/Application Support/io.github.vinesh-21.dayplait"));
+    assert_eq!(mac.config, mac.data);
+    let win = folders_for("windows", None, Some(r"C:\Users\Ann\AppData\Roaming"), None, None).unwrap();
+    assert_eq!(win.data, PathBuf::from(r"C:\Users\Ann\AppData\Roaming").join(IDENTIFIER));
+    let linux = folders_for("linux", Some("/home/ann"), None, None, None).unwrap();
+    assert_eq!(linux.data, PathBuf::from("/home/ann/.local/share/io.github.vinesh-21.dayplait"));
+    assert_eq!(linux.config, PathBuf::from("/home/ann/.config/io.github.vinesh-21.dayplait"));
+    let xdg = folders_for("linux", None, None, Some("/d"), Some("/c")).unwrap();
+    assert_eq!((xdg.data, xdg.config), (PathBuf::from("/d/io.github.vinesh-21.dayplait"), PathBuf::from("/c/io.github.vinesh-21.dayplait")));
+    assert!(folders_for("macos", None, None, None, None).is_err());
+    assert!(folders_for("windows", Some("/x"), Some("  "), None, None).is_err());
+  }
+
+  #[test]
+  fn the_identifier_is_the_one_in_the_app_configuration() {
+    let conf: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+    assert_eq!(conf["identifier"], IDENTIFIER);
+  }
+
+  #[test]
+  fn a_missing_settings_file_is_a_first_run_and_a_damaged_one_is_an_error() {
+    let dir = temp_dir("config");
+    let p = dir.join(CONFIG_FILE);
+    let cfg = read_config_file(&p).unwrap();
+    assert!(!cfg.configured && cfg.storage_dir.is_none());
+    fs::write(&p, "{ nope").unwrap();
+    assert!(read_config_file(&p).is_err());
+    fs::write(&p, r#"{"storage_dir":"/x","configured":true}"#).unwrap();
+    assert_eq!(read_config_file(&p).unwrap().storage_dir.as_deref(), Some("/x"));
+  }
+
+  #[test]
+  fn two_writers_with_the_same_base_never_both_win() {
+    for round in 0..30 {
+      let dir = temp_dir(&format!("race-{round}"));
+      write_data_in(&dir, r#"{"rev":"base"}"#, &[], "2026-01-01").unwrap();
+      let handles: Vec<_> = ["x", "y"]
+        .into_iter()
+        .map(|who| {
+          let dir = dir.clone();
+          std::thread::spawn(move || write_data_in(&dir, &format!(r#"{{"rev":"{who}"}}"#), &["base".to_string()], "2026-01-01").unwrap().written)
+        })
+        .collect();
+      let wins = handles.into_iter().map(|h| h.join().unwrap()).filter(|w| *w).count();
+      assert_eq!(wins, 1, "round {round}");
+      assert!(!dir.join(LOCK_FILE).exists());
+    }
+  }
+
+  #[test]
+  fn a_lock_is_held_until_dropped_and_a_stale_one_is_taken_over() {
+    let dir = temp_dir("lock");
+    let held = take_lock(&dir, LOCK_FILE).unwrap();
+    assert!(dir.join(LOCK_FILE).exists());
+    drop(held);
+    assert!(!dir.join(LOCK_FILE).exists());
+    // a program that stopped left this behind a minute ago
+    fs::write(dir.join(LOCK_FILE), format!("1 {}", now_ms() - 60_000)).unwrap();
+    let again = take_lock(&dir, LOCK_FILE).unwrap();
+    drop(again);
+    assert!(!dir.join(LOCK_FILE).exists());
+  }
+
+  #[test]
+  fn a_lock_that_stays_held_gives_a_plain_message() {
+    let dir = temp_dir("lock-held");
+    fs::write(dir.join(LOCK_FILE), format!("1 {}", now_ms())).unwrap();
+    let started = Instant::now();
+    let err = write_data_in(&dir, V1, &[], "2026-01-01").err().unwrap();
+    assert!(err.contains("Try again in a moment"));
+    assert!(started.elapsed().as_millis() >= LOCK_WAIT_MS);
+    assert!(!dir.join(DATA_FILE).exists());
+  }
+
+  #[test]
+  fn the_data_stamp_changes_with_the_file_and_is_none_without_one() {
+    let dir = temp_dir("stamp");
+    assert_eq!(data_stamp_in(&dir).unwrap(), None);
+    fs::write(dir.join(DATA_FILE), "{}").unwrap();
+    let a = data_stamp_in(&dir).unwrap().unwrap();
+    assert_eq!(a.size, 2);
+    fs::write(dir.join(DATA_FILE), r#"{"rev":"longer"}"#).unwrap();
+    assert_ne!(data_stamp_in(&dir).unwrap().unwrap(), a);
+  }
+
+  #[test]
+  fn agent_settings_only_accept_the_shape_in_the_data_model() {
+    let dir = temp_dir("agent-settings");
+    assert_eq!(agent_settings_read_in(&dir).unwrap(), None);
+    let ok = r#"{"v":1,"enabled":true,"level":"write","pages":{"today":true,"notes":false},"keySalt":"ab12","keyHash":"cd34","keyMadeAt":"2026-12-10T10:00:00Z"}"#;
+    agent_settings_write_in(&dir, ok).unwrap();
+    assert_eq!(agent_settings_read_in(&dir).unwrap().as_deref(), Some(ok));
+    for bad in [
+      "[1]", "nope", r#"{"enabled":"yes"}"#, r#"{"level":"admin"}"#, r#"{"pages":{"today":"on"}}"#,
+      r#"{"keyHash":"not hex!"}"#, r#"{"extra":1}"#, &format!(r#"{{"keySalt":"{}"}}"#, "a".repeat(129)),
+      &format!(r#"{{"v":"{}"}}"#, "a".repeat(MAX_AGENT_SETTINGS)),
+    ] {
+      assert!(agent_settings_write_in(&dir, bad).is_err(), "{bad}");
+    }
+    assert_eq!(agent_settings_read_in(&dir).unwrap().as_deref(), Some(ok));
   }
 }
