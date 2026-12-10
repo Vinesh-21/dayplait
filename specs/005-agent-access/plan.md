@@ -122,8 +122,9 @@ agent/                   # NEW, the host (zero dependencies, Node 18+)
 ├── cli.js               # `dayplait-agent <ability> '<json>'` with JSON output
 ├── guard.js             # key, level, page switches, restore point, activity, trash
 ├── registry.js          # abilities are registered here; feeds tools/list, CLI help, docs, coverage
+├── mermaid.js           # (slice 5) flowchart text to a diagram description
 └── abilities/           # today.js tasks.js doubts.js notes.js review.js canvas.js system.js
-scripts/build-agent.mjs  # NEW: bundles the sources the host loads into one file for the installer
+scripts/build-agent.mjs  # NEW: bundles the host and the sources it loads into one file (existing Vite/Rollup)
 src-tauri/src/
 ├── lib.rs               # new commands (data_stamp, agent_settings_*, agent_activity, agent_paths);
 │                        # `write_data_in` takes a lock file; path functions no longer need AppHandle

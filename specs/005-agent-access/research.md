@@ -148,6 +148,19 @@ values (after a copy and paste) are made unique with a number on read.
   open-app refresh need macOS or Windows. They run in CI and are tried by hand with a throwaway data
   folder before a release. Anything not tried is said so in the release notes (Principle IV).
 
+## R11. Notes and the host bundle
+
+**Decision**: abilities that touch notes call `note-editor/tree.mjs` (the note tree rules) and
+`note-editor/markdown.mjs` (`split`, `read`), which are plain ES modules that the existing tests already
+import under Node, and never `note-editor/schema.mjs` (it needs TipTap and a document). The host is
+built into one file, `dayplait-agent.mjs`, with the project's existing Vite (Rollup) so `marked` and these
+modules are inlined and the installer carries no `node_modules`. No new build dependency is added.
+`marked` is already listed in `THIRD-PARTY-NOTICES.md`.
+
+**Consequence**: note bodies stay plain Markdown, sub pages stay `::page[<id>]` markers, and the tree
+comes from `parent` plus those markers (Notes rules 1 and 3). A note ability that would break the tree
+(a cycle, a missing parent) is refused by `canMove` and the existing checks.
+
 ## R10. Open decisions
 
 | Decision | Recommendation | Needed by |
