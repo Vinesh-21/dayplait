@@ -616,6 +616,7 @@
     if (e.g !== undefined && !(typeof e.g === 'string' && SAFE_ID.test(e.g))) delete e.g;
     if (e.dk !== undefined && !(typeof e.dk === 'string' && SAFE_DK.test(e.dk))) delete e.dk;
     if (e.gn !== undefined) { if (e.g && typeof e.gn === 'string' && e.gn.trim()) e.gn = e.gn.slice(0, 80); else delete e.gn; }
+    if (e.gs !== undefined && !(e.g && e.gs === 'library')) delete e.gs;
     return e;
   }
   /* repair a board's elements and connectors in place */
@@ -682,7 +683,7 @@
   function tidyGroups(els) {
     var count = {};
     els.forEach(function (e) { if (e.g) count['~' + e.g] = (count['~' + e.g] || 0) + 1; });
-    return els.map(function (e) { if (!e.g || count['~' + e.g] > 1) return e; var c = Object.assign({}, e); delete c.g; delete c.gn; return c; });
+    return els.map(function (e) { if (!e.g || count['~' + e.g] > 1) return e; var c = Object.assign({}, e); delete c.g; delete c.gn; delete c.gs; return c; });
   }
   /* list is top first */
   function shift(list, picked, mode) {
@@ -723,7 +724,7 @@
     var placed = moving.map(function (e) {
       var g = into || (e.g && whole['~' + e.g] ? e.g : '');
       if ((e.g || '') === g) return e;
-      var c = Object.assign({}, e); delete c.g; delete c.gn;
+      var c = Object.assign({}, e); delete c.g; delete c.gn; delete c.gs;
       if (g) { c.g = g; var name = groupName(list, g); if (name) c.gn = name; }
       return c;
     });
@@ -812,7 +813,7 @@
     undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3', redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 000 12h3',
     menu: 'M4 7h16M4 12h16M4 17h16', more: 'M12 5.5v.01M12 12v.01M12 18.5v.01', library: 'M5 4h4v16H5zM11 4h4v16h-4zM17 6l3 .8-3.6 13.2-3-.8z',
     open: 'M4 7h6l2 2h8v10H4z', save: 'M12 4v10M8 10l4 4 4-4M5 19h14', image: 'M5 5h14v14H5zM8 15l3-4 3 3 2-2 3 3', help: 'M9.5 9.5a2.5 2.5 0 115 0c0 1.7-2.5 2-2.5 4M12 17.5v.01M12 3a9 9 0 100 18 9 9 0 000-18z',
-    trash: 'M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13', code: 'M9 7l-5 5 5 5M15 7l5 5-5 5M13.5 5l-3 14', plus: 'M12 5v14M5 12h14', grid: 'M4 4h16v16H4zM4 12h16M12 4v16', snap: 'M4 4h6v6H4zM14 14h6v6h-6zM10 10l4 4', fit: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', x: 'M6 6l12 12M18 6L6 18', check: 'M5 12l5 5 9-10', chev: 'M9 6l6 6-6 6', folder: 'M4 6h6l2 2h8v10H4z', folderopen: 'M4 18V6h6l2 2h8M4 18l3-8h14l-3 8z', edit: 'M4 20l4-1 11-11a2 2 0 00-3-3L5 16zM14 7l3 3', back: 'M15 5l-7 7 7 7', copy: 'M8 8h11v12H8zM5 16V4h11', file: 'M7 3h7l4 4v14H7z'
+    trash: 'M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13', code: 'M9 7l-5 5 5 5M15 7l5 5-5 5M13.5 5l-3 14', plus: 'M12 5v14M5 12h14', zin: 'M10.5 4a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM15.5 15.5L20 20M7.5 10.5h6M10.5 7.5v6', zout: 'M10.5 4a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM15.5 15.5L20 20M7.5 10.5h6', grid: 'M4 4h16v16H4zM4 12h16M12 4v16', snap: 'M4 4h6v6H4zM14 14h6v6h-6zM10 10l4 4', fit: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', x: 'M6 6l12 12M18 6L6 18', check: 'M5 12l5 5 9-10', chev: 'M9 6l6 6-6 6', folder: 'M4 6h6l2 2h8v10H4z', folderopen: 'M4 18V6h6l2 2h8M4 18l3-8h14l-3 8z', edit: 'M4 20l4-1 11-11a2 2 0 00-3-3L5 16zM14 7l3 3', back: 'M15 5l-7 7 7 7', copy: 'M8 8h11v12H8zM5 16V4h11', file: 'M7 3h7l4 4v14H7z'
   };
   var TOOLS = [
     ['hand', 'Hand: move the canvas', 'h', 0, 'H'], ['select', 'Selection', 'v', 1, 'V'], ['rect', 'Rectangle', 'r', 2, 'R'], ['diamond', 'Diamond', 'd', 3, 'D'], ['ellipse', 'Ellipse', 'o', 4, 'O'],
@@ -987,6 +988,7 @@
     this.menuBtn.innerHTML = '<button class="cv-b cv-icon-btn' + (this.menuKind === 'main' ? ' on' : '') + '" data-act="mainmenu" title="Menu" aria-label="Main menu" aria-haspopup="menu" aria-expanded="' + (this.menuKind === 'main') + '">' + ic('menu', 20) + '</button>';
     h += '<button class="cv-b' + (this.locked ? ' on' : '') + '" data-act="lock" title="Keep the selected tool active after drawing (Q)" aria-label="Keep tool active" aria-pressed="' + this.locked + '">' + ic(this.locked ? 'lock' : 'unlock') + '</button><span class="cv-sep"></span>';
     TOOLS.forEach(function (t) { h += '<button class="cv-b' + (self.tool === t[0] ? ' on' : '') + '" data-tool="' + t[0] + '" title="' + t[1] + ' — ' + t[4] + ' or ' + t[3] + '" aria-label="' + t[1] + '" aria-pressed="' + (self.tool === t[0]) + '">' + ic(t[0]) + '<sub>' + t[4] + '</sub></button>'; });
+    [['zoomout', 'Magnifier −: drag over an area to zoom out to it, or click to zoom out (Z, Alt flips)', 'Magnifier: zoom out from an area', 'zout'], ['zoomin', 'Magnifier +: drag over an area to zoom in to it, or click to zoom in (Z, Alt flips)', 'Magnifier: zoom in to an area', 'zin']].forEach(function (m) { h += '<button class="cv-b cv-b-sm' + (self.tool === m[0] ? ' on' : '') + '" data-tool="' + m[0] + '" title="' + m[1] + '" aria-label="' + m[2] + '" aria-pressed="' + (self.tool === m[0]) + '">' + ic(m[3], 18) + '<sub>Z</sub></button>'; });
     h += '<span class="cv-sep"></span><button class="cv-b' + (this.menuKind === 'more' ? ' on' : '') + '" data-act="more" title="More options" aria-label="More options" aria-haspopup="menu">' + ic('more') + '</button>';
     this.topBar.innerHTML = h;
     this.tr.innerHTML = '<button class="cv-primary" data-act="exportmenu" aria-haspopup="menu">Export</button><button class="cv-b cv-icon-btn' + (this.layersOpen ? ' on' : '') + '" data-act="layers" title="Layers: order, group and duplicate" aria-label="Layers" aria-pressed="' + !!this.layersOpen + '">' + ic('layers', 20) + '</button><button class="cv-b cv-icon-btn' + (this.libOpen ? ' on' : '') + '" data-act="library" title="Library: reuse shapes from .excalidrawlib files" aria-label="Library" aria-pressed="' + this.libOpen + '">' + ic('library', 20) + '</button>';
@@ -1028,7 +1030,7 @@
   };
   P.renderPanel = function () {
     var T = this.T, els = this.selEls(), tool = this.tool;
-    var drawing = tool !== 'select' && tool !== 'hand' && tool !== 'eraser';
+    var drawing = tool !== 'select' && tool !== 'hand' && tool !== 'eraser' && tool !== 'zoomin' && tool !== 'zoomout';
     if (!els.length && !drawing) { this.panel.hidden = true; return; }
     var self = this, isText = (els.length ? els.every(function (e) { return e.type === 'text'; }) : tool === 'text');
     var hasFill = els.length ? els.some(function (e) { return SHAPES[e.type]; }) : (tool === 'rect' || tool === 'ellipse' || tool === 'diamond' || tool === 'sticky');
@@ -1097,12 +1099,24 @@
   P.world = function (ev) { var r = this.svg.getBoundingClientRect(); return { x: (ev.clientX - r.left - this.px) / this.zoom, y: (ev.clientY - r.top - this.py) / this.zoom }; };
   P.screen = function (x, y) { return { x: x * this.zoom + this.px, y: y * this.zoom + this.py }; };
   P.sn = function (v) { return this.snapOn ? Math.round(v / GRID) * GRID : v; };
+  /* how fast zooming goes: 1 is the usual speed; kept on this computer */
+  P.zoomSens = function () { var v = window.WD && window.WD.pref ? window.WD.pref('wd-cv-zoom-sens', 1, 0.25, 3) : 1; return typeof v === 'number' && isFinite(v) ? clamp(v, 0.25, 3) : 1; };
+  P.zoomStep = function (dir) { var f = 1 + 0.2 * this.zoomSens(); return dir > 0 ? this.zoom * f : this.zoom / f; };
   P.setZoom = function (z, cx, cy) {
     z = clamp(z, 0.1, 4);
     var r = this.svg.getBoundingClientRect();
     if (cx === undefined) { cx = r.width / 2; cy = r.height / 2; }
     var wx = (cx - this.px) / this.zoom, wy = (cy - this.py) / this.zoom;
     this.zoom = z; this.px = cx - wx * z; this.py = cy - wy * z;
+    this.updateBg(); this.refreshBars(); this.draw();
+  };
+  /* the magnifier: the dragged box (board units) fills the view, or, zooming out, the view shrinks into the box */
+  P.zoomToArea = function (x0, y0, x1, y1, out) {
+    var r = this.svg.getBoundingClientRect(), w = Math.max(Math.abs(x1 - x0), 1), h = Math.max(Math.abs(y1 - y0), 1);
+    var z = out ? this.zoom * Math.min(w * this.zoom / r.width, h * this.zoom / r.height) : Math.min(r.width / w, r.height / h) * 0.96;
+    z = clamp(z, 0.1, 4);
+    var cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    this.zoom = z; this.px = r.width / 2 - cx * z; this.py = r.height / 2 - cy * z;
     this.updateBg(); this.refreshBars(); this.draw();
   };
   P.fit = function (onlySel) {
@@ -1134,11 +1148,12 @@
   };
   P.paint = function () {
     if (!this.board) return;
+    if (this.editing && this.editing.size) this.editing.size();
     settle(this.board.els);
     var z = this.zoom, sc = this.sceneSvg(this.board.els, this.board.links, this.editing && this.editing.id), ov = '';
     var sels = this.selEls();
     var inGroup = {}, gdone = {};
-    sels.forEach(function (e) { if (e.g) { var all = this.board.els.filter(function (x) { return x.g === e.g; }); if (all.every(function (x) { return this.sel.indexOf(x.id) >= 0; }, this)) { inGroup[e.id] = 1; if (!gdone[e.g]) { gdone[e.g] = 1; var gb = union(all); ov += '<rect x="' + f(gb.x - 7) + '" y="' + f(gb.y - 7) + '" width="' + f(gb.w + 14) + '" height="' + f(gb.h + 14) + '" rx="' + f(4 / z) + '" fill="none" stroke="' + ACCENT + '" stroke-width="' + f(1.4 / z) + '" stroke-dasharray="' + f(7 / z) + ' ' + f(4 / z) + '"/>'; } } } }, this);
+    sels.forEach(function (e) { if (e.g) { var all = this.board.els.filter(function (x) { return x.g === e.g; }); if (all.every(function (x) { return this.sel.indexOf(x.id) >= 0; }, this)) { inGroup[e.id] = 1; if (!gdone[e.g]) { gdone[e.g] = 1; var gb = union(all); ov += '<rect x="' + f(gb.x - 7) + '" y="' + f(gb.y - 7) + '" width="' + f(gb.w + 14) + '" height="' + f(gb.h + 14) + '" rx="' + f(4 / z) + '" fill="none" stroke="' + ACCENT + '" stroke-width="' + f(1.4 / z) + '" stroke-dasharray="' + (all[0].gs === 'library' ? f(2 / z) + ' ' + f(3 / z) : f(7 / z) + ' ' + f(4 / z)) + '"/>'; } } } }, this);
     sels.forEach(function (e) { if (inGroup[e.id]) return; var b = bb(e); ov += '<rect x="' + f(b.x - 4) + '" y="' + f(b.y - 4) + '" width="' + f(b.w + 8) + '" height="' + f(b.h + 8) + '" fill="none" stroke="' + ACCENT + '" stroke-width="' + f(1 / z) + '" stroke-dasharray="' + f(4 / z) + ' ' + f(3 / z) + '"/>'; });
     var hs = this.handles();
     hs.forEach(function (hd) { ov += hd.round ? '<circle cx="' + f(hd.x) + '" cy="' + f(hd.y) + '" r="' + f(5 / z) + '" fill="' + (hd.bend ? ACCENT : '#fff') + '" stroke="' + ACCENT + '" stroke-width="' + f(1.5 / z) + '"/>' : '<rect x="' + f(hd.x - 4 / z) + '" y="' + f(hd.y - 4 / z) + '" width="' + f(8 / z) + '" height="' + f(8 / z) + '" rx="' + f(1.5 / z) + '" fill="#fff" stroke="' + ACCENT + '" stroke-width="' + f(1.5 / z) + '"/>'; });
@@ -1151,8 +1166,9 @@
       if (hold.u !== undefined) { var at = pinPoint(t, hold); ov += '<circle class="cv-pin" cx="' + f(at[0]) + '" cy="' + f(at[1]) + '" r="' + f(6 / z) + '" fill="' + ACCENT + '"/>'; }
     }, this);
     if (d && d.kind === 'marquee' && d.moved) { ov += '<rect x="' + f(Math.min(d.x0, d.x1)) + '" y="' + f(Math.min(d.y0, d.y1)) + '" width="' + f(Math.abs(d.x1 - d.x0)) + '" height="' + f(Math.abs(d.y1 - d.y0)) + '" fill="' + ACCENT + '" fill-opacity="0.08" stroke="' + ACCENT + '" stroke-width="' + f(1 / z) + '"/>'; }
+    if (d && d.kind === 'zoomrect' && d.moved) { ov += '<rect x="' + f(Math.min(d.x0, d.x1)) + '" y="' + f(Math.min(d.y0, d.y1)) + '" width="' + f(Math.abs(d.x1 - d.x0)) + '" height="' + f(Math.abs(d.y1 - d.y0)) + '" fill="' + ACCENT + '" fill-opacity="0.10" stroke="' + ACCENT + '" stroke-width="' + f(1.5 / z) + '" stroke-dasharray="' + f(6 / z) + ' ' + f(4 / z) + '"/>'; }
     this.svg.innerHTML = sc.defs + '<g transform="translate(' + f(this.px) + ' ' + f(this.py) + ') scale(' + z + ')">' + sc.body + ov + '</g>';
-    var cur = this.space || this.tool === 'hand' ? (d && d.kind === 'pan' ? 'grabbing' : 'grab') : this.tool === 'select' ? 'default' : this.tool === 'eraser' ? 'cell' : 'crosshair';
+    var cur = this.space || this.tool === 'hand' ? (d && d.kind === 'pan' ? 'grabbing' : 'grab') : this.tool === 'select' ? 'default' : this.tool === 'eraser' ? 'cell' : this.tool === 'zoomin' ? (this.altDown ? 'zoom-out' : 'zoom-in') : this.tool === 'zoomout' ? (this.altDown ? 'zoom-in' : 'zoom-out') : 'crosshair';
     this.svg.style.cursor = cur;
     this.updateOverlays();
     this.renderLayers();
@@ -1289,8 +1305,12 @@
     var ed = this.editing = { id: e.id, el: ta, isNew: !!(this.pendingNew === e.id), before: this.cur(), original: e.text || '', keep: JSON.parse(JSON.stringify(e)) };
     this.root.appendChild(ta);
     function sizeIt() {
-      /* found by its id each time: the board may arrive afresh while this is open */
-      var el = self.find(ed.id) || e, b = bb(el), sc = self.screen(b.x, b.y);
+      /* found by its id each time: the board may arrive afresh while this is open. The zoom is read each time
+         too, so the box follows every zoom and pan (it used to keep the zoom it started with). */
+      var el = self.find(ed.id) || e, b = bb(el), sc = self.screen(b.x, b.y), z = self.zoom;
+      ta.style.font = (s.fsz * z) + 'px ' + s.font;
+      ta.style.padding = (e.type === 'sticky' ? 12 * z : isShape ? 0 : 2 * z) + 'px';
+      if (isShape) { ta.style.width = Math.max(b.w * z, 40) + 'px'; ta.style.height = Math.max(b.h * z, 24) + 'px'; }
       if (!onLine) { ta.style.left = sc.x + 'px'; ta.style.top = sc.y + 'px'; }
       if (el.type === 'text') {
         el.text = ta.value; self.fitText(el);
@@ -1311,6 +1331,7 @@
     ta.addEventListener('keydown', function (ev) { ev.stopPropagation(); if (ev.key === 'Escape') { self.commitEdit(); } else if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) { self.commitEdit(); } });
     ta.addEventListener('blur', function () { self.commitEdit(); });
     ta.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });
+    ta.addEventListener('wheel', function (ev) { self.onWheel(ev); }, { passive: false });
     setTimeout(function () { ta.focus(); ta.select(); }, 0);
     this.draw();
   };
@@ -1395,13 +1416,13 @@
   P.group = function () {
     var els = this.selEls(); if (els.length < 2) { this.toast('Select two or more elements to group them.'); return; }
     if (els.every(function (e) { return e.g && e.g === els[0].g; })) { this.toast('These elements are already grouped.'); return; }
-    this.snap(); var g = 'g' + uid(); els.forEach(function (e) { e.g = g; delete e.gn; });
+    this.snap(); var g = 'g' + uid(); els.forEach(function (e) { e.g = g; delete e.gn; delete e.gs; });
     this.board.els = arrange(tidyGroups(this.board.els));
     this.changed(); this.toast('Grouped ' + els.length + ' elements. Ctrl+Shift+G ungroups.');
   };
   P.ungroup = function () {
     var els = this.selEls().filter(function (e) { return e.g; }); if (!els.length) { this.toast('Nothing selected is grouped.'); return; }
-    this.snap(); els.forEach(function (e) { delete e.g; delete e.gn; });
+    this.snap(); els.forEach(function (e) { delete e.g; delete e.gn; delete e.gs; });
     this.board.els = arrange(tidyGroups(this.board.els));
     this.changed(); this.toast('Ungrouped');
   };
@@ -1489,6 +1510,11 @@
     this.lastDown = { t: now, x: ev.clientX, y: ev.clientY };
     if (ev.button === 0 && tool === 'select' && ld && now - ld.t < 350 && Math.hypot(ev.clientX - ld.x, ev.clientY - ld.y) < 6) { this.lastDown = null; this.onDbl(ev); return; }
     if (ev.button === 1 || this.space || tool === 'hand') { this.drag = { kind: 'pan', sx: ev.clientX, sy: ev.clientY, ox: this.px, oy: this.py }; this.draw(); return; }
+    if (tool === 'zoomin' || tool === 'zoomout') {
+      if (ev.button !== 0) return;
+      this.drag = { kind: 'zoomrect', x0: p.x, y0: p.y, x1: p.x, y1: p.y, sx: ev.clientX, sy: ev.clientY, moved: false, out: (tool === 'zoomout') !== !!ev.altKey };
+      return;
+    }
     if (tool === 'select') {
       var hd = this.handleAt(p);
       if (hd) {
@@ -1545,6 +1571,7 @@
     var d = this.drag; if (!d) return;
     var p = this.world(ev);
     if (d.kind === 'pan') { this.px = d.ox + ev.clientX - d.sx; this.py = d.oy + ev.clientY - d.sy; this.updateBg(); this.draw(); return; }
+    if (d.kind === 'zoomrect') { d.x1 = p.x; d.y1 = p.y; if (Math.hypot(ev.clientX - d.sx, ev.clientY - d.sy) > 5) d.moved = true; if (d.moved) this.draw(); return; }
     if (d.kind === 'erase') { this.eraseAt(p); return; }
     if (d.kind === 'marquee') {
       d.x1 = p.x; d.y1 = p.y; if (Math.abs(p.x - d.x0) + Math.abs(p.y - d.y0) > 3 / this.zoom) d.moved = true;
@@ -1653,6 +1680,12 @@
     try { this.svg.releasePointerCapture(ev.pointerId); } catch (e) {}
     var p = this.world(ev);
     if (d.kind === 'pan') { this.draw(); return; }
+    if (d.kind === 'zoomrect') {
+      var rr = this.svg.getBoundingClientRect();
+      if (d.moved && Math.abs(d.x1 - d.x0) * this.zoom > 8 && Math.abs(d.y1 - d.y0) * this.zoom > 8) this.zoomToArea(d.x0, d.y0, d.x1, d.y1, d.out);
+      else this.setZoom(this.zoomStep(d.out ? -1 : 1), ev.clientX - rr.left, ev.clientY - rr.top);
+      return;
+    }
     if (d.kind === 'marquee') { this.renderPanel(); this.draw(); return; }
     if (d.kind === 'move') {
       if (d.moved) { this.changed(); }
@@ -1710,7 +1743,7 @@
   P.onWheel = function (ev) {
     ev.preventDefault();
     var r = this.svg.getBoundingClientRect();
-    if (ev.ctrlKey || ev.metaKey) { this.setZoom(this.zoom * Math.exp(-ev.deltaY * 0.01), ev.clientX - r.left, ev.clientY - r.top); }
+    if (ev.ctrlKey || ev.metaKey) { this.setZoom(this.zoom * Math.exp(-ev.deltaY * 0.01 * this.zoomSens()), ev.clientX - r.left, ev.clientY - r.top); }
     else { this.px -= ev.shiftKey && !ev.deltaX ? ev.deltaY : ev.deltaX; this.py -= ev.shiftKey && !ev.deltaX ? 0 : ev.deltaY; this.updateBg(); this.draw(); }
   };
 
@@ -1740,13 +1773,13 @@
       if (lk === 'g') { ev.preventDefault(); if (ev.shiftKey) this.ungroup(); else this.group(); return; }
       if (lk === 'd') { ev.preventDefault(); if (this.sel.length) { this.snap(); this.dupSel(); this.changed(); } return; }
       if (k === ']' || k === '[' || k === '}' || k === '{') { ev.preventDefault(); this.layer(k === ']' ? 'forward' : k === '[' ? 'backward' : k === '}' ? 'front' : 'back'); return; }
-      if (k === '=' || k === '+') { ev.preventDefault(); this.setZoom(this.zoom * 1.2); return; }
-      if (k === '-') { ev.preventDefault(); this.setZoom(this.zoom / 1.2); return; }
+      if (k === '=' || k === '+') { ev.preventDefault(); this.setZoom(this.zoomStep(1)); return; }
+      if (k === '-') { ev.preventDefault(); this.setZoom(this.zoomStep(-1)); return; }
       if (k === '0') { ev.preventDefault(); this.setZoom(1); return; }
       if (k === "'") { ev.preventDefault(); this.grid = !this.grid; this.updateBg(); this.refreshBars(); return; }
       return;
     }
-    if (k === 'Escape') { if (this.drag) { var dr = this.drag; this.drag = null; if (dr.moved && dr.kind !== 'pan' && dr.kind !== 'marquee') this.changed(); } if (this.tool !== 'select') this.setTool('select'); else { this.select([]); } this.closeMenus(); return; }
+    if (k === 'Escape') { if (this.drag) { var dr = this.drag; this.drag = null; if (dr.moved && dr.kind !== 'pan' && dr.kind !== 'marquee' && dr.kind !== 'zoomrect') this.changed(); } if (this.tool !== 'select') this.setTool('select'); else { this.select([]); } this.closeMenus(); return; }
     if (k === 'Delete' || k === 'Backspace') { if (this.sel.length) { ev.preventDefault(); this.deleteSel(); } return; }
     if (k === 'Enter') { var one = this.selEls(); if (one.length === 1 && one[0].type !== 'pen') { ev.preventDefault(); this.startEdit(one[0]); } return; }
     if (k.indexOf('Arrow') === 0 && this.sel.length) {
@@ -1761,6 +1794,7 @@
     if (ev.shiftKey && (k === '@' || k === '2')) { ev.preventDefault(); this.fit(true); return; }
     if (k === '?') { this.showHelp(); return; }
     if (lk === 'q') { this.locked = !this.locked; this.refreshBars(); return; }
+    if (lk === 'z' && !ev.ctrlKey && !ev.metaKey) { this.setTool(this.tool === 'zoomin' ? 'zoomout' : 'zoomin'); return; }
     for (var i = 0; i < TOOLS.length; i++) if (TOOLS[i][2] === lk || String(TOOLS[i][3]) === k) { this.setTool(TOOLS[i][0]); return; }
   };
   P.onKeyUp = function (ev) { if (ev.key === ' ' && this.space) { this.space = false; this.draw(); } };
@@ -1783,6 +1817,7 @@
     h += '<hr><h5>Preferences</h5><div class="cv-seg"><button class="cv-op' + (!T.dark ? ' on' : '') + '" data-act="theme" data-v="light">Light</button><button class="cv-op' + (T.dark ? ' on' : '') + '" data-act="theme" data-v="dark">Dark</button></div>';
     h += '<h5>Canvas background</h5><div class="cv-sws">' + BGS[T.dark ? 'dark' : 'light'].map(function (c, i) { return '<button class="cv-sw' + (self.bgIdx === i ? ' on' : '') + '" data-act="bgcolor" data-v="' + i + '" data-bg="' + c + '" aria-label="Canvas background ' + (i + 1) + '"></button>'; }).join('') + '</div>';
     h += mi('grid', 'grid', 'Show grid', "Ctrl+'", { on: this.grid }) + mi('snap', 'snap', 'Snap to grid', '', { on: this.snapOn });
+    h += '<hr><h5>Zoom sensitivity</h5><div class="cv-sens"><input type="range" data-act="zoomsens" min="0.25" max="3" step="0.25" value="' + this.zoomSens() + '" aria-label="Zoom sensitivity" aria-valuetext="' + this.zoomSens() + ' times"><output>' + this.zoomSens() + '×</output><button class="cv-op" data-act="zoomsensreset" title="Back to the usual speed">Reset</button></div>';
     this.openMenu('main', 'cv-main', h);
   };
 
@@ -1838,9 +1873,36 @@
       /* leaving a name box keeps what was typed */
       d.addEventListener('focusout', function (ev) { if (ev.target.classList.contains('cv-rename')) self.finishRename(true); });
       this.root.appendChild(d); this.boardsEl = d; this.thisSig = this.listSig = ''; this.renaming = null;
+      this.addGrip(d, 'r', 'boards', 280, 'Resize boards panel');
       this.renderBoards();
     }
     this.buildBars();
+  };
+  /* a drag handle on the inner edge of a side panel: wider than usual up to a limit, kept on this computer, a key does the same */
+  P.addGrip = function (panel, edge, key, usual, label) {
+    var self = this, name = 'wd-cv-' + key + '-w', pref = window.WD && window.WD.pref, setPref = window.WD && window.WD.setPref;
+    function limit() { return Math.max(usual, Math.min(520, Math.floor(self.root.clientWidth * 0.6))); }
+    function clampW(w) { return Math.max(usual, Math.min(limit(), Math.round(w))); }
+    var width = clampW(pref ? pref(name, usual, usual, 520) : usual);
+    var g = document.createElement('div'); g.className = 'cv-grip cv-grip-' + edge; g.setAttribute('role', 'separator'); g.setAttribute('aria-orientation', 'vertical'); g.tabIndex = 0; g.setAttribute('aria-label', label);
+    function apply(w, keep) {
+      width = clampW(w); panel.style.width = width + 'px';
+      g.setAttribute('aria-valuemin', usual); g.setAttribute('aria-valuemax', limit()); g.setAttribute('aria-valuenow', width);
+      if (keep && setPref) setPref(name, width);
+    }
+    var drag = null;
+    g.addEventListener('pointerdown', function (ev) { if (ev.button > 0) return; ev.preventDefault(); ev.stopPropagation(); try { g.setPointerCapture(ev.pointerId); } catch (e) {} drag = { x: ev.clientX, w: width }; g.classList.add('on'); });
+    g.addEventListener('pointermove', function (ev) { if (drag) apply(drag.w + (edge === 'r' ? ev.clientX - drag.x : drag.x - ev.clientX), false); });
+    function end(ev) { if (!drag) return; drag = null; g.classList.remove('on'); try { g.releasePointerCapture(ev.pointerId); } catch (e) {} apply(width, true); }
+    g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
+    g.addEventListener('dblclick', function () { apply(usual, true); });
+    g.addEventListener('keydown', function (ev) {
+      var k = ev.key, grow = edge === 'r' ? 'ArrowRight' : 'ArrowLeft', shrink = edge === 'r' ? 'ArrowLeft' : 'ArrowRight';
+      if (k !== grow && k !== shrink && k !== 'Home' && k !== 'End' && k !== 'Enter') return;
+      ev.preventDefault(); ev.stopPropagation();
+      apply(k === grow ? width + 16 : k === shrink ? width - 16 : k === 'End' ? limit() : usual, true);
+    });
+    panel.appendChild(g); apply(width, false);
   };
   P.toggleBoards = function (open) {
     if (open === undefined) open = !this.boardsOpen;
@@ -1882,7 +1944,7 @@
     /* every board, by collection, then the templates. Names are edited where they are shown. */
     var open = el.querySelector('.cv-rename');
     if (renaming && open && open.getAttribute('data-kind') === renaming.kind && open.getAttribute('data-id') === renaming.id) return;
-    var listSig = JSON.stringify([boards, colls, tpls, this.collClosed, renaming]);
+    var listSig = JSON.stringify([boards, colls, tpls, this.collClosed, renaming, window.WD && window.WD.pref ? window.WD.pref('wd-cv-tpl-open', false) : false]);
     if (listSig === this.listSig) return;
     this.listSig = listSig;
     function nameBox(kind, id, value, label) { return '<input type="text" class="cv-rename" data-kind="' + kind + '" data-id="' + esc(id) + '" value="' + esc(value) + '" placeholder="' + label + '" aria-label="' + label + '">'; }
@@ -1907,8 +1969,11 @@
       if (open) { inside.forEach(function (b) { h += boardRow(b, true); }); if (!inside.length) h += '<p class="cv-muted cv-indent">Empty. Drag a board here.</p>'; }
       h += '</div>';
     });
-    h += '<hr><h5>Templates</h5><p class="cv-muted cv-bd-note">Choose one to start a new board from it.</p>';
-    tpls.forEach(function (t, i) { h += '<div class="cv-r"><button class="cv-mi" data-act="tpl" data-id="' + i + '"><span class="cv-grow">' + esc(t.name) + '</span><span class="cv-key">' + esc(t.tag) + '</span></button>' + (t.canDelete ? iconButton('deltpl', 'x', 'Delete template ' + t.name, i) : '') + '</div>'; });
+    var tplOpen = window.WD && window.WD.pref ? window.WD.pref('wd-cv-tpl-open', false) === true : false;
+    h += '<hr><button class="cv-mi cv-tpl-head" data-act="tpltoggle" aria-expanded="' + tplOpen + '" aria-controls="cv-tpl-list"><span class="cv-grow"><b>Templates (' + tpls.length + ')</b></span><span class="cv-key">' + (tplOpen ? 'Hide' : 'Show') + '</span></button>';
+    if (tplOpen) h += '<div id="cv-tpl-list"><p class="cv-muted cv-bd-note">Choose one to start a new board from it.</p>';
+    if (tplOpen) tpls.forEach(function (t, i) { h += '<div class="cv-r"><button class="cv-mi" data-act="tpl" data-id="' + i + '"><span class="cv-grow">' + esc(t.name) + '</span><span class="cv-key">' + esc(t.tag) + '</span></button>' + (t.canDelete ? iconButton('deltpl', 'x', 'Delete template ' + t.name, i) : '') + '</div>'; });
+    if (tplOpen) h += '</div>';
     var body = el.querySelector('.cv-side-body'), keep = body.scrollTop;
     redraw(el.querySelector('.cv-bd-list'), h);
     body.scrollTop = keep;
@@ -2146,6 +2211,7 @@
       d.addEventListener('pointerdown', function (ev) { self.layersDown(ev); });
       d.addEventListener('focusout', function (ev) { if (ev.target.classList.contains('cv-rename')) self.finishGroupName(true); });
       this.root.appendChild(d); this.layersEl = d; this.lySig = ''; this.lySel = '';
+      this.addGrip(d, 'l', 'layers', 300, 'Resize layers panel');
       this.renderLayers();
     }
     this.buildBars();
@@ -2188,9 +2254,9 @@
       /* numbered from the bottom, so a new group on top does not renumber the others */
       var number = 'Group ' + (groups - groupNo++), label = groupName(n.items, n.g) || number, open = !self.lyClosed[n.g], on = n.items.every(function (e) { return sel.indexOf(e.id) >= 0; });
       self.lyLabels[n.g] = label;
-      return '<div class="cv-ly-row cv-ly-group" data-group="' + esc(n.g) + '"><button class="cv-x" data-act="layertoggle" data-id="' + esc(n.g) + '" aria-expanded="' + open + '" aria-label="' + (open ? 'Collapse ' : 'Expand ') + esc(label) + '"><span class="cv-chev">' + ic('chev', 14) + '</span></button>' +
+      return '<div class="cv-ly-row cv-ly-group' + (n.items[0].gs === 'library' ? ' cv-ly-lib' : '') + '" data-group="' + esc(n.g) + '"><button class="cv-x" data-act="layertoggle" data-id="' + esc(n.g) + '" aria-expanded="' + open + '" aria-label="' + (open ? 'Collapse ' : 'Expand ') + esc(label) + '"><span class="cv-chev">' + ic('chev', 14) + '</span></button>' +
         (renaming === n.g ? '<input type="text" class="cv-rename" data-id="' + esc(n.g) + '" value="' + esc(label) + '" maxlength="80" aria-label="Group name">'
-          : '<button class="cv-mi' + (on ? ' on' : '') + '" data-act="layergroup" data-id="' + esc(n.g) + '" aria-pressed="' + on + '" title="' + (only(n.g) ? 'Click to rename' : 'Select the group. Click again to rename') + '">' + ic('folder', 16) + '<span class="cv-grow">' + esc(label) + '</span>' + (only(n.g) ? '<span class="cv-pencil">' + ic('edit', 14) + '</span>' : '') + '<span class="cv-key">' + n.items.length + '</span></button>') + '</div>' +
+          : '<button class="cv-mi' + (on ? ' on' : '') + '" data-act="layergroup" data-id="' + esc(n.g) + '" aria-pressed="' + on + '" title="' + (only(n.g) ? 'Click to rename' : 'Select the group. Click again to rename') + '">' + ic('folder', 16) + '<span class="cv-grow">' + esc(label) + '</span>' + (n.items[0].gs === 'library' ? '<span class="cv-badge-lib">Library</span>' : '') + (only(n.g) ? '<span class="cv-pencil">' + ic('edit', 14) + '</span>' : '') + '<span class="cv-key">' + n.items.length + '</span></button>') + '</div>' +
         (open ? n.items.map(function (e) { return row(e, true); }).join('') : '');
     }).join('');
     if (!els.length) h = '<p class="cv-muted">Nothing on this board yet. Draw a shape and it appears here.</p>';
@@ -2297,7 +2363,7 @@
     var rows = [['Tools', 'H hand · V select · R rectangle · D diamond · O ellipse · A arrow · L line · P draw · T text · S sticky note · E eraser (or the numbers 0–9)'],
       ['Draw', 'Drag on the canvas. Hold <kbd>Shift</kbd> for a square, a circle or a straight angle'], ['Bend', 'Select an arrow or line and drag the filled dot in its middle to curve it; drag it back to straighten'],
       ['Edit text', 'Double-click a shape, line, arrow or empty space, or select one and press <kbd>Enter</kbd>'], ['Connect', 'Draw or drag the tip of a line or arrow onto an object. Near its edge the tip stays on that spot; further inside it faces the other end. Attached tips follow when the object moves. Hold <kbd>Shift</kbd>, <kbd>Ctrl</kbd> or <kbd>Cmd</kbd> not to attach; drag the line itself to detach it'], ['Arrowheads', 'Under Edges, choose one end or both'], ['Code block', 'Press <kbd>C</kbd> and drag. Double-click to edit. If the code is longer than the block, use <b>More…</b> to read all of it in a popup'], ['Move', 'Drag. <kbd>Alt</kbd>+drag duplicates. Arrow keys nudge, <kbd>Shift</kbd> nudges more'],
-      ['Pan', 'Hold <kbd>Space</kbd> and drag, use the hand tool, or scroll'], ['Zoom', '<kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + scroll or pinch · <kbd>Ctrl +</kbd> <kbd>Ctrl -</kbd> <kbd>Ctrl 0</kbd>'],
+      ['Pan', 'Hold <kbd>Space</kbd> and drag, use the hand tool, or scroll'], ['Zoom', '<kbd>Z</kbd> magnifier (press again to switch between + and −): drag a box to zoom to it, <kbd>Alt</kbd> flips · <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + scroll or pinch · <kbd>Ctrl +</kbd> <kbd>Ctrl -</kbd> <kbd>Ctrl 0</kbd>'],
       ['Fit', '<kbd>Shift 1</kbd> everything · <kbd>Shift 2</kbd> selection'], ['Select', 'Click, <kbd>Shift</kbd>-click, drag a box, <kbd>Ctrl A</kbd> for all'],
       ['Edit', '<kbd>Ctrl C</kbd> <kbd>X</kbd> <kbd>V</kbd> · <kbd>Ctrl D</kbd> duplicate · <kbd>Del</kbd> delete · <kbd>Ctrl Z</kbd> undo'], ['Groups', '<kbd>Ctrl G</kbd> group · <kbd>Ctrl Shift G</kbd> ungroup. Clicking one member selects the whole group; <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+click picks a single element'], ['Layers', '<kbd>Ctrl ]</kbd> forward · <kbd>Ctrl [</kbd> backward · add <kbd>Shift</kbd> for front / back'],
       ['Boards', 'The button beside the menu opens the panel. Click the open board’s name to rename it (or press <kbd>F2</kbd>). Drag a board onto a collection to move it, or press <kbd>Alt</kbd> and the up or down arrow'], ['Images', 'Paste a copied image or image file, drop one on the board, or use Open file. One at a time, including SVG. Drag a corner to resize; hold <kbd>Shift</kbd> to stretch'], ['Resize text', 'Select the text and drag a handle'], ['Export', 'Export saves the whole drawing, or choose <b>an area</b> and drag a box around what you want'], ['Layers panel', 'The layers button at the top right lists everything on the board, front first. Click to select, drag to reorder or into a group; click a selected group (or press <kbd>F2</kbd>) to rename it; <kbd>Alt</kbd> and the up or down arrow also moves a layer'], ['Library', 'Drop a <b>.excalidrawlib</b> file on the window, or open the Library and choose Import. Free libraries: libraries.excalidraw.com'], ['Other', '<kbd>Q</kbd> keep tool active']];
@@ -2449,6 +2515,7 @@
       var d = document.createElement('aside'); d.className = 'cv-side'; d.setAttribute('aria-label', 'Library');
       d.innerHTML = '<div class="cv-side-head"><strong>Library</strong><button class="cv-op" data-act="libimport" title="Import .excalidrawlib files">Import…</button><button class="cv-b" data-act="library" aria-label="Close library">' + ic('x') + '</button></div><input class="cv-side-search" type="search" data-act="libsearch" placeholder="Search library" aria-label="Search library"><div class="cv-side-body"></div>';
       this.root.appendChild(d); this.libEl = d; this.libQ = ''; this.loadLibraries();
+      this.addGrip(d, 'l', 'library', 300, 'Resize library panel');
     }
     this.buildBars();
   };
@@ -2492,12 +2559,20 @@
     }
     body.innerHTML = h; body.scrollTop = keep;
   };
-  P.insertConverted = function (src, cx, cy) {
+  P.insertConverted = function (src, cx, cy, name) {
     var conv = fromExcalidraw(src);
     if (!conv.els.length) { this.toast(conv.skipped ? 'Nothing to insert: images and frames are not supported.' : 'That item is empty.'); return; }
     var r = this.svg.getBoundingClientRect();
     if (cx === undefined) { cx = (r.width / 2 - this.px) / this.zoom; cy = (r.height / 2 - this.py) / this.zoom; }
     placeAt(conv.els, cx, cy);
+    /* a library item with several parts is placed as one group, named after the item and numbered when it is placed again */
+    if (name && conv.els.length > 1) {
+      var base = String(name).trim().slice(0, 70) || 'Library item', used = {};
+      this.board.els.forEach(function (e) { if (e.gn) used[e.gn] = 1; });
+      var n = 1, gname = base; while (used[gname]) { n++; gname = base + ' ' + n; }
+      var gid = 'g' + uid();
+      conv.els.forEach(function (e) { e.g = gid; e.gn = gname.slice(0, 80); e.gs = 'library'; });
+    }
     this.snap(); var self = this; conv.els.forEach(function (e) { self.board.els.push(e); });
     this.tool = 'select'; this.sel = conv.els.map(function (e) { return e.id; });
     this.changed(); this.root.focus({ preventScroll: true });
@@ -2521,7 +2596,7 @@
     els.forEach(function (e) { self.board.els.push(e); }); links.forEach(function (l) { self.board.links.push(l); });
     this.sel = els.map(function (e) { return e.id; }); this.changed(); this.toast('Inserted ' + els.length + ' element(s)');
   };
-  P.insertLibItem = function (li, ii, cx, cy) { var lib = this.libs && this.libs[li], it = lib && lib.items[ii]; if (it) this.insertConverted(it.elements, cx, cy); };
+  P.insertLibItem = function (li, ii, cx, cy) { var lib = this.libs && this.libs[li], it = lib && lib.items[ii]; if (it) this.insertConverted(it.elements, cx, cy, it.name || (lib && lib.name) || 'Library item'); };
   P.handleFiles = function (files, at) {
     var self = this, list = Array.prototype.slice.call(files || []), W = window.WD;
     if (!list.length) return;
@@ -2560,6 +2635,16 @@
     this.svg.addEventListener('pointerup', function (e) { self.onUp(e); });
     this.svg.addEventListener('pointercancel', function (e) { self.onUp(e); });
     this.svg.addEventListener('wheel', function (e) { self.onWheel(e); }, { passive: false });
+    /* the zoom buttons must not take focus from a text box being typed in: that would finish the edit */
+    this.root.addEventListener('mousedown', function (ev) { if (self.editing && ev.target.closest && ev.target.closest('[data-act="zoomin"],[data-act="zoomout"],[data-act="zoomreset"],[data-act="tzoomin"],[data-act="tzoomout"]')) ev.preventDefault(); });
+    this.root.addEventListener('input', function (ev) {
+      var t = ev.target;
+      if (!t || !t.matches || !t.matches('[data-act="zoomsens"]')) return;
+      var v = clamp(parseFloat(t.value) || 1, 0.25, 3);
+      if (window.WD && window.WD.setPref) window.WD.setPref('wd-cv-zoom-sens', v);
+      t.setAttribute('aria-valuetext', v + ' times');
+      var o = t.parentNode.querySelector('output'); if (o) o.textContent = v + '×';
+    });
     this.svg.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     this.root.addEventListener('click', function (ev) {
       var b = ev.target.closest('[data-tool],[data-act]'); if (!b || !self.root.contains(b)) return;
@@ -2602,7 +2687,9 @@
         case 'bgcolor': self.bgIdx = parseInt(v, 10) || 0; try { window.localStorage.setItem('wd-canvas-bg', String(self.bgIdx)); } catch (e) {} self.T.bg = self.bgColor(self.T.dark); self.updateBg(); self.draw(); self.mainMenu(); self.mainMenu(); break;
         case 'fitsel': self.fit(true); break;
         case 'lock': self.locked = !self.locked; self.refreshBars(); if (self.menuKind === 'more') { self.menuKind = ''; self.moreMenu(); } break;
-        case 'zoomin': self.setZoom(self.zoom * 1.2); break; case 'zoomout': self.setZoom(self.zoom / 1.2); break; case 'zoomreset': self.setZoom(1); break;
+        case 'zoomin': case 'tzoomin': self.setZoom(self.zoomStep(1)); break; case 'zoomout': case 'tzoomout': self.setZoom(self.zoomStep(-1)); break; case 'zoomreset': self.setZoom(1); break;
+        case 'tpltoggle': { var wo = window.WD && window.WD.pref ? window.WD.pref('wd-cv-tpl-open', false) === true : false; if (window.WD && window.WD.setPref) window.WD.setPref('wd-cv-tpl-open', !wo); self.renderBoards(); break; }
+        case 'zoomsensreset': if (window.WD && window.WD.setPref) window.WD.setPref('wd-cv-zoom-sens', 1); self.menuKind = ''; self.mainMenu(); break;
         case 'undo': self.undo(); break; case 'redo': self.redo(); break;
         case 'grid': self.grid = !self.grid; self.updateBg(); self.refreshBars(); if (self.menuKind === 'more') { self.menuKind = ''; self.moreMenu(); } else if (self.menuKind === 'main') { self.menuKind = ''; self.mainMenu(); } break;
         case 'snap': self.snapOn = !self.snapOn; self.refreshBars(); self.toast(self.snapOn ? 'Snap to grid on' : 'Snap to grid off'); if (self.menuKind === 'more') { self.menuKind = ''; self.moreMenu(); } else if (self.menuKind === 'main') { self.menuKind = ''; self.mainMenu(); } break;

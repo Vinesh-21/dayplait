@@ -121,6 +121,7 @@ fn handle(cmd: &str, req: &Value, data_dir: Option<&Path>) -> Result<Value, Stri
     "save_backup" => {
       Ok(json!(save_backup_in(&data_folder(data_dir)?, text(req, "label")?, text(req, "text")?)?))
     }
+    "list_libraries" => Ok(val(&list_libraries_in(&data_folder(data_dir)?)?)),
     "list_backups" => Ok(val(&list_backups_in(&data_folder(data_dir)?)?)),
     "read_backup" => Ok(json!(read_backup_in(&data_folder(data_dir)?, text(req, "name")?)?)),
     "read_image" => Ok(json!(b64_encode(&read_image_in(&data_folder(data_dir)?, text(req, "name")?)?))),
@@ -192,6 +193,17 @@ mod tests {
     // and one it has seen is
     let fresh = ask(&d, json!({ "id": 5, "cmd": "write_data", "json": r#"{"rev":"b"}"#, "accept": ["a"], "day": "2026-12-10" }));
     assert_eq!(fresh["ok"]["written"], true);
+  }
+
+  #[test]
+  fn the_host_can_list_the_persons_libraries_and_nothing_else() {
+    let d = dir("libs");
+    assert_eq!(ask(&d, json!({ "id": 1, "cmd": "list_libraries" }))["ok"], json!([]));
+    fs::create_dir_all(d.join("Libraries")).unwrap();
+    fs::write(d.join("Libraries/mine.excalidrawlib"), "{}").unwrap();
+    fs::write(d.join("Libraries/notes.txt"), "skip").unwrap();
+    let r = ask(&d, json!({ "id": 2, "cmd": "list_libraries" }));
+    assert_eq!(r["ok"], json!([{ "name": "mine", "text": "{}" }]));
   }
 
   #[test]

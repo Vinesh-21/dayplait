@@ -21,7 +21,7 @@ function sameHash(a, b) {
 /** What agent-access.json says, read fresh each time. Anything wrong means access is off. */
 async function readSettings(invoke) {
   let text;
-  try { text = await invoke('agent_settings_read'); } catch (e) { throw new Refusal('Dayplait could not read its agent settings, so agent access is off.', 'Open Dayplait, go to Settings and check Agent access.'); }
+  try { text = await invoke('agent_settings_read'); } catch (e) { throw new Refusal('Dayplait could not read its agent settings, so agent access is off.', 'Open Dayplait, go to Settings and check Agent access.' + (e && e.message ? ' Dayplait said: ' + String(e.message).slice(0, 200) : '')); }
   if (text === null || text === undefined) throw new Refusal('Agent access is off.', 'Turn it on in Dayplait, Settings.');
   let s;
   try { s = JSON.parse(text); } catch (e) { s = null; }

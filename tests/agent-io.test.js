@@ -11,7 +11,9 @@ const { agentSettings, data } = require('./helpers');
 
 const root = path.join(__dirname, '..');
 const exeName = process.platform === 'win32' ? 'dayplait.exe' : 'dayplait';
-const app = process.env.DAYPLAIT_APP || ['release', 'debug'].map((m) => path.join(root, 'src-tauri', 'target', m, exeName)).find((p) => fs.existsSync(p));
+/* the newest build wins: an older release build has no --io mode and made this test hang */
+const built = ['release', 'debug'].map((m) => path.join(root, 'src-tauri', 'target', m, exeName)).filter((p) => fs.existsSync(p)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
+const app = process.env.DAYPLAIT_APP || built[0];
 const missing = !app && !process.env.CI ? 'the desktop program is not built here' : false;
 if (!app && process.env.CI) throw new Error('The desktop program was not built, so the --io check cannot run.');
 

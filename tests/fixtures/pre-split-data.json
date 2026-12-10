@@ -1,0 +1,99 @@
+{
+ "collections": [
+  {
+   "id": "cn",
+   "name": "Notes only"
+  },
+  {
+   "id": "cb",
+   "name": "Boards only"
+  },
+  {
+   "id": "cm",
+   "name": "Mixed"
+  },
+  {
+   "id": "ce",
+   "name": "Empty"
+  },
+  {
+   "id": "agent-diagrams",
+   "name": "Agent diagrams"
+  }
+ ],
+ "notes": [
+  {
+   "id": "n1",
+   "title": "n1",
+   "tags": [],
+   "task": "",
+   "tasks": [],
+   "parent": "",
+   "collection": "cn",
+   "pinned": false,
+   "body": "",
+   "createdAt": "2026-01-01T00:00:00.000Z",
+   "updatedAt": "2026-01-01T00:00:00.000Z"
+  },
+  {
+   "id": "n2",
+   "title": "n2",
+   "tags": [],
+   "task": "",
+   "tasks": [],
+   "parent": "",
+   "collection": "cm",
+   "pinned": false,
+   "body": "",
+   "createdAt": "2026-01-01T00:00:00.000Z",
+   "updatedAt": "2026-01-01T00:00:00.000Z"
+  },
+  {
+   "id": "n3",
+   "title": "n3",
+   "tags": [],
+   "task": "",
+   "tasks": [],
+   "parent": "",
+   "collection": "",
+   "pinned": false,
+   "body": "",
+   "createdAt": "2026-01-01T00:00:00.000Z",
+   "updatedAt": "2026-01-01T00:00:00.000Z"
+  }
+ ],
+ "boards": [
+  {
+   "id": "b1",
+   "name": "b1",
+   "task": "",
+   "collection": "cb",
+   "els": [],
+   "links": []
+  },
+  {
+   "id": "b2",
+   "name": "b2",
+   "task": "",
+   "collection": "cm",
+   "els": [],
+   "links": []
+  },
+  {
+   "id": "b3",
+   "name": "b3",
+   "task": "",
+   "collection": "agent-diagrams",
+   "els": [],
+   "links": []
+  },
+  {
+   "id": "b4",
+   "name": "b4",
+   "task": "",
+   "collection": "",
+   "els": [],
+   "links": []
+  }
+ ]
+}

@@ -5,18 +5,32 @@ const { DATE, isDay, link, clip, limitOf } = require('../util');
 const STATUSES = ['todo', 'in-progress', 'blocked', 'done'];
 
 const progress = (t) => { const subs = t.subs || []; return { done: subs.filter((s) => s.done).length, total: subs.length }; };
+/* Effort and Impact: the person's own judgement of how much work and how much it matters. Low and High, or none to clear. */
+const RATE = { type: 'string', enum: ['low', 'high', 'none'] };
+const GROUPS = ['quick-wins', 'major-projects', 'fill-ins', 'thankless-tasks', 'unrated'];
+const MEANING = 'Effort High means more than about half a day of work; Impact High means it clearly moves something that matters this week. These are the person\'s judgement and they can change them in the app.';
+const ratingOut = (WD, t) => { const g = WD.PRIORITY.find((x) => x.id === WD.priorityGroup(t)); return { effort: WD.rating(t.effort), impact: WD.rating(t.impact), group: g ? g.agent : 'unrated' }; };
+function setRatings(WD, t, input) {
+  if (input.effort === undefined && input.impact === undefined) return;
+  const pick = (v, now) => (v === undefined ? now : v === 'none' ? '' : v);
+  WD.setRatings(t, pick(input.effort, t.effort), pick(input.impact, t.impact));
+}
 const dueOf = (t) => (t.dateMode === 'range' ? t.end || t.start : t.dateMode === 'single' ? t.date : '') || '';
 
 registry.register({
   name: 'tasks_list', page: 'tasks', access: 'read',
-  description: 'List tasks, newest numbers last. Filter by status, by due date, to the overdue ones, or by words in the title or description.',
-  input: { properties: { status: { type: 'string', enum: STATUSES }, dueBefore: { type: 'string', pattern: DATE }, overdue: { type: 'boolean' }, search: { type: 'string', maxLength: 200 }, limit: { type: 'integer', minimum: 1, maximum: 200 } } },
+  description: 'List tasks, newest numbers last. Filter by status, by due date, to the overdue ones, by words in the title or description, or by priority group: quick-wins (low effort, high impact), major-projects (high, high), fill-ins (low, low), thankless-tasks (high effort, low impact) or unrated (open tasks missing either rating, so you know what to rate). With group set, finished tasks are left out. Each task shows effort, impact and group. Example job: "rate my open tasks and tell me which are Quick Wins" - list group unrated, rate each with task_update, then list quick-wins. ' + MEANING,
+  input: { properties: { group: { type: 'string', enum: GROUPS }, status: { type: 'string', enum: STATUSES }, dueBefore: { type: 'string', pattern: DATE }, overdue: { type: 'boolean' }, search: { type: 'string', maxLength: 200 }, limit: { type: 'integer', minimum: 1, maximum: 200 } } },
   async handler(input, api) {
     if (input.dueBefore !== undefined && !isDay(input.dueBefore)) throw new Error('dueBefore must be a real day written YYYY-MM-DD.');
     return api.read((d, WD) => {
       const words = String(input.search || '').toLowerCase().split(/\s+/).filter(Boolean);
       let rows = d.tasks.filter((t) => {
         if (input.status && t.status !== input.status) return false;
+        if (input.group) {
+          if (t.status === 'done') return false;
+          if (ratingOut(WD, t).group !== input.group) return false;
+        }
         const dates = WD.taskDates(t);
         if (input.overdue && dates.state !== 'overdue') return false;
         if (input.dueBefore && !(dueOf(t) && dueOf(t) < input.dueBefore)) return false;
@@ -26,7 +40,7 @@ registry.register({
       const total = rows.length, limit = limitOf(input.limit, 50, 200);
       rows = rows.slice(0, limit).map((t) => {
         const dates = WD.taskDates(t);
-        return { id: t.id, title: t.title, status: t.status, statusLabel: WD.STATUS_LABEL[t.status], due: dueOf(t), dates: dates.text, dateState: dates.label, subtasks: progress(t) };
+        return { id: t.id, title: t.title, status: t.status, statusLabel: WD.STATUS_LABEL[t.status], due: dueOf(t), dates: dates.text, dateState: dates.label, subtasks: progress(t), unplanned: t.unplanned === true, ...ratingOut(WD, t) };
       });
       return { total, shown: rows.length, tasks: rows, message: total ? '' : 'No task matches.' };
     });
@@ -43,7 +57,7 @@ registry.register({
       if (!t) throw new Error(`There is no task ${input.id}. Use tasks_list to see them.`);
       const dates = WD.taskDates(t), s = api.settings;
       return {
-        id: t.id, title: t.title, description: t.desc || '', status: t.status, statusLabel: WD.STATUS_LABEL[t.status], link: t.link || '',
+        id: t.id, title: t.title, description: t.desc || '', status: t.status, statusLabel: WD.STATUS_LABEL[t.status], link: t.link || '', ...ratingOut(WD, t),
         dates: { text: dates.text, state: dates.label, mode: t.dateMode || 'none', date: t.date || '', start: t.start || '', end: t.end || '' },
         subtasks: (t.subs || []).map((q) => ({ id: q.id, text: q.text, done: !!q.done })), progress: progress(t),
         log: (t.logs || []).map((g) => ({ id: g.id, at: g.at, tag: g.tag || '', text: g.text })),
@@ -76,15 +90,16 @@ function setDates(t, input) {
 
 registry.register({
   name: 'task_create', page: 'tasks', access: 'write',
-  description: 'Create a task. It gets the next number (TASK-n) and starts as To do. A due date, or a start and end, can be given.',
-  input: { properties: Object.assign({ title: str(200), description: str(5000), link: str(500) }, DATES), required: ['title'] },
+  description: 'Create a task. It gets the next number (TASK-n) and starts as To do. A due date, or a start and end, can be given. effort and impact can be low or high (none leaves them unset). ' + MEANING,
+  input: { properties: Object.assign({ title: str(200), description: str(5000), link: str(500), effort: RATE, impact: RATE }, DATES), required: ['title'] },
   async handler(input, api) {
     const out = await api.write((d, WD) => {
       const t = WD.addTask(d, text(input.title, 'The title'));
       if (input.description) t.desc = input.description;
       if (input.link) t.link = input.link;
       setDates(t, input);
-      return { result: { id: t.id, title: t.title, status: t.status }, summary: `Created ${t.id} "${clip(t.title, 60)}"`, ids: [t.id] };
+      setRatings(WD, t, input);
+      return { result: { id: t.id, title: t.title, status: t.status, ...ratingOut(WD, t) }, summary: `Created ${t.id} "${clip(t.title, 60)}"`, ids: [t.id] };
     });
     return out.result;
   },
@@ -92,16 +107,17 @@ registry.register({
 
 registry.register({
   name: 'task_update', page: 'tasks', access: 'write',
-  description: "Change a task's title, description, link or dates. Use task_set_status to change its status.",
-  input: { properties: Object.assign({ id: TASK, title: str(200), description: str(5000), link: str(500) }, DATES), required: ['id'] },
+  description: "Change a task's title, description, link, dates, effort or impact. effort and impact can be low, high, or none to clear; one left out stays as it is. Use task_set_status to change its status. " + MEANING,
+  input: { properties: Object.assign({ id: TASK, title: str(200), description: str(5000), link: str(500), effort: RATE, impact: RATE }, DATES), required: ['id'] },
   async handler(input, api) {
-    const out = await api.write((d) => {
+    const out = await api.write((d, WD) => {
       const t = findTask(d, input.id);
       if (input.title !== undefined) t.title = text(input.title, 'The title');
       if (input.description !== undefined) t.desc = input.description;
       if (input.link !== undefined) t.link = input.link;
       setDates(t, input);
-      return { result: { id: t.id, title: t.title }, summary: `Updated ${t.id}`, ids: [t.id] };
+      setRatings(WD, t, input);
+      return { result: { id: t.id, title: t.title, ...ratingOut(WD, t) }, summary: `Updated ${t.id}`, ids: [t.id] };
     });
     return out.result;
   },

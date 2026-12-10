@@ -24,7 +24,7 @@
 .cv-boards-btn { top: 12px; left: 60px; padding: 0; }
 .cv-b.cv-boards-toggle { width: 40px; height: 40px; gap: 7px; border-radius: 10px; }
 .cv-boards-name, .cv-boards-chev { display: none; }
-.cv-labels .cv-b.cv-boards-toggle { width: auto; max-width: 150px; padding: 0 10px; }
+.cv-labels .cv-b.cv-boards-toggle { width: auto; max-width: 130px; padding: 0 10px; }
 .cv-labels .cv-boards-name { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 500; }
 .cv-labels .cv-boards-chev { display: inline-flex; flex: 0 0 auto; opacity: .6; }
 .cv-top { top: 12px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 380px); overflow-x: auto; scrollbar-width: none; }
@@ -289,3 +289,16 @@
 /* a board an agent drew: a small labelled mark, readable in light and dark and on a narrow screen */
 .cv-agent { display: inline-block; flex: 0 0 auto; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--cv-accent-soft); color: var(--cv-accent-ink); font-size: 11px; line-height: 16px; font-weight: 600; white-space: nowrap; }
 .cv-bd-note .cv-agent { margin-left: 0; font-size: 12px; line-height: 18px; }
+.cv-menu .cv-sens { display: flex; align-items: center; gap: 8px; padding: 4px 10px 8px; }
+.cv-menu .cv-sens input[type=range] { flex: 1 1 auto; min-width: 0; min-height: 44px; }
+.cv-menu .cv-sens output { min-width: 34px; font-size: 13px; text-align: right; }
+.cv-badge-lib { font-size: 11px; padding: 1px 6px; border: 1px dashed currentColor; border-radius: 8px; margin-right: 4px; white-space: nowrap; }
+.cv-ly-lib .cv-mi { border-left: 2px dotted currentColor; }
+.cv-island .cv-b.cv-b-sm { width: 34px; }
+
+.cv-grip { position: absolute; top: 0; bottom: 0; width: 10px; cursor: col-resize; touch-action: none; z-index: 2; display: flex; justify-content: center; }
+.cv-grip-r { right: -5px; } .cv-grip-l { left: -5px; }
+.cv-grip::after { content: ""; width: 2px; height: 100%; background: transparent; border-radius: 2px; }
+.cv-grip:hover::after, .cv-grip:focus-visible::after, .cv-grip.on::after { background: var(--cv-accent); opacity: .6; }
+.cv-grip:focus-visible { outline: 2px solid var(--cv-accent); outline-offset: -2px; }
+@media (max-width: 859px) { .cv-grip { display: none; } }

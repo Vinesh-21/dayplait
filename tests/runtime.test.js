@@ -122,7 +122,8 @@ test('the review shows what was written in each day log', () => {
   const d = { tasks: [], doubts: [], notes: [], plan: [], dayLogs: { '2026-01-06': 'Traced the retry loop.', '2026-01-07': '   ' } };
   const WD = { load: () => d, isDark: () => false, theme: () => ({}), nav: () => [], captureVals: () => ({}), onChange() {}, todayKey: () => '2026-01-07', weekStart: () => '2026-01-05',
     weekStats: () => { const keys = ['2026-01-05', '2026-01-06', '2026-01-07']; return { keys, days: keys.map((key) => ({ key, items: [], done: 0, moved: 0 })), total: 0, done: 0, unplanned: 0, reasons: {} }; },
-    fmtDay: (k) => k, dayKey: () => '2026-01-01', addDays: (k) => k };
+    fmtDay: (k) => k, dayKey: () => '2026-01-01', addDays: (k) => k,
+    doneInWeek: () => ({ none: 0 }), priorityGroup: () => '', rating: () => '', PRIORITY: [] };
   const context = vm.createContext({ WD, window: {}, setTimeout() {}, DCLogic: class { constructor(props) { this.props = props; } setState() {} forceUpdate() {} } });
   const script = [...source('Day.dc.html').matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((s) => s.includes('class Component'));
   const days = vm.runInContext(script + '\nnew Component({})', context).renderVals().days;

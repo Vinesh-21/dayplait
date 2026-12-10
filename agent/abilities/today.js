@@ -44,13 +44,13 @@ registry.register({
 
 registry.register({
   name: 'plan_unplanned_add', page: 'today', access: 'write',
-  description: 'Add something that came up and was not planned, with the reason it came up (for example Urgent, Meeting, Helping someone).',
+  description: 'Add something that came up and was not planned, with the reason it came up (for example Urgent, Meeting, Helping someone). It is also added to the Tasks list, tagged Unplanned; the result gives its task number.',
   input: { properties: { title: str(200), reason: str(80), date: { type: 'string', pattern: DATE } }, required: ['title'] },
   async handler(input, api) {
     const out = await api.write((d, WD) => {
       const title = noText(input.title, 'The title');
       const p = WD.addUnplanned(d, title, input.reason, dayOrToday(WD, input.date));
-      return { result: { id: p.id, date: p.date, title: p.title, reason: p.reason }, summary: `Added unplanned "${clip(title, 60)}"`, ids: [p.id] };
+      return { result: { id: p.id, date: p.date, title: p.title, reason: p.reason, task: p.task }, summary: `Added unplanned "${clip(title, 60)}" (also in Tasks as ${p.task}, tagged Unplanned)`, ids: [p.id, p.task] };
     });
     return out.result;
   },

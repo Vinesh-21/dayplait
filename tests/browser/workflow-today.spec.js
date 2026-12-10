@@ -96,3 +96,38 @@ test('on a desktop window each plan row keeps its title, tag and buttons on one 
     expect(Math.abs(mid(move) - mid(title))).toBeLessThan(24);
   }
 });
+
+test('adding urgent work on Today also puts it in Tasks, tagged Unplanned, once', async ({ app, page }) => {
+  await open(app, page, plan([]));
+  await page.getByLabel('What came up').fill('Fix login');
+  await page.getByLabel('Reason').selectOption('Urgent');
+  await page.getByRole('button', { name: 'Add unplanned' }).click();
+  await expect.poll(() => app.saved().tasks.filter((t) => t.title === 'Fix login').length).toBe(1);
+  const t = app.saved().tasks.find((x) => x.title === 'Fix login');
+  expect(t.unplanned).toBe(true);
+  expect(app.saved().plan.find((p) => p.title === 'Fix login').task).toBe(t.id);
+  await app.open('Task.dc.html');
+  await expect(page.getByRole('group', { name: /^Fix login,/ }).getByText('Unplanned', { exact: true })).toHaveCount(1);
+});
+
+// Spec 007: the "Add to today" picker puts Quick Wins first and names each group
+const picker = (page) => page.locator('section').filter({ has: page.getByRole('heading', { name: 'Add to today' }) });
+const pickTitles = (page) => picker(page).locator('button').evaluateAll((l) => l.map((b) => (b.querySelector('span') || {}).textContent || '').filter((t) => /^(Zed|Task|Alpha|Beta|Gamma|Delta|Epsilon|Plain)/.test(t)));
+const rated = (n, title, effort, impact) => task(n, { title, effort, impact });
+
+test('the picker lists Quick Wins, Major Projects, Fill Ins, Thankless Tasks, then unrated, keeping the earlier order inside a group', async ({ app, page }) => {
+  const tasks = [rated(101, 'Plain one'), rated(102, 'Delta', 'high', 'low'), rated(103, 'Beta', 'high', 'high'), rated(104, 'Alpha', 'low', 'high'), rated(105, 'Gamma', 'low', 'low'), rated(106, 'Epsilon', 'low', 'high'), rated(107, 'Plain two', 'high')];
+  await open(app, page, plan([], { tasks }));
+  await expect.poll(() => pickTitles(page)).toEqual(['Alpha', 'Epsilon', 'Beta', 'Gamma', 'Delta', 'Plain one', 'Plain two']);
+  await expect(picker(page).getByRole('button', { name: /Alpha/ }).getByText('Quick Wins')).toBeVisible();
+  await expect(picker(page).getByRole('button', { name: /Delta/ }).getByText('Thankless Tasks')).toBeVisible();
+  await expect(picker(page).getByRole('button', { name: /Plain one/ }).getByText(/Wins|Projects|Fill|Thankless/)).toHaveCount(0);
+  await picker(page).getByRole('button', { name: /Alpha/ }).click();
+  await expect.poll(() => order(app)).toContain('Alpha');
+});
+
+test('with no ratings the picker keeps the order it had', async ({ app, page }) => {
+  const tasks = [task(101, { title: 'Zed' }), task(102, { title: 'Task b' }), task(103, { title: 'Task c' })];
+  await open(app, page, plan([], { tasks }));
+  await expect.poll(() => pickTitles(page)).toEqual(['Zed', 'Task b', 'Task c']);
+});

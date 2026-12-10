@@ -164,3 +164,11 @@ test('a copy of a named part gets a new name; unnamed parts stay unnamed', () =>
   assert.notEqual(a.dk, 'api');
   assert.equal(b.dk, undefined);
 });
+
+test('a library group keeps its mark only while it is a group; ungrouped parts lose it', () => {
+  const { cleanEl } = c;
+  const base = { id: 'a', type: 'rect', x: 0, y: 0, w: 10, h: 10 };
+  assert.equal(cleanEl(Object.assign({}, base, { g: 'g1', gn: 'Server', gs: 'library' })).gs, 'library');
+  assert.equal(cleanEl(Object.assign({}, base, { gs: 'library' })).gs, undefined);
+  assert.equal(cleanEl(Object.assign({}, base, { g: 'g1', gs: 'other' })).gs, undefined);
+});

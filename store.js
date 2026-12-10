@@ -38,7 +38,7 @@
 
   /* A new install starts empty: no sample tasks, notes or boards. */
   function makeSeed() {
-    return { v: 2, dark: null, dayLogs: {}, reviewSample: true, sampleRemoved: true, tasks: [], plan: [], doubts: [], notes: [], templates: [], boards: [], collections: [] };
+    return { v: 2, dark: null, dayLogs: {}, reviewSample: true, sampleRemoved: true, tasks: [], plan: [], doubts: [], notes: [], templates: [], boards: [], collections: [], boardCollections: [], collSplit: 1, urgentBackfill: 1 };
   }
 
   /* One-time removal of the sample data older versions created. An item is removed only if its id AND text still match the sample, so anything you added or edited stays. */
@@ -67,8 +67,52 @@
   }
 
   /* ---------- repairing data (imports, hand edits, older versions) ---------- */
-  var LISTS = ['tasks', 'plan', 'doubts', 'notes', 'boards', 'templates', 'collections'];
+  var LISTS = ['tasks', 'plan', 'doubts', 'notes', 'boards', 'templates', 'collections', 'boardCollections'];
   var STATUSES = ['todo', 'in-progress', 'blocked', 'done'];
+  /* Effort and Impact: the word low or high, any letter case and spaces; anything else is no rating */
+  function rating(v) { if (typeof v !== 'string') return ''; v = v.trim().toLowerCase(); return v === 'low' || v === 'high' ? v : ''; }
+  /* the action priority groups, in the order they are listed; the group of a task comes only from its two ratings */
+  var PRIORITY = [
+    { id: 'quick', label: 'Quick Wins', effort: 'low', impact: 'high', agent: 'quick-wins', pill: '#b8d8f8', tint: '#e4f1fd', tintDark: '#1e2a36' },
+    { id: 'major', label: 'Major Projects', effort: 'high', impact: 'high', agent: 'major-projects', pill: '#b8ecc8', tint: '#e4f8ea', tintDark: '#1d2d24' },
+    { id: 'fill', label: 'Fill Ins', effort: 'low', impact: 'low', agent: 'fill-ins', pill: '#f5eca0', tint: '#fbf7d0', tintDark: '#2e2c1a' },
+    { id: 'thankless', label: 'Thankless Tasks', effort: 'high', impact: 'low', agent: 'thankless-tasks', pill: '#f8c0d4', tint: '#fce4ee', tintDark: '#33222a' }
+  ];
+  /* 'quick', 'major', 'fill', 'thankless', or '' when either rating is missing */
+  function priorityGroup(t) {
+    var e = rating(t && t.effort), i = rating(t && t.impact);
+    if (!e || !i) return '';
+    for (var k = 0; k < PRIORITY.length; k++) if (PRIORITY[k].effort === e && PRIORITY[k].impact === i) return PRIORITY[k].id;
+    return '';
+  }
+  /* sets both ratings (anything that is not low or high clears it); true when something changed */
+  function setRatings(t, effort, impact) {
+    var changed = false;
+    [['effort', effort], ['impact', impact]].forEach(function (p) {
+      var v = rating(p[1]);
+      if (v) { if (t[p[0]] !== v) { t[p[0]] = v; changed = true; } }
+      else if (t[p[0]] !== undefined) { delete t[p[0]]; changed = true; }
+    });
+    return changed;
+  }
+  /* how many of these tasks are in each group; none = no group */
+  function groupCounts(tasks) {
+    var c = { quick: 0, major: 0, fill: 0, thankless: 0, none: 0 };
+    (tasks || []).forEach(function (t) { c[priorityGroup(t) || 'none']++; });
+    return c;
+  }
+  /* tasks that are Done now and whose newest Done entry in their own log falls in the week starting on weekStartKey, by group */
+  function doneInWeek(d, weekStartKey) {
+    var last = addDays(weekStartKey, 6), out = [];
+    (d.tasks || []).forEach(function (t) {
+      if (t.status !== 'done') return;
+      var g = (t.logs || []).filter(function (l) { return l && l.tag === 'Done'; })[0];
+      if (!g) return;
+      var day = dayKey(new Date(g.at));
+      if (day >= weekStartKey && day <= last) out.push(t);
+    });
+    return groupCounts(out);
+  }
   function isObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
   function str(v) { return typeof v === 'string' ? v : typeof v === 'number' && isFinite(v) ? String(v) : ''; }
   function objs(v) { return Array.isArray(v) ? v.filter(isObj) : []; }
@@ -108,6 +152,9 @@
       if (!taskNumber(x.id) || seenTask[x.id]) { d.taskSeq = maxTaskNumber(d) + 1; x.id = 'TASK-' + d.taskSeq; }
       seenTask[x.id] = 1;
       x.title = str(x.title); x.desc = str(x.desc); x.link = str(x.link);
+      if (x.unplanned !== undefined) x.unplanned = x.unplanned === true;
+      if (x.reason !== undefined) x.reason = str(x.reason);
+      ['effort', 'impact'].forEach(function (k) { if (x[k] !== undefined) { var v = rating(x[k]); if (v) x[k] = v; else delete x[k]; } });
       if (STATUSES.indexOf(x.status) < 0) x.status = 'todo';
       x.createdAt = when(x.createdAt, now);
       if (x.dateMode !== 'single' && x.dateMode !== 'range') x.dateMode = 'none';
@@ -131,6 +178,7 @@
       b.links = Array.isArray(b.links) ? b.links.filter(function (l) { return Array.isArray(l) && l.length >= 2; }) : [];
     });
     d.collections.forEach(function (c) { c.name = str(c.name); });
+    d.boardCollections.forEach(function (c) { c.name = str(c.name); });
     uniqueIds(d.plan, function () { return uid('p'); });
     uniqueIds(d.doubts, function () { return uid('d'); });
     uniqueIds(d.notes, function () { return uid('n'); });
@@ -228,7 +276,7 @@
       told.push('its number or id was taken, so it has a new one (' + item.id + ')');
     }
     if (nameKey && list.some(function (x) { return x[nameKey] === item[nameKey]; })) { item[nameKey] = item[nameKey] + ' (restored)'; told.push('its name was taken, so " (restored)" was added'); }
-    if (t.kind === 'board' && item.collection && !d.collections.some(function (c) { return c.id === item.collection; })) item.collection = '';
+    if (t.kind === 'board' && item.collection && !d.boardCollections.some(function (c) { return c.id === item.collection; })) item.collection = '';
     list.push(item);
     if (t.kind === 'task') {
       var r = t.refs || {};
@@ -251,11 +299,44 @@
   /* the collection that holds diagrams an agent draws; its id never changes, so it is made once */
   var AGENT_COLLECTION = 'agent-diagrams';
   function agentCollection(d) {
-    var found = d.collections.filter(function (c) { return c.id === AGENT_COLLECTION; })[0];
+    var found = d.boardCollections.filter(function (c) { return c.id === AGENT_COLLECTION; })[0];
     if (found) return found;
     found = { id: AGENT_COLLECTION, name: 'Agent diagrams' };
-    d.collections.push(found);
+    d.boardCollections.push(found);
     return found;
+  }
+
+  /* Notes and Canvas used to share one list of collections. Split once, by what each holds: boards only goes
+     to Canvas, notes only (or nothing) stays on Notes, both appears on both pages. Ids do not change, so
+     no note or board has to be rewritten. */
+  function splitCollections(d) {
+    if (d.collSplit === 1) return;
+    var usedN = {}, usedB = {}, keep = [], boards = d.boardCollections, have = {};
+    d.notes.forEach(function (n) { if (typeof n.collection === 'string' && n.collection) usedN[n.collection] = 1; });
+    d.boards.forEach(function (b) { if (typeof b.collection === 'string' && b.collection) usedB[b.collection] = 1; });
+    boards.forEach(function (c) { have[c.id] = 1; });
+    d.collections.forEach(function (c) {
+      var n = usedN[c.id], b = usedB[c.id] || c.id === AGENT_COLLECTION;
+      if (b && !n) { if (!have[c.id]) { boards.push(c); have[c.id] = 1; } return; }
+      keep.push(c);
+      if (b && !have[c.id]) { boards.push({ id: c.id, name: c.name }); have[c.id] = 1; }
+    });
+    d.collections = keep;
+    d.collSplit = 1;
+  }
+  /* Urgent work added before tasks existed for it gets one task, once. Marked done when the item was. */
+  function backfillUrgent(d) {
+    if (d.urgentBackfill === 1) return;
+    d.urgentBackfill = 1;
+    var byTask = {}; d.tasks.forEach(function (t) { byTask[t.id] = t; });
+    d.plan.map(function (p, i) { return { p: p, i: i }; }).filter(function (x) { return x.p.unplanned === true && !x.p.carried; })
+      .sort(function (a, b) { return a.p.date < b.p.date ? -1 : a.p.date > b.p.date ? 1 : a.i - b.i; })
+      .forEach(function (x) {
+        var p = x.p;
+        if (p.task) { if (byTask[p.task]) byTask[p.task].unplanned = true; return; }
+        var t = { id: nextTaskId(d), title: p.title, status: p.done ? 'done' : 'todo', link: '', desc: '', dateMode: 'none', createdAt: new Date(p.date + 'T12:00:00').toISOString(), logs: [], unplanned: true, reason: str(p.reason) || 'Unplanned' };
+        d.tasks.push(t); p.task = t.id;
+      });
   }
 
   var rolledOn = '';
@@ -295,11 +376,15 @@
     repair(d);
     d.boards.forEach(function (b) { if (typeof b.collection !== 'string') b.collection = ''; if (typeof b.task !== 'string') b.task = ''; b.origin = b.origin === 'agent' ? 'agent' : ''; });
     cleanTrash(d);
-    var cids = {}; d.collections = d.collections.filter(function (c) { if (c.id) cids[c.id] = 1; return c.id; });
-    d.boards.forEach(function (b) { if (b.collection && !cids[b.collection]) b.collection = ''; });
+    splitCollections(d);
+    var cids = {}, bids = {};
+    d.collections = d.collections.filter(function (c) { if (c.id) cids[c.id] = 1; return c.id; });
+    d.boardCollections = d.boardCollections.filter(function (c) { if (c.id) bids[c.id] = 1; return c.id; });
+    d.boards.forEach(function (b) { if (b.collection && !bids[b.collection]) b.collection = ''; });
     d.notes.forEach(function (n) { if (typeof n.collection !== 'string' || (n.collection && !cids[n.collection])) n.collection = ''; });
     repairTree(d.notes);
     cleanSample(d);
+    backfillUrgent(d);
     carryOver(d, tk);
     rolledOn = tk;
     return d;
@@ -389,8 +474,20 @@
     return preserveThenAdopt(other, 'conflict');
   }
 
+  /* A file written before collections were split is kept as it was, once, before this app first changes it. */
+  function needsSplitCopy(res) {
+    var f = res && res.exists && res.data;
+    return !!(f && isObj(f) && f.collSplit !== 1 && Array.isArray(f.collections) && f.collections.length && sync.splitCopy !== ident(f));
+  }
   /* decide what to do with the file that was just read */
   function apply(res) {
+    if (desktopB() && needsSplitCopy(res)) {
+      var rev = ident(res.data);
+      return keepCopy(res.data, 'pre-collection-split').then(function () { sync.splitCopy = rev; saveSync(); return applyFile(res); });
+    }
+    return applyFile(res);
+  }
+  function applyFile(res) {
     if (!res.exists) {
       if (!mem.rev) { mem.rev = newRev(); mem.savedAt = Date.now(); }
       cacheWrite(); sync.base = null; sync.sent = []; sync.pending = true; ready = true;
@@ -842,7 +939,12 @@
   }
   /* ---------- adding things: one place for the pages, the quick capture and agents ---------- */
   function addPlanItem(d, task, day) { var p = { id: uid('p'), title: task.title, task: task.id, done: false, date: day || todayKey() }; d.plan.push(p); return p; }
-  function addUnplanned(d, title, reason, day) { var p = { id: uid('p'), title: title, task: '', done: false, date: day || todayKey(), unplanned: true, reason: String(reason || '').trim() || 'Unplanned' }; d.plan.push(p); return p; }
+  /* Urgent work is one task (so it is in the Tasks list, tagged Unplanned) and one plan item for the day. */
+  function addUnplanned(d, title, reason, day) {
+    var why = String(reason || '').trim() || 'Unplanned', t = addTask(d, title);
+    t.unplanned = true; t.reason = why;
+    var p = { id: uid('p'), title: title, task: t.id, done: false, date: day || todayKey(), unplanned: true, reason: why }; d.plan.push(p); return p;
+  }
   function addTask(d, title) { var t = { id: nextTaskId(d), title: title, status: 'todo', link: '', desc: '', dateMode: 'none', createdAt: new Date().toISOString(), logs: [] }; d.tasks.push(t); return t; }
   function addDoubt(d, text, task, learning, askedTo) { var x = { id: uid('d'), text: text, task: task || '', learning: !!learning, askedTo: askedTo || [], status: 'open', answer: '', askedAt: new Date().toISOString() }; d.doubts.unshift(x); return x; }
   function answerDoubt(x, answer) { x.status = 'answered'; x.answer = String(answer || '').trim(); x.answeredAt = new Date().toISOString(); return x; }
@@ -1475,16 +1577,45 @@
   };
 
   /* toast(message, action): `action` is { label, run }, shown as a button that stays for 10 seconds */
-  /* What a collection holds, and deleting one: nothing in it is ever deleted, its boards and notes just lose it. */
-  function collectionUse(id) {
-    var d = load();
-    return { boards: d.boards.filter(function (b) { return b.collection === id; }).length, notes: d.notes.filter(function (n) { return n.collection === id; }).length };
+  /* Personal display settings (sidebar width, zoom sensitivity, which sections are open). They live beside the data
+     in browser storage, never in the data file. A missing, wrongly typed or out of range value gives the fallback. */
+  function pref(key, fallback, min, max) {
+    try {
+      var raw = window.localStorage.getItem(key);
+      if (raw === null) return fallback;
+      var v = JSON.parse(raw);
+      if (typeof v !== typeof fallback) return fallback;
+      if (typeof v === 'number' && (!isFinite(v) || (min !== undefined && v < min) || (max !== undefined && v > max))) return fallback;
+      return v;
+    } catch (e) { return fallback; }
   }
-  function deleteCollection(id) {
+  function setPref(key, value) { try { window.localStorage.setItem(key, JSON.stringify(value)); } catch (e) {} }
+  /* The tasks the Tasks page tucks into "Older tasks": every finished task, and the open ones beyond the `keep`
+     most recent by latest activity (the newest log entry, otherwise when it was made). Nothing is stored. */
+  function lastActivity(t) { var m = Date.parse(t.createdAt) || 0; (t.logs || []).forEach(function (g) { var a = Date.parse(g.at) || 0; if (a > m) m = a; }); return m; }
+  function olderTasks(tasks, keep) {
+    var limit = keep === undefined ? 20 : keep, older = {};
+    tasks.filter(function (t) { return t.status === 'done'; }).forEach(function (t) { older[t.id] = 1; });
+    tasks.filter(function (t) { return t.status !== 'done'; })
+      .sort(function (a, b) { return lastActivity(b) - lastActivity(a) || taskNumber(b.id) - taskNumber(a.id); })
+      .slice(limit).forEach(function (t) { older[t.id] = 1; });
+    return Object.keys(older);
+  }
+  /* What a collection holds, and deleting one: nothing in it is ever deleted, its boards and notes just lose it. */
+  function collectionUse(kind, id) {
     var d = load();
-    d.collections = d.collections.filter(function (c) { return c.id !== id; });
-    d.boards.forEach(function (b) { if (b.collection === id) b.collection = ''; });
-    d.notes.forEach(function (n) { if (n.collection === id) n.collection = ''; });
+    return kind === 'boards' ? { boards: d.boards.filter(function (b) { return b.collection === id; }).length, notes: 0 }
+      : { boards: 0, notes: d.notes.filter(function (n) { return n.collection === id; }).length };
+  }
+  function deleteCollection(kind, id) {
+    var d = load();
+    if (kind === 'boards') {
+      d.boardCollections = d.boardCollections.filter(function (c) { return c.id !== id; });
+      d.boards.forEach(function (b) { if (b.collection === id) b.collection = ''; });
+    } else {
+      d.collections = d.collections.filter(function (c) { return c.id !== id; });
+      d.notes.forEach(function (n) { if (n.collection === id) n.collection = ''; });
+    }
     save();
   }
   function toast(msg, action) {
@@ -1530,11 +1661,12 @@
     PILL: PILL, STATUS_LABEL: STATUS_LABEL, noteTasks: noteTasks, groupOpenByPerson: groupOpenByPerson, checkExternal: checkExternal, agent: agent, nextTaskId: nextTaskId, addPlanItem: addPlanItem, addUnplanned: addUnplanned, addTask: addTask, addDoubt: addDoubt, answerDoubt: answerDoubt, markNudged: markNudged, addSubtask: addSubtask, moveOutOfToday: moveOutOfToday, logStatus: logStatus, setTaskStatus: setTaskStatus, removeTask: removeTask,
     dayKey: dayKey, todayKey: todayKey, addDays: addDays, keyToDate: keyToDate, fmtDay: fmtDay, fmtLong: fmtLong, fmtDateTime: fmtDateTime,
     ageDays: ageDays, ageLabel: ageLabel, weekStart: weekStart, clone: clone,
+    PRIORITY: PRIORITY, priorityGroup: priorityGroup, setRatings: setRatings, groupCounts: groupCounts, doneInWeek: doneInWeek, rating: rating,
     setFocus: setFocus, takeFocus: takeFocus, navCollapsed: navCollapsed, setNavCollapsed: setNavCollapsed, people: people, setTaskStatus: setTaskStatus, logStatus: logStatus, lastAsk: lastAsk, carriedFrom: carriedFrom, keepAnswerAsNote: keepAnswerAsNote, keepAnswerInLog: keepAnswerInLog, removeTask: removeTask, weekStats: weekStats,
     migrate: migrate,
     doubtStale: doubtStale, doubtBucket: doubtBucket, nudgeText: nudgeText,
     trashItem: trashItem, restoreItem: restoreItem, purgeTrash: purgeTrash, taskRefs: taskRefs, agentCollection: agentCollection,
-    isBackup: isBackup, images: images, confirm: confirmDialog, flush: flush, status: status, recover: recover, snapshot: snapshot, noteEditorReady: noteEditorReady, collectionUse: collectionUse, deleteCollection: deleteCollection, noteText: noteText, noteVars: noteVars, openLink: openLink, segs: segs, standup: standup, standupParts: standupParts,
+    isBackup: isBackup, images: images, confirm: confirmDialog, flush: flush, status: status, recover: recover, snapshot: snapshot, noteEditorReady: noteEditorReady, collectionUse: collectionUse, deleteCollection: deleteCollection, pref: pref, setPref: setPref, olderTasks: olderTasks, noteText: noteText, noteVars: noteVars, openLink: openLink, segs: segs, standup: standup, standupParts: standupParts,
     exportMarkdown: exportMarkdown, exportMarkdownFile: exportMarkdownFile, download: download, taskDates: taskDates, TAG_BG: TAG_BG, askReason: askReason, libs: libs, toast: toast, reloadFromStorage: reloadFromStorage, resetAll: resetAll, copyText: copyText, captureVals: captureVals, replaceAll: replaceAll,
     exportNotesToFolder: function () {
       if (typeof window !== 'undefined' && window.TauriBridge && typeof window.TauriBridge.exportNotesToMarkdownFolder === 'function') {

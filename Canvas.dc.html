@@ -218,11 +218,11 @@ remove: () => { d.templates = d.templates.filter((x) => x.id !== tp.id); self.co
 })));
 this.curApi = {
 boards: d.boards.map((b) => ({ id: b.id, name: b.name, collection: b.collection || '', origin: b.origin === 'agent' ? 'agent' : '', current: b.id === board.id })),
-collections: (d.collections || []).map((c) => ({ id: c.id, name: c.name })),
-createCollection: (name) => { if (!d.collections) d.collections = []; const c = { id: WD.uid('c'), name }; d.collections.push(c); self.commit(); return c.id; },
-renameCollection: (id, name) => { const c = (d.collections || []).find((x) => x.id === id); if (c) { c.name = name; self.commit(); } },
-collectionUse: (id) => WD.collectionUse(id),
-deleteCollection: (id) => { WD.deleteCollection(id); self.commit(); },
+collections: (d.boardCollections || []).map((c) => ({ id: c.id, name: c.name })),
+createCollection: (name) => { if (!d.boardCollections) d.boardCollections = []; const c = { id: WD.uid('c'), name }; d.boardCollections.push(c); self.commit(); return c.id; },
+renameCollection: (id, name) => { const c = (d.boardCollections || []).find((x) => x.id === id); if (c) { c.name = name; self.commit(); } },
+collectionUse: (id) => WD.collectionUse('boards', id),
+deleteCollection: (id) => { WD.deleteCollection('boards', id); self.commit(); },
 moveBoard: (bid, cid) => { const b = d.boards.find((x) => x.id === bid); if (b) { b.collection = cid || ''; self.commit(); } },
 templates: tplRows.map((p) => ({ name: p.name, tag: p.tag, canDelete: p.canDelete })),
 tasks: d.tasks.map((x) => ({ id: x.id, label: x.id + ' ' + x.title })),

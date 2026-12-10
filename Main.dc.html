@@ -86,7 +86,7 @@ a{color:inherit;text-decoration:none}
 <section style="{{t.card}}display: flex; flex-direction: column; gap: 10px">
 <h2 style="{{t.h2}}">Add to today</h2>
 <div style="display: flex; flex-wrap: wrap; gap: 8px">
-<sc-for list="{{pickable}}" as="k" hint-placeholder-count="2"><button type="button" onClick="{{k.add}}" style="{{t.btnO}}height: auto; min-height: 40px; padding: 6px 16px; gap: 8px;"><span style="font-size: 14px">{{k.title}}</span><span style="font-size: 12px; color: {{t.muted}}">{{k.id}}</span></button></sc-for>
+<sc-for list="{{pickable}}" as="k" hint-placeholder-count="2"><button type="button" onClick="{{k.add}}" style="{{t.btnO}}height: auto; min-height: 40px; padding: 6px 16px; gap: 8px;"><span style="font-size: 14px">{{k.title}}</span><span style="font-size: 12px; color: {{t.muted}}">{{k.id}}</span><sc-if value="{{k.hasGroup}}" hint-placeholder-val="{{ false }}"><span style="{{t.pill}}background: {{k.groupBg}}; font-size: 11px; padding: 2px 8px;">{{k.groupLabel}}</span></sc-if></button></sc-for>
 </div>
 <sc-if value="{{noPick}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 15px; color: {{t.muted}}">All your open tasks are already planned.</p></sc-if>
 <form onSubmit="{{addUnplanned}}" style="display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px; {{t.row}}">
@@ -101,6 +101,7 @@ a{color:inherit;text-decoration:none}
 </select>
 <button type="submit" style="{{t.btnP}}">Add unplanned</button>
 </form>
+<p style="margin: 0; font-size: 13px; color: {{t.muted}}">It is also added to Tasks, tagged Unplanned.</p>
 </section>
 
 <section style="{{t.card}}display: flex; flex-direction: column; gap: 10px">
@@ -294,9 +295,12 @@ const planned = today.filter((p) => !p.unplanned).length;
 const unplanned = today.filter((p) => p.unplanned).length;
 const doneCount = today.filter((p) => p.done).length;
 const plannedTaskIds = today.map((p) => p.task).filter(Boolean);
-const pickable = d.tasks.filter((x) => x.status !== 'done' && plannedTaskIds.indexOf(x.id) < 0).map((x) => ({
+/* Quick Wins first, then Major Projects, Fill Ins, Thankless Tasks, then tasks with no group; the earlier order is kept inside a group */
+const rank = (x) => { const k = WD.PRIORITY.findIndex((g) => g.id === WD.priorityGroup(x)); return k < 0 ? WD.PRIORITY.length : k; };
+const pickable = d.tasks.filter((x) => x.status !== 'done' && plannedTaskIds.indexOf(x.id) < 0).map((x, i) => ({ x, i })).sort((a, b) => rank(a.x) - rank(b.x) || a.i - b.i).map(({ x }) => ({
 id: x.id,
 title: x.title,
+hasGroup: rank(x) < WD.PRIORITY.length, groupLabel: (WD.PRIORITY[rank(x)] || {}).label || '', groupBg: (WD.PRIORITY[rank(x)] || {}).pill || '',
 add: () => { WD.addPlanItem(d, x, tk); self.commit(); }
 }));
 const groups = WD.groupOpenByPerson(d).map((g) => {

@@ -26,7 +26,8 @@ function add(file) {
 const entry = add(path.join(root, 'agent', 'dayplait-agent.js'));
 
 const table = [...modules].map(([k, code]) => `${JSON.stringify(k)}: function (module, exports, require, __dirname, __filename) {\n${code}\n}`).join(',\n');
-const sources = Object.fromEntries(EMBED.map((n) => [n, fs.readFileSync(path.join(root, n), 'utf8')]));
+const libraryFiles = fs.readdirSync(path.join(root, 'libraries')).filter((f) => /\.(excalidrawlib|json)$/i.test(f)).map((f) => 'libraries/' + f);
+const sources = Object.fromEntries(EMBED.concat(libraryFiles).map((n) => [n, fs.readFileSync(path.join(root, n), 'utf8')]));
 
 const out = `#!/usr/bin/env node
 // Dayplait agent host. Built by scripts/build-agent.mjs. Needs Node 18 or newer and nothing else.

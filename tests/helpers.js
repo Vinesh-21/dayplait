@@ -77,5 +77,14 @@ function agentCtx(opts = {}) {
   const ctx = require('../agent/run').makeContext({ invoke: disk.invoke, key: opts.key === undefined ? 'k1' : opts.key, now: () => new Date(clock.t) });
   return { disk, ctx, clock };
 }
+/** Data as it was before the collection split (spec 006): notes-only, boards-only, mixed, empty and the agent collection. */
+function splitData(extra) { return Object.assign(data(JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'fixtures', 'pre-split-data.json'), 'utf8'))), extra); }
+/** Data with urgent plan items made before they also became tasks. */
+function urgentData(extra) { return Object.assign(data(JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'fixtures', 'urgent-plan.json'), 'utf8'))), extra); }
+module.exports.splitData = splitData;
+module.exports.urgentData = urgentData;
 module.exports.agentSettings = agentSettings;
 module.exports.agentCtx = agentCtx;
+/** Twelve tasks with ratings in every state (spec 007): one per group, half rated, invalid values, finished and reopened ones. */
+function ratedData(extra) { return Object.assign(data(JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'fixtures', 'rated-tasks.json'), 'utf8'))), extra); }
+module.exports.ratedData = ratedData;

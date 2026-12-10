@@ -75,12 +75,19 @@ a{color:inherit;text-decoration:none}
 <span style="font-size: 15px; font-weight: 500; line-height: 1.4">{{k.title}}</span>
 <span style="font-size: 13px; color: {{t.muted}}">{{k.id}}</span>
 <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center">
+<sc-if value="{{k.unplanned}}" hint-placeholder-val="{{ false }}"><span style="{{t.pill}}background: #f4c5a8;">Unplanned</span></sc-if>
 <sc-if value="{{k.hasDue}}" hint-placeholder-val="{{ false }}"><span style="{{t.pill}}background: {{k.dueBg}};">{{k.dueText}}</span></sc-if>
 <sc-if value="{{k.hasSubs}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: {{t.muted}}">{{k.subsText}}</span></sc-if>
-<sc-if value="{{k.hasNotes}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: {{t.muted}}">{{k.notesText}}</span></sc-if>
 <sc-if value="{{k.hasDoubts}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: {{t.muted}}">{{k.doubtsText}}</span></sc-if>
 <sc-if value="{{k.hasBoards}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: {{t.muted}}">{{k.boardsText}}</span></sc-if>
 </div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<sc-if value="{{k.hasGroup}}" hint-placeholder-val="{{ false }}"><span style="{{t.pill}}background: {{k.groupBg}}; align-self: flex-start">{{k.groupLabel}}</span></sc-if>
+<sc-if value="{{k.hasHalf}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: {{t.muted}}">{{k.halfText}}</span></sc-if>
+<select aria-label="{{k.effortLabel}}" value="{{k.effortVal}}" onChange="{{k.setEffort}}" style="{{t.input}}height: 36px; padding: 0 8px; font-size: 13px; width: 100%; min-width: 0"><option value="">Effort: not set</option><option value="low">Effort: low</option><option value="high">Effort: high</option></select>
+<select aria-label="{{k.impactLabel}}" value="{{k.impactVal}}" onChange="{{k.setImpact}}" style="{{t.input}}height: 36px; padding: 0 8px; font-size: 13px; width: 100%; min-width: 0"><option value="">Impact: not set</option><option value="low">Impact: low</option><option value="high">Impact: high</option></select>
+</div>
+<sc-if value="{{k.hasNotes}}" hint-placeholder-val="{{ false }}"><button type="button" aria-label="{{k.noteLabel}}" onClick="{{k.openNote}}" style="display: block; width: 100%; box-sizing: border-box; padding: 0; margin: 0; border: 0; background: transparent; color: {{t.muted}}; font-family: Inter, sans-serif; font-size: 13px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer">{{k.noteText}}</button></sc-if>
 <div style="display: flex; gap: 8px; align-items: center">
 <button type="button" aria-haspopup="menu" aria-expanded="{{k.menuOpen}}" aria-label="{{k.moveLabel}}" onClick="{{k.toggleMenu}}" style="{{t.btnO}}height: 44px; padding: 0 14px; font-size: 14px; flex: 1 1 auto;">Move to</button>
 <button type="button" onClick="{{k.open}}" style="{{t.btnO}}height: 44px; padding: 0 14px; font-size: 14px;">Open</button>
@@ -92,10 +99,108 @@ a{color:inherit;text-decoration:none}
 </sc-if>
 </div>
 </sc-for>
+<sc-if value="{{c.hasHint}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{c.showOlder}}" style="border: 0; background: transparent; color: {{t.muted}}; font-family: Inter, sans-serif; font-size: 13px; text-align: left; padding: 4px 2px; cursor: pointer; text-decoration: underline">{{c.hint}}</button></sc-if>
 <sc-if value="{{c.empty}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 12px 4px; font-size: 14px; color: {{t.muted}}">Drop a task here</p></sc-if>
 </section>
 </sc-for>
 </div>
+<sc-if value="{{hasOlder}}" hint-placeholder-val="{{ false }}">
+<section aria-label="Older tasks" style="display: flex; flex-direction: column; gap: 12px">
+<button type="button" aria-expanded="{{olderOpenStr}}" aria-controls="older-board" onClick="{{toggleOlder}}" style="{{t.btnO}}height: 44px; padding: 0 16px; align-self: flex-start; font-size: 14px">{{olderLabel}}</button>
+<sc-if value="{{olderOpen}}" hint-placeholder-val="{{ false }}"><div id="older-board" style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start">
+<sc-for list="{{olderCards}}" as="k" hint-placeholder-count="2">
+<div style="flex: 0 1 260px; min-width: 220px; display: flex"><div draggable="true" tabIndex="0" role="group" aria-label="{{k.cardLabel}}" onKeyDown="{{k.key}}" onDragStart="{{k.dragStart}}" onDragEnd="{{k.dragEnd}}" style="background: {{t.cardBg}}; border: 1px solid {{t.hair}}; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; cursor: grab">
+<span style="font-size: 15px; font-weight: 500; line-height: 1.4">{{k.title}}</span>
+<span style="font-size: 13px; color: {{t.muted}}">{{k.id}}</span>
+<div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center">
+<sc-if value="{{k.unplanned}}" hint-placeholder-val="{{ false }}"><span style="{{t.pill}}background: #f4c5a8;">Unplanned</span></sc-if>
+<sc-if value="{{k.hasDue}}" hint-placeholder-val="{{ false }}"><span style="{{t.pill}}background: {{k.dueBg}};">{{k.dueText}}</span></sc-if>
+<sc-if value="{{k.hasSubs}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: {{t.muted}}">{{k.subsText}}</span></sc-if>
+<sc-if value="{{k.hasDoubts}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: {{t.muted}}">{{k.doubtsText}}</span></sc-if>
+<sc-if value="{{k.hasBoards}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: {{t.muted}}">{{k.boardsText}}</span></sc-if>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<sc-if value="{{k.hasGroup}}" hint-placeholder-val="{{ false }}"><span style="{{t.pill}}background: {{k.groupBg}}; align-self: flex-start">{{k.groupLabel}}</span></sc-if>
+<sc-if value="{{k.hasHalf}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: {{t.muted}}">{{k.halfText}}</span></sc-if>
+<select aria-label="{{k.effortLabel}}" value="{{k.effortVal}}" onChange="{{k.setEffort}}" style="{{t.input}}height: 36px; padding: 0 8px; font-size: 13px; width: 100%; min-width: 0"><option value="">Effort: not set</option><option value="low">Effort: low</option><option value="high">Effort: high</option></select>
+<select aria-label="{{k.impactLabel}}" value="{{k.impactVal}}" onChange="{{k.setImpact}}" style="{{t.input}}height: 36px; padding: 0 8px; font-size: 13px; width: 100%; min-width: 0"><option value="">Impact: not set</option><option value="low">Impact: low</option><option value="high">Impact: high</option></select>
+</div>
+<sc-if value="{{k.hasNotes}}" hint-placeholder-val="{{ false }}"><button type="button" aria-label="{{k.noteLabel}}" onClick="{{k.openNote}}" style="display: block; width: 100%; box-sizing: border-box; padding: 0; margin: 0; border: 0; background: transparent; color: {{t.muted}}; font-family: Inter, sans-serif; font-size: 13px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer">{{k.noteText}}</button></sc-if>
+<div style="display: flex; gap: 8px; align-items: center">
+<button type="button" aria-haspopup="menu" aria-expanded="{{k.menuOpen}}" aria-label="{{k.moveLabel}}" onClick="{{k.toggleMenu}}" style="{{t.btnO}}height: 44px; padding: 0 14px; font-size: 14px; flex: 1 1 auto;">Move to</button>
+<button type="button" onClick="{{k.open}}" style="{{t.btnO}}height: 44px; padding: 0 14px; font-size: 14px;">Open</button>
+</div>
+<sc-if value="{{k.menuOpen}}" hint-placeholder-val="{{ false }}">
+<div role="menu" aria-label="{{k.moveLabel}}" style="display: flex; flex-direction: column; gap: 2px; border: 1px solid {{t.hair}}; border-radius: 10px; padding: 4px">
+<sc-for list="{{k.targets}}" as="m" hint-placeholder-count="3"><button type="button" role="menuitem" onClick="{{m.go}}" style="text-align: left; min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: {{t.ink}}; font-family: Inter, sans-serif; font-size: 14px; cursor: pointer">{{m.label}}</button></sc-for>
+</div>
+</sc-if>
+</div>
+</div>
+</sc-for>
+</div></sc-if>
+</section>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{isMatrix}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center">
+<p id="matrixhint" style="margin: 0; font-size: 14px; color: {{t.muted}}; flex: 1 1 320px">Impact runs up and effort runs to the right. Effort High: more than about half a day. Impact High: clearly moves something that matters this week.</p>
+<label style="display: flex; align-items: center; gap: 8px; font-size: 14px; min-height: 44px"><input type="checkbox" checked="{{matrixDone}}" onChange="{{toggleMatrixDone}}" style="width: 20px; height: 20px"> Show finished tasks</label>
+</div>
+<p aria-live="polite" style="margin: 0; min-height: 20px; font-size: 14px; color: {{t.muted}}">{{matrixMsg}}</p>
+<div role="group" aria-label="Priority matrix" style="display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch">
+<sc-for list="{{regions}}" as="g" hint-placeholder-count="4">
+<section aria-label="{{g.label}}" onDragOver="{{g.over}}" onDrop="{{g.drop}}" style="flex: 1 1 300px; min-width: min(100%, 300px); max-width: calc(50% - 8px); box-sizing: border-box; background: {{g.bg}}; border: 2px solid {{g.edge}}; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-height: 220px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<span style="{{t.pill}}background: {{g.pill}};">{{g.label}}</span>
+<span style="font-size: 14px; color: {{t.muted}}">{{g.count}}</span>
+</div>
+<span style="font-size: 13px; color: {{t.muted}}">{{g.axes}}</span>
+<sc-for list="{{g.cards}}" as="k" hint-placeholder-count="2">
+<div draggable="true" role="group" aria-label="{{k.cardLabel}}" onDragStart="{{k.dragStart}}" onDragEnd="{{k.dragEnd}}" style="background: {{t.cardBg}}; border: 1px solid {{t.hair}}; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px; cursor: grab; opacity: {{k.opacity}}">
+<span style="font-size: 15px; font-weight: 500; line-height: 1.4; text-decoration: {{k.deco}}">{{k.title}}</span>
+<span style="font-size: 13px; color: {{t.muted}}">{{k.id}}</span>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<sc-if value="{{k.hasGroup}}" hint-placeholder-val="{{ false }}"><span style="{{t.pill}}background: {{k.groupBg}}; align-self: flex-start">{{k.groupLabel}}</span></sc-if>
+<sc-if value="{{k.hasHalf}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: {{t.muted}}">{{k.halfText}}</span></sc-if>
+<select aria-label="{{k.effortLabel}}" value="{{k.effortVal}}" onChange="{{k.setEffort}}" style="{{t.input}}height: 36px; padding: 0 8px; font-size: 13px; width: 100%; min-width: 0"><option value="">Effort: not set</option><option value="low">Effort: low</option><option value="high">Effort: high</option></select>
+<select aria-label="{{k.impactLabel}}" value="{{k.impactVal}}" onChange="{{k.setImpact}}" style="{{t.input}}height: 36px; padding: 0 8px; font-size: 13px; width: 100%; min-width: 0"><option value="">Impact: not set</option><option value="low">Impact: low</option><option value="high">Impact: high</option></select>
+</div>
+<div style="display: flex; gap: 8px; align-items: center">
+<select aria-label="{{k.moveLabel}}" value="{{k.moveVal}}" onChange="{{k.moveGroup}}" style="{{t.input}}height: 44px; padding: 0 8px; font-size: 14px; flex: 1 1 auto; min-width: 0"><option value="" disabled>Move to</option><option value="quick">Quick Wins</option><option value="major">Major Projects</option><option value="fill">Fill Ins</option><option value="thankless">Thankless Tasks</option><option value="none">Unrated</option></select>
+<button type="button" onClick="{{k.open}}" style="{{t.btnO}}height: 44px; padding: 0 14px; font-size: 14px;">Open</button>
+</div>
+</div>
+</sc-for>
+<sc-if value="{{g.empty}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 12px 4px; font-size: 14px; color: {{t.muted}}">No tasks here. Drag one in or use Move to.</p></sc-if>
+</section>
+</sc-for>
+</div>
+<section aria-label="Unrated" onDragOver="{{tray.over}}" onDrop="{{tray.drop}}" style="box-sizing: border-box; background: {{t.soft}}; border: 2px dashed {{t.line}}; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px"><span style="{{t.pill}}background: {{t.chip}}; color: {{t.ink}};">Unrated</span><span style="font-size: 14px; color: {{t.muted}}">{{tray.count}}</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start">
+<sc-for list="{{tray.cards}}" as="k" hint-placeholder-count="2">
+<div draggable="true" role="group" aria-label="{{k.cardLabel}}" onDragStart="{{k.dragStart}}" onDragEnd="{{k.dragEnd}}" style="flex: 0 1 260px; min-width: min(100%, 220px); box-sizing: border-box; background: {{t.cardBg}}; border: 1px solid {{t.hair}}; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px; cursor: grab; opacity: {{k.opacity}}">
+<span style="font-size: 15px; font-weight: 500; line-height: 1.4; text-decoration: {{k.deco}}">{{k.title}}</span>
+<span style="font-size: 13px; color: {{t.muted}}">{{k.id}}</span>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<sc-if value="{{k.hasGroup}}" hint-placeholder-val="{{ false }}"><span style="{{t.pill}}background: {{k.groupBg}}; align-self: flex-start">{{k.groupLabel}}</span></sc-if>
+<sc-if value="{{k.hasHalf}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: {{t.muted}}">{{k.halfText}}</span></sc-if>
+<select aria-label="{{k.effortLabel}}" value="{{k.effortVal}}" onChange="{{k.setEffort}}" style="{{t.input}}height: 36px; padding: 0 8px; font-size: 13px; width: 100%; min-width: 0"><option value="">Effort: not set</option><option value="low">Effort: low</option><option value="high">Effort: high</option></select>
+<select aria-label="{{k.impactLabel}}" value="{{k.impactVal}}" onChange="{{k.setImpact}}" style="{{t.input}}height: 36px; padding: 0 8px; font-size: 13px; width: 100%; min-width: 0"><option value="">Impact: not set</option><option value="low">Impact: low</option><option value="high">Impact: high</option></select>
+</div>
+<div style="display: flex; gap: 8px; align-items: center">
+<select aria-label="{{k.moveLabel}}" value="{{k.moveVal}}" onChange="{{k.moveGroup}}" style="{{t.input}}height: 44px; padding: 0 8px; font-size: 14px; flex: 1 1 auto; min-width: 0"><option value="" disabled>Move to</option><option value="quick">Quick Wins</option><option value="major">Major Projects</option><option value="fill">Fill Ins</option><option value="thankless">Thankless Tasks</option><option value="none">Unrated</option></select>
+<button type="button" onClick="{{k.open}}" style="{{t.btnO}}height: 44px; padding: 0 14px; font-size: 14px;">Open</button>
+</div>
+</div>
+</sc-for>
+</div>
+<sc-if value="{{tray.empty}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 14px; color: {{t.muted}}">Every task is rated. Drop a task here to clear its ratings.</p></sc-if>
+</section>
 </div>
 </sc-if>
 
@@ -112,10 +217,21 @@ a{color:inherit;text-decoration:none}
 <sc-for list="{{taskRows}}" as="r" hint-placeholder-count="4">
 <button type="button" onClick="{{r.pick}}" aria-current="{{r.current}}" style="text-align: left; width: 100%; box-sizing: border-box; padding: 12px; margin: 2px 0; border: 0; border-radius: 10px; cursor: pointer; font-family: 'Inter', sans-serif; color: {{t.ink}}; background: {{r.bg}}; display: flex; flex-direction: column; gap: 6px">
 <span style="font-size: 16px; font-weight: 500; line-height: 1.35">{{r.title}}</span>
-<span style="display: flex; gap: 8px; align-items: center"><span style="font-size: 13px; color: {{t.muted}}">{{r.id}}</span><span style="{{t.pill}}background: {{r.pillBg}};">{{r.status}}</span></span>
+<span style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center"><span style="font-size: 13px; color: {{t.muted}}">{{r.id}}</span><span style="{{t.pill}}background: {{r.pillBg}};">{{r.status}}</span><sc-if value="{{r.unplanned}}" hint-placeholder-val="{{ false }}"><span style="{{t.pill}}background: #f4c5a8;">Unplanned</span></sc-if><sc-if value="{{r.hasGroup}}" hint-placeholder-val="{{ false }}"><span style="{{t.pill}}background: {{r.groupBg}};">{{r.groupLabel}}</span></sc-if></span>
 </button>
 </sc-for>
 </div>
+<sc-if value="{{hasOlder}}" hint-placeholder-val="{{ false }}">
+<button type="button" aria-expanded="{{olderOpenStr}}" aria-controls="older-list" onClick="{{toggleOlder}}" style="{{t.btnO}}height: 44px; padding: 0 16px; align-self: flex-start; font-size: 14px">{{olderLabel}}</button>
+<sc-if value="{{olderOpen}}" hint-placeholder-val="{{ false }}"><div id="older-list" style="{{t.card}}padding: 8px 12px; display: flex; flex-direction: column">
+<sc-for list="{{olderRows}}" as="r" hint-placeholder-count="4">
+<button type="button" onClick="{{r.pick}}" aria-current="{{r.current}}" style="text-align: left; width: 100%; box-sizing: border-box; padding: 12px; margin: 2px 0; border: 0; border-radius: 10px; cursor: pointer; font-family: 'Inter', sans-serif; color: {{t.ink}}; background: {{r.bg}}; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 16px; font-weight: 500; line-height: 1.35">{{r.title}}</span>
+<span style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center"><span style="font-size: 13px; color: {{t.muted}}">{{r.id}}</span><span style="{{t.pill}}background: {{r.pillBg}};">{{r.status}}</span><sc-if value="{{r.unplanned}}" hint-placeholder-val="{{ false }}"><span style="{{t.pill}}background: #f4c5a8;">Unplanned</span></sc-if><sc-if value="{{r.hasGroup}}" hint-placeholder-val="{{ false }}"><span style="{{t.pill}}background: {{r.groupBg}};">{{r.groupLabel}}</span></sc-if></span>
+</button>
+</sc-for>
+</div></sc-if>
+</sc-if>
 </aside>
 
 <sc-if value="{{hasTask}}" hint-placeholder-val="{{ true }}">
@@ -123,6 +239,7 @@ a{color:inherit;text-decoration:none}
 
 <section style="{{t.card}}display: flex; flex-direction: column; gap: 16px">
 <span style="{{t.eyebrow}}">{{cur.id}}</span>
+<sc-if value="{{curUnplanned}}" hint-placeholder-val="{{ false }}"><span style="{{t.pill}}background: #f4c5a8; align-self: flex-start">Unplanned</span></sc-if>
 <label for="ttitle" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Task title</label>
 <input id="ttitle" type="text" value="{{cur.title}}" onChange="{{setTitle}}" style="{{t.h2}}font-size: 32px; background: transparent; border: 0; border-bottom: 1px solid {{t.hair}}; padding: 4px 0 10px; width: 100%; box-sizing: border-box;">
 <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center">
@@ -135,6 +252,15 @@ a{color:inherit;text-decoration:none}
 </select>
 <label for="tlink" style="font-size: 14px; color: {{t.muted}}">Link</label>
 <input id="tlink" type="text" value="{{cur.link}}" onChange="{{setLink}}" placeholder="Ticket or URL" style="{{t.input}}height: 40px; flex: 1 1 160px; min-width: 0;">
+</div>
+<div role="group" aria-label="Effort and impact" style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center">
+<label for="teffort" style="font-size: 14px; color: {{t.muted}}">Effort</label>
+<select id="teffort" value="{{curEffort}}" onChange="{{setCurEffort}}" aria-describedby="ratehint" style="{{t.input}}height: 40px; padding: 0 12px;"><option value="">Not set</option><option value="low">Low</option><option value="high">High</option></select>
+<label for="timpact" style="font-size: 14px; color: {{t.muted}}">Impact</label>
+<select id="timpact" value="{{curImpact}}" onChange="{{setCurImpact}}" aria-describedby="ratehint" style="{{t.input}}height: 40px; padding: 0 12px;"><option value="">Not set</option><option value="low">Low</option><option value="high">High</option></select>
+<sc-if value="{{curHasGroup}}" hint-placeholder-val="{{ false }}"><span style="{{t.pill}}background: {{curGroupBg}};">{{curGroupLabel}}</span></sc-if>
+<sc-if value="{{curHasHalf}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: {{t.muted}}">{{curHalfText}}</span></sc-if>
+<span id="ratehint" style="flex: 1 1 100%; font-size: 13px; color: {{t.muted}}">Effort High: more than about half a day. Impact High: clearly moves something that matters this week.</span>
 </div>
 <div role="group" aria-label="Task dates" style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
 <span style="font-size: 14px; color: {{t.muted}}; margin-right: 4px">Dates</span>
@@ -298,11 +424,19 @@ a{color:inherit;text-decoration:none}
 class Component extends DCLogic {
 constructor(props) {
 super(props);
-this.state = { sel: '', newTitle: '', dText: '', dTo: '', dLearning: false, logText: '', nTitle: '', nBody: '', view: 'board', over: '', moveMenu: '', subText: '', live: '', locked: '' };
+this.state = { sel: '', newTitle: '', dText: '', dTo: '', dLearning: false, logText: '', nTitle: '', nBody: '', view: (['board', 'list', 'matrix'].indexOf(WD.pref('wd-tasks-view', 'board')) >= 0 ? WD.pref('wd-tasks-view', 'board') : 'board'), matrixMsg: '', matrixDone: WD.pref('wd-tasks-matrix-done', false), over: '', moveMenu: '', subText: '', live: '', locked: '', olderOpen: WD.pref('wd-tasks-older-open', false) };
 this.dragId = '';
+/* tasks finished during this visit stay where they were dropped until the page is opened again */
+this.stay = {};
+}
+/* a task that is in Older tasks opens the group when it is chosen from somewhere else (a note, a board, a link) */
+reveal(id) {
+const d = WD.load();
+if (!this.state.olderOpen && !this.stay[id] && WD.olderTasks(d.tasks, 20).indexOf(id) >= 0) this.setState({ olderOpen: true });
 }
 applyStatus(task, status) {
 const id = task.id;
+if (status === 'done') this.stay[id] = 1;
 /* look the task up again: the data may be reloaded while a dialog is open */
 const apply = (reason, tick) => {
 const d = WD.load();
@@ -331,7 +465,7 @@ apply('');
 }
 componentDidMount() {
 const f = WD.takeFocus('task');
-if (f) this.setState({ sel: f.id, view: 'list' });
+if (f) { this.reveal(f.id); this.setState({ sel: f.id, view: 'list' }); }
 /* a change from elsewhere reaches the editor first, before anything more can be typed */
 WD.onChange(() => { this.syncNotes(); this.forceUpdate(); if (!this.ready) this.prepare(); });
 this.prepare();
@@ -409,7 +543,7 @@ tasks: () => WD.load().tasks,
 openNote: (title) => this.openNote(title),
 /* pictures dropped on a note make it the one being edited, then join it */
 activate: (files) => { this.focusFiles = files; this.focusAt = undefined; this.setState({ live: id }); },
-openTask: (task) => this.setState(Object.assign({ sel: task, view: 'list', live: '' }, this.noDrafts)),
+openTask: (task) => { this.reveal(task); this.setState(Object.assign({ sel: task, view: 'list', live: '' }, this.noDrafts)); },
 images: WD.images,
 openLink: WD.openLink,
 notice: (text) => WD.toast(text),
@@ -443,6 +577,23 @@ if (byKey) event.preventDefault();
 this.focusAt = byKey ? null : { x: event.clientX, y: event.clientY };
 this.setState({ live: id });
 }
+/* sets Effort and Impact on one task (looked up again, as the data may have been reloaded); an undefined one is left as it is */
+rate(id, effort, impact) {
+const d = WD.load();
+const task = d.tasks.find((x) => x.id === id);
+if (!task) return false;
+const changed = WD.setRatings(task, effort === undefined ? task.effort : effort, impact === undefined ? task.impact : impact);
+if (changed) this.commit();
+return changed;
+}
+/* the Matrix drop and the Move to select both end here: one group sets both ratings, none clears them */
+moveToGroup(id, group) {
+const def = WD.PRIORITY.find((g) => g.id === group);
+const task = WD.load().tasks.find((x) => x.id === id);
+if (!task) return;
+const changed = def ? this.rate(id, def.effort, def.impact) : this.rate(id, '', '');
+if (changed) this.setState({ matrixMsg: id + ' ' + task.title + ' moved to ' + (def ? def.label : 'Unrated') + '.' });
+}
 commit() {
 WD.save();
 this.forceUpdate();
@@ -454,40 +605,49 @@ const dark = WD.isDark(d, this.props);
 const t = WD.theme(dark);
 /* half-typed entries belong to the task they were typed on */
 const noDrafts = (this.noDrafts = { dText: '', dTo: '', dLearning: false, logText: '', nTitle: '', nBody: '' });
-const selId = (d.tasks.some((x) => x.id === this.state.sel) ? this.state.sel : '') || (d.tasks[0] || {}).id;
+/* finished tasks and open ones beyond the 20 most recent are tucked into Older tasks, unless finished during this visit */
+const olderIds = WD.olderTasks(d.tasks, 20).filter((id) => !this.stay[id]);
+const isOlder = (x) => olderIds.indexOf(x.id) >= 0;
+const shown = d.tasks.filter((x) => !isOlder(x));
+const selId = (d.tasks.some((x) => x.id === this.state.sel) ? this.state.sel : '') || (shown[0] || d.tasks[0] || {}).id;
 const cur = d.tasks.find((x) => x.id === selId) || null;
-const taskRows = d.tasks.map((x) => ({
+const groupDef = (x) => WD.PRIORITY.find((g) => g.id === WD.priorityGroup(x)) || {};
+const cap1 = (v) => v.charAt(0).toUpperCase() + v.slice(1);
+/* what a card shows and does for the two ratings: the group, a half-rated note, the two selects */
+const ratingOf = (x) => {
+const gd = groupDef(x), e = WD.rating(x.effort), i = WD.rating(x.impact);
+return {
+hasGroup: !!gd.id, groupLabel: gd.label || '', groupBg: gd.pill || '',
+hasHalf: !gd.id && !!(e || i), halfText: [e ? 'Effort: ' + cap1(e) : '', i ? 'Impact: ' + cap1(i) : ''].filter(Boolean).join(', '),
+effortVal: e, impactVal: i, effortLabel: 'Effort of ' + x.id, impactLabel: 'Impact of ' + x.id,
+setEffort: (ev) => self.rate(x.id, ev.target.value, undefined),
+setImpact: (ev) => self.rate(x.id, undefined, ev.target.value)
+};
+};
+const rowOf = (x) => ({
 id: x.id + (WD.taskDates(x).text ? ' · ' + WD.taskDates(x).text + (WD.taskDates(x).state === 'overdue' ? ' (overdue)' : '') : ''),
 title: x.title,
 status: WD.STATUS_LABEL[x.status],
 pillBg: WD.PILL[x.status],
 current: x.id === selId ? 'true' : 'false',
 bg: x.id === selId ? t.hairSoft : 'transparent',
+unplanned: !!x.unplanned,
+hasGroup: !!WD.priorityGroup(x), groupLabel: groupDef(x).label || '', groupBg: groupDef(x).pill || '',
 pick: () => self.setState(Object.assign({ sel: x.id }, noDrafts))
-}));
+});
+const taskRows = shown.map(rowOf);
+const olderRows = d.tasks.filter(isOlder).map(rowOf);
 const view = this.state.view;
 const onS = 'height: 40px; padding: 0 20px; border-radius: 9999px; border: 0; background: ' + t.btn + '; color: ' + t.btnInk + '; font-family: Inter, sans-serif; font-size: 15px; font-weight: 500; cursor: pointer;';
-const viewTabs = [['board', 'Board'], ['list', 'List']].map((v) => ({ label: v[1], on: view === v[0], style: view === v[0] ? onS : t.btnO, pick: () => self.setState({ view: v[0] }) }));
+const viewTabs = [['board', 'Board'], ['list', 'List'], ['matrix', 'Matrix']].map((v) => ({ label: v[1], on: view === v[0], style: view === v[0] ? onS : t.btnO, pick: () => { WD.setPref('wd-tasks-view', v[0]); self.setState({ view: v[0] }); } }));
 const colDefs = [['todo', 'To do'], ['in-progress', 'In progress'], ['blocked', 'Blocked'], ['done', 'Done']];
-const columns = colDefs.map((c) => {
-const items = d.tasks.filter((x) => x.status === c[0]);
-return {
-label: c[1],
-pillBg: WD.PILL[c[0]],
-count: items.length,
-bg: self.state.over === c[0] ? t.hairSoft : t.soft,
-empty: items.length === 0,
-over: (ev) => { ev.preventDefault(); if (self.state.over !== c[0]) self.setState({ over: c[0] }); },
-drop: (ev) => {
-ev.preventDefault();
-const task = d.tasks.find((x) => x.id === self.dragId);
-self.dragId = '';
-self.setState({ over: '' });
-if (task && task.status !== c[0]) self.applyStatus(task, c[0]);
-},
-cards: items.map((x) => {
+/* the notes linked to a task, first in the order they are kept */
+const linkedNotes = (x) => d.notes.filter((n) => WD.noteTasks(n).indexOf(x.id) >= 0);
+const noteTitle = (x) => (linkedNotes(x)[0].title || '').trim() || 'Untitled note';
+const noteLine = (x) => '↗ ' + noteTitle(x) + (linkedNotes(x).length > 1 ? ' +' + (linkedNotes(x).length - 1) : '');
+const cardOf = (x) => {
 const nd = d.doubts.filter((y) => y.task === x.id && y.status === 'open').length;
-const nn = d.notes.filter((n) => WD.noteTasks(n).indexOf(x.id) >= 0).length;
+const nn = linkedNotes(x).length;
 const nb = d.boards.filter((b) => b.task === x.id).length;
 const dt = WD.taskDates(x);
 const subs = x.subs || [];
@@ -504,7 +664,9 @@ hasDue: !!dt.text,
 dueText: dt.label ? dt.label + ' · ' + dt.text : dt.text,
 dueBg: dt.state === 'overdue' ? '#f4c5a8' : dt.state === 'today' ? '#a8c8e8' : dt.state === 'soon' ? '#f0e0a0' : (dark ? '#44403c' : '#f0efed'),
 hasSubs: subs.length > 0, subsText: subsDone + ' of ' + subs.length + ' subtasks',
-hasNotes: nn > 0, notesText: plural(nn, 'note', 'notes'),
+unplanned: !!x.unplanned,
+...ratingOf(x),
+hasNotes: nn > 0, noteText: nn ? noteLine(x) : '', noteLabel: nn ? 'Open the note ' + noteTitle(x) : '', openNote: () => { WD.setFocus('notes', linkedNotes(x)[0].id); window.location.href = 'Notes.dc.html'; },
 hasDoubts: nd > 0, doubtsText: plural(nd, 'open doubt', 'open doubts'),
 hasBoards: nb > 0, boardsText: plural(nb, 'board', 'boards'),
 status: x.status,
@@ -521,10 +683,59 @@ dragStart: (ev) => { self.dragId = x.id; try { ev.dataTransfer.setData('text/pla
 dragEnd: () => { self.dragId = ''; if (self.state.over) self.setState({ over: '' }); },
 open: () => self.setState(Object.assign({ sel: x.id, view: 'list' }, noDrafts))
 };
-})
+};
+const columns = colDefs.map((c) => {
+const items = d.tasks.filter((x) => x.status === c[0] && !isOlder(x));
+const hiddenHere = d.tasks.filter((x) => x.status === c[0] && isOlder(x)).length;
+return {
+label: c[1],
+pillBg: WD.PILL[c[0]],
+count: items.length,
+hasHint: hiddenHere > 0, hint: hiddenHere + (hiddenHere === 1 ? ' older task' : ' older tasks') + ' in Older tasks', showOlder: () => { WD.setPref('wd-tasks-older-open', true); self.setState({ olderOpen: true }); },
+bg: self.state.over === c[0] ? t.hairSoft : t.soft,
+empty: items.length === 0,
+over: (ev) => { ev.preventDefault(); if (self.state.over !== c[0]) self.setState({ over: c[0] }); },
+drop: (ev) => {
+ev.preventDefault();
+const task = d.tasks.find((x) => x.id === self.dragId);
+self.dragId = '';
+self.setState({ over: '' });
+if (task && task.status !== c[0]) self.applyStatus(task, c[0]);
+},
+cards: items.map(cardOf)
 };
 });
-const base = { viewTabs, columns, isBoard: view === 'board', isList: view === 'list', t, dark, nav: WD.nav('Task.dc.html', t), themeLabel: dark ? 'Light mode' : 'Dark mode', toggleDark: () => { d.dark = !dark; WD.save(); self.forceUpdate(); }, taskRows, hasTask: !!cur, noTask: !cur, newTitle: this.state.newTitle, onNewTitle: (e) => self.setState({ newTitle: e.target.value }) };
+const olderCards = d.tasks.filter(isOlder).map(cardOf);
+const olderLabel = 'Older tasks (' + olderRows.length + ')';
+const toggleOlder = () => { const v = !self.state.olderOpen; WD.setPref('wd-tasks-older-open', v); self.setState({ olderOpen: v }); };
+/* the Matrix: open tasks (finished ones too when asked) in four groups and a tray; a drop or Move to sets both ratings */
+const showDone = !!this.state.matrixDone;
+const mTasks = d.tasks.filter((x) => showDone || x.status !== 'done');
+const mcardOf = (x) => ({
+title: x.title, id: x.id, cardLabel: x.title + ', ' + x.id,
+opacity: x.status === 'done' ? '0.6' : '1', deco: x.status === 'done' ? 'line-through' : 'none',
+...ratingOf(x),
+moveLabel: 'Move ' + x.title + ' to', moveVal: WD.priorityGroup(x) || 'none',
+moveGroup: (ev) => self.moveToGroup(x.id, ev.target.value),
+dragStart: (ev) => { self.dragId = x.id; try { ev.dataTransfer.setData('text/plain', x.id); ev.dataTransfer.effectAllowed = 'move'; } catch (err) {} },
+dragEnd: () => { self.dragId = ''; if (self.state.over) self.setState({ over: '' }); },
+open: () => self.setState(Object.assign({ sel: x.id, view: 'list' }, noDrafts))
+});
+const dropOn = (group) => (ev) => { ev.preventDefault(); const id = self.dragId; self.dragId = ''; if (self.state.over) self.setState({ over: '' }); if (id) self.moveToGroup(id, group); };
+const regions = WD.PRIORITY.map((g) => {
+const items = mTasks.filter((x) => WD.priorityGroup(x) === g.id);
+return {
+label: g.label, pill: g.pill, count: items.length, empty: items.length === 0,
+bg: dark ? g.tintDark : g.tint, edge: self.state.over === g.id ? t.ink : 'transparent',
+axes: (g.effort === 'low' ? 'Low' : 'High') + ' effort, ' + g.impact + ' impact',
+over: (ev) => { ev.preventDefault(); if (self.state.over !== g.id) self.setState({ over: g.id }); },
+drop: dropOn(g.id),
+cards: items.map(mcardOf)
+};
+});
+const trayItems = mTasks.filter((x) => !WD.priorityGroup(x));
+const tray = { count: trayItems.length, empty: trayItems.length === 0, cards: trayItems.map(mcardOf), over: (ev) => { ev.preventDefault(); }, drop: dropOn('none') };
+const base = { isMatrix: view === 'matrix', regions, tray, matrixDone: showDone, matrixMsg: this.state.matrixMsg, toggleMatrixDone: (ev) => { WD.setPref('wd-tasks-matrix-done', !!ev.target.checked); self.setState({ matrixDone: !!ev.target.checked }); }, olderRows, olderCards, olderLabel, hasOlder: olderRows.length > 0, olderOpen: !!this.state.olderOpen, olderOpenStr: String(!!this.state.olderOpen), toggleOlder, viewTabs, columns, isBoard: view === 'board', isList: view === 'list', t, dark, nav: WD.nav('Task.dc.html', t), themeLabel: dark ? 'Light mode' : 'Dark mode', toggleDark: () => { d.dark = !dark; WD.save(); self.forceUpdate(); }, taskRows, hasTask: !!cur, noTask: !cur, newTitle: this.state.newTitle, onNewTitle: (e) => self.setState({ newTitle: e.target.value }) };
 base.addTask = (e) => {
 if (e && e.preventDefault) e.preventDefault();
 const v = self.state.newTitle.trim();
@@ -548,6 +759,12 @@ const tk = WD.todayKey();
 const inPlan = d.plan.some((p) => p.task === cur.id && p.date === tk);
 return Object.assign(base, WD.captureVals(self, d, t), {
 cur,
+curUnplanned: !!cur.unplanned,
+curEffort: WD.rating(cur.effort), curImpact: WD.rating(cur.impact),
+setCurEffort: (e) => { self.rate(cur.id, e.target.value, undefined); },
+setCurImpact: (e) => { self.rate(cur.id, undefined, e.target.value); },
+curHasGroup: !!groupDef(cur).id, curGroupLabel: groupDef(cur).label || '', curGroupBg: groupDef(cur).pill || '',
+curHasHalf: ratingOf(cur).hasHalf, curHalfText: ratingOf(cur).halfText,
 setTitle: (e) => { cur.title = e.target.value; self.commit(); },
 setStatus: (e) => { self.applyStatus(cur, e.target.value); },
 setLink: (e) => { cur.link = e.target.value; self.commit(); },

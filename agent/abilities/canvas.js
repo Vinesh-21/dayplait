@@ -21,9 +21,9 @@ registry.register({
   input: { properties: { collection: str(80) } },
   async handler(input, api) {
     return api.read((d) => {
-      const names = Object.fromEntries(d.collections.map((c) => [c.id, c.name]));
+      const names = Object.fromEntries(d.boardCollections.map((c) => [c.id, c.name]));
       const boards = d.boards.filter((b) => !input.collection || b.collection === input.collection).map((b) => Object.assign(row(b), { collectionName: names[b.collection] || '' }));
-      return { boards, collections: d.collections.map((c) => ({ id: c.id, name: c.name })), templates: d.templates.map((t) => ({ id: t.id, name: t.name })) };
+      return { boards, collections: d.boardCollections.map((c) => ({ id: c.id, name: c.name })), templates: d.templates.map((t) => ({ id: t.id, name: t.name })) };
     });
   },
 });
@@ -33,7 +33,11 @@ registry.register({
   description: 'Check a board for things that read badly: parts that overlap, a label too long for its shape, a connection through a part, a part with no connection.',
   input: { properties: { id: str(80) }, required: ['id'] },
   async handler(input, api) {
-    return api.read((d, WD, st) => ({ id: input.id, problems: st.window.WDDiagram.check(findBoard(d, input.id)) }));
+    return api.read((d, WD, st) => {
+      const problems = st.window.WDDiagram.check(findBoard(d, input.id));
+      const routing = problems.filter((p) => p.kind === 'crosses-part').map((p) => ({ connection: (p.names || []).join('>') || (p.ids || []).join('>'), problem: p.where || 'the arrow passes through a part' }));
+      return { id: input.id, problems, routing };
+    });
   },
 });
 
@@ -56,7 +60,7 @@ registry.register({
 
 registry.register({
   name: 'diagram_create', page: 'canvas', access: 'write',
-  description: 'Draw a new board from a description; Dayplait places and joins everything, so send no positions, sizes or colours. type "flow" (the default): parts (key, label, kind), connections (from, to, label?) and groups; kinds: step, decision, start, end, store, external, note, code. type "sequence": participants (key, label) and messages in order ({from, to, label?, style?} or {note, over}). type "data-model": records (key, label, fields) and relations ({from, to, kind?, label?}). The board goes into the "Agent diagrams" collection and is marked as drawn by an agent. Nothing is drawn if the description has a fault; each fault says where and what to change.',
+  description: 'Draw a new board from a description; Dayplait places and joins everything, so send no positions, sizes or colours: use a part\'s `role` (process, decision, start, end, store, external, actor, note) for its colour, a group\'s `section` for the frame colour, and `icon` (an item name or id from library_list; call library_list first) for a library picture. The result\'s `routing` lists any arrow that could not be kept clear of a part: change the description (reorder, group differently, remove a connection) and call again. Otherwise: type "flow" (the default): parts (key, label, kind), connections (from, to, label?) and groups; kinds: step, decision, start, end, store, external, note, code. type "sequence": participants (key, label) and messages in order ({from, to, label?, style?} or {note, over}). type "data-model": records (key, label, fields) and relations ({from, to, kind?, label?}). The board goes into the "Agent diagrams" collection and is marked as drawn by an agent. Nothing is drawn if the description has a fault; each fault says where and what to change.',
   input: {
     properties: {
       type: { type: 'string', enum: ['flow', 'sequence', 'data-model'] },
@@ -71,14 +75,70 @@ registry.register({
     },
   },
   async handler(input, api) {
+    const icons = await resolveIcons(input, api);
     const out = await api.write((d, WD, st) => {
-      const r = st.window.WDDiagram.draw(input, { prefix: 'd' });
+      const r = st.window.WDDiagram.draw(input, { prefix: 'd', icons });
       if (!r.ok) throw new InputError('The description has problems, so nothing was drawn.', r.faults);
-      return addBoard(d, WD, r.description.title, r.els, { description: r.description, problems: r.problems });
+      return addBoard(d, WD, r.description.title, r.els, { description: r.description, problems: r.problems, routing: r.routing });
     });
     return out.result;
   },
 });
+
+/* the bundled libraries and the person's own, flattened to [{ id, name, library, elements }] in a stable order */
+async function libraryItems(api) {
+  return api.read(async (d, WD) => {
+    const libs = await WD.libs.list();
+    const items = [];
+    libs.forEach((lib) => {
+      const file = lib.builtin ? lib.name : lib.name;
+      lib.items.forEach((it, i) => items.push({ id: `lib:${file}:${i}`, name: it.name || '', library: lib.title || lib.name, elements: it.elements }));
+    });
+    return items;
+  });
+}
+
+/** Parts that ask for an icon get the library item's elements; an unknown or empty one is a fault and nothing is drawn. */
+async function resolveIcons(input, api) {
+  const parts = input && Array.isArray(input.parts) ? input.parts : [];
+  const asked = parts.map((p, i) => ({ p, i })).filter((x) => x.p && typeof x.p.icon === 'string' && x.p.icon.trim());
+  if (!asked.length) return null;
+  const items = await libraryItems(api), found = {}, faults = [];
+  const names = items.map((x) => x.name).filter(Boolean);
+  asked.forEach(({ p, i }) => {
+    const want = p.icon.trim(), low = want.toLowerCase();
+    const hit = items.find((x) => x.id === want) || items.find((x) => x.name && x.name.toLowerCase() === low);
+    if (!items.length) faults.push({ path: `parts[${i}].icon`, problem: 'there are no libraries to take an icon from', hint: 'leave out "icon", or add a library in Dayplait first' });
+    else if (!hit) { const near = names.find((n) => n.toLowerCase().includes(low) || low.includes(n.toLowerCase())); faults.push({ path: `parts[${i}].icon`, problem: `no library item called "${want.slice(0, 40)}"`, hint: near ? `did you mean "${near}"? Call library_list to see the items` : 'call library_list to see the items' }); }
+    else if (!hit.elements.some((e) => e && e.type !== 'image' && e.type !== 'frame' && e.type !== 'magicframe')) faults.push({ path: `parts[${i}].icon`, problem: 'that item has nothing that can be drawn (only pictures or frames)', hint: 'pick another item' });
+    else found[p.key] = hit.elements;
+  });
+  if (faults.length) throw new InputError('Some icons could not be used, so nothing was drawn.', faults);
+  return found;
+}
+
+registry.register({
+  name: 'library_list', page: 'canvas', access: 'read',
+  description: 'List the library items (icons and shapes) that can be used as the icon of a diagram part: the bundled libraries and the ones in the Libraries folder. Pass an item name or its id as a part\'s "icon". Search with `query`; page with `limit` and `after`.',
+  input: { properties: { query: str(80), limit: { type: 'integer', minimum: 1, maximum: 100 }, after: str(200) } },
+  async handler(input, api) {
+    const all = await libraryItems(api), q = String(input.query || '').toLowerCase().trim();
+    const rows = all.filter((x) => !q || x.name.toLowerCase().includes(q) || x.library.toLowerCase().includes(q));
+    const limit = Math.min(100, Math.max(1, input.limit || 50));
+    let start = 0;
+    if (input.after) { const k = rows.findIndex((x) => x.id === input.after); start = k < 0 ? 0 : k + 1; }
+    const page = rows.slice(start, start + limit);
+    const out = { items: page.map((x) => { const u = window_bounds(x.elements); return { id: x.id, name: x.name || '(unnamed)', library: x.library, w: u.w, h: u.h }; }), total: rows.length };
+    if (start + limit < rows.length) out.next = page[page.length - 1].id;
+    return out;
+  },
+});
+/* a rough size from the raw elements, enough to choose an icon */
+function window_bounds(els) {
+  let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+  els.forEach((e) => { if (e && Number.isFinite(e.x) && Number.isFinite(e.y)) { x1 = Math.min(x1, e.x); y1 = Math.min(y1, e.y); x2 = Math.max(x2, e.x + (Number(e.width) || 0)); y2 = Math.max(y2, e.y + (Number(e.height) || 0)); } });
+  return Number.isFinite(x1) ? { w: Math.round(x2 - x1), h: Math.round(y2 - y1) } : { w: 0, h: 0 };
+}
 
 /** A board an agent drew goes into Agent diagrams, marked as the agent's. */
 function addBoard(d, WD, title, els, extra) {
@@ -88,6 +148,7 @@ function addBoard(d, WD, title, els, extra) {
   const result = { boardId: board.id, collection: collection.id };
   if (extra && extra.description) { const g = Object.assign({}, extra.description); delete g.type; result.graph = g; result.type = extra.description.type || 'flow'; }
   if (extra && extra.problems) result.problems = extra.problems;
+  if (extra && extra.routing) result.routing = extra.routing;
   if (extra && extra.skipped) result.skipped = extra.skipped;
   return { result, summary: `Drew the diagram "${clip(title, 60)}"`, ids: [board.id] };
 }
@@ -113,7 +174,7 @@ registry.register({
       if (description) {
         const r = DG.draw(description, { prefix: 'm' });
         if (!r.ok) throw new InputError('The Mermaid text has problems, so nothing was drawn.', r.faults);
-        return addBoard(d, WD, r.description.title, r.els, { description: r.description, problems: r.problems });
+        return addBoard(d, WD, r.description.title, r.els, { description: r.description, problems: r.problems, routing: r.routing });
       }
       const conv = cv.fromExcalidraw(JSON.parse(JSON.stringify(src)));
       if (!conv.els.length) throw new InputError('Nothing was drawn.', [{ path: 'elements', problem: conv.skipped ? 'only pictures and frames were found, which are not supported' : 'there are no elements to draw' }]);
@@ -256,7 +317,7 @@ registry.register({
       const b = findBoard(d, input.id), patch = Object.assign({}, input); delete patch.id;
       const r = st.window.WDDiagram.update(b, patch);
       if (!r.ok) throw new InputError('The change has problems, so nothing was changed.', r.faults);
-      return { result: { boardId: b.id, graph: r.graph, problems: r.problems }, summary: `Changed the diagram "${clip(b.name, 60)}"`, ids: [b.id] };
+      return { result: { boardId: b.id, graph: r.graph, problems: r.problems, routing: r.routing || [] }, summary: `Changed the diagram "${clip(b.name, 60)}"`, ids: [b.id] };
     });
     return out.result;
   },

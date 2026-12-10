@@ -75,10 +75,20 @@ async function openStore(invoke, opts) {
   const sandboxInvoke = (cmd, args) => {
     if (cmd === 'read_data') return Promise.resolve(text);
     if (cmd === 'write_data') return Promise.reject(new Error('The agent host saves through its own guarded path.'));
+    /* a read writes nothing: the copy kept before the first collection split is the guard's restore point when it changes something */
+    if (cmd === 'save_backup' && args && /^pre-collection-split-/.test(String(args.label))) return Promise.resolve('');
     return invoke(cmd, args);
   };
   const context = vm.createContext({
     window, console: { warn() {}, error() {}, log() {} }, setTimeout, clearTimeout, TextEncoder, Blob, btoa, atob, Uint8Array, ArrayBuffer,
+    /* the libraries that ship with the app are read from what was packed with the host, never from the network */
+    fetch: async (url) => {
+      const name = decodeURIComponent(String(url).replace(/^\.\//, ''));
+      let text;
+      try { text = /^libraries\/[^/]+$/.test(name) ? source(name) : undefined; } catch (e) { text = undefined; }
+      if (text === undefined) return { ok: false, text: async () => '', json: async () => { throw new Error('not found'); } };
+      return { ok: true, text: async () => text, json: async () => JSON.parse(text) };
+    },
     crypto: require('crypto').webcrypto, invoke: sandboxInvoke, open: null, document: { createElement: () => ({ getContext: () => null }) },
   });
   vm.runInContext(source('tauri-bridge.js').replace(/^import .*$/gm, '').replace('export const', 'const'), context, { filename: 'tauri-bridge.js' });

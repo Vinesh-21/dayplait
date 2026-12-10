@@ -116,3 +116,20 @@ test('500 tasks and 500 plan rows still reorder and move quickly', async ({ app,
   await expect.poll(() => app.saved().plan[0].title).toBe('Row 499');
   expect(Date.now() - start).toBeLessThan(process.env.CI ? 3000 : 1500);
 });
+
+// Spec 007: the Review line counts what was finished this week by priority group
+const doneAt = (n, title, effort, impact, extra) => task(n, Object.assign({ title, effort, impact, status: 'done', logs: [{ id: 'l' + n, at: new Date().toISOString(), text: 'x', tag: 'Done' }] }, extra));
+
+test('Review says how many tasks finished this week in each group, leaving out zeros', async ({ app, page }) => {
+  await open(app, page, { tasks: [doneAt(101, 'A', 'low', 'high'), doneAt(102, 'B', 'low', 'high'), doneAt(103, 'C', 'high', 'high'), doneAt(104, 'D'), task(105, { title: 'Open', effort: 'low', impact: 'low' })], plan: [] });
+  await expect(page.getByText('Finished this week:')).toBeVisible();
+  await expect(page.getByText('2 Quick Wins', { exact: true })).toBeVisible();
+  await expect(page.getByText('1 Major Projects', { exact: true })).toBeVisible();
+  await expect(page.getByText('1 not rated', { exact: true })).toBeVisible();
+  await expect(page.getByText(/Fill Ins|Thankless/)).toHaveCount(0);
+});
+
+test('with no rated task the line is not shown', async ({ app, page }) => {
+  await open(app, page, { tasks: [doneAt(101, 'A')], plan: [] });
+  await expect(page.getByText('Finished this week:')).toHaveCount(0);
+});

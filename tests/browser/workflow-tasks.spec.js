@@ -16,7 +16,7 @@ test('a card shows the date chip, subtask progress and counts, and nothing when 
   const late = card(page, 'Late one');
   await expect(late).toContainText('Overdue');
   await expect(late).toContainText('1 of 2 subtasks');
-  await expect(late).toContainText('1 note');
+  await expect(late).toContainText('↗ N');
   await expect(late).toContainText('1 open doubt');
   await expect(late).toContainText('1 board');
   const plain = card(page, 'Plain one');
@@ -90,7 +90,8 @@ test('Done with an open subtask asks; Escape cancels, Tick them ticks, Leave the
 
 test('a card moves with Move to, with the arrow keys and by drag, and has no status dropdown', async ({ app, page }) => {
   await open(app, page, file([task(101, { title: 'Garden' })]));
-  await expect(page.locator('select')).toHaveCount(0);
+  /* the only selects on a card are its Effort and Impact (spec 007), never a status */
+  await expect(page.locator('select:not([aria-label^="Effort of"]):not([aria-label^="Impact of"])')).toHaveCount(0);
   await pick(page, 'Garden', 'In progress');
   await expect.poll(() => stored(app, 'TASK-101').status).toBe('in-progress');
   const c = card(page, 'Garden');
@@ -103,7 +104,8 @@ test('a card moves with Move to, with the arrow keys and by drag, and has no sta
   await card(page, 'Garden').focus();
   await page.keyboard.press('ArrowLeft');
   await expect.poll(() => stored(app, 'TASK-101').status).toBe('in-progress');
-  await card(page, 'Garden').dragTo(page.getByRole('region', { name: 'Done' }));
+  /* the middle of a card now holds Effort and Impact selects, which do not start a drag, so it is picked up by its edge */
+  await card(page, 'Garden').dragTo(page.getByRole('region', { name: 'Done' }), { sourcePosition: { x: 8, y: 8 } });
   await expect.poll(() => stored(app, 'TASK-101').status).toBe('done');
 });
 

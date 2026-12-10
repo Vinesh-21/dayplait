@@ -2,7 +2,7 @@
 const { test, expect, sample, task } = require('./support/app');
 
 const ago = (days) => new Date(Date.now() - days * 86400000 - 60000).toISOString();
-const doubt = (id, text, extra) => Object.assign({ id, text, task: '', askedTo: ['Ravi'], status: 'open', answer: '', askedAt: ago(0.1) }, extra);
+const doubt = (id, text, extra) => Object.assign({ id, text, task: '', askedTo: ['Ravi'], status: 'open', answer: '', askedAt: ago(0) }, extra);
 const open = async (app, page, doubts, extra) => { await app.desktop(sample(Object.assign({ tasks: [task(101, { title: 'Garden' })], notes: [], doubts }, extra))); await app.open('Doubts.dc.html'); };
 const stored = (app, id) => app.saved().doubts.find((x) => x.id === id);
 

@@ -61,10 +61,11 @@ test('the Agent diagrams collection is made once and keeps its id when renamed o
   assert.deepEqual(plain(a), { id: 'agent-diagrams', name: 'Agent diagrams' });
   a.name = 'My drawings';
   assert.equal(WD.agentCollection(d).name, 'My drawings');
-  assert.equal(d.collections.length, 1);
-  d.collections = [];
+  assert.equal(d.boardCollections.length, 1);
+  assert.equal(d.collections.length, 0);
+  d.boardCollections = [];
   assert.equal(WD.agentCollection(d).id, 'agent-diagrams');
-  assert.equal(d.collections.length, 1);
+  assert.equal(d.boardCollections.length, 1);
 });
 
 const { agentSettings, agentCtx } = require('./helpers');

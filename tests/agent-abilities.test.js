@@ -93,7 +93,7 @@ test('diagram_create puts a marked board in Agent diagrams with arrows bound to 
   assert.equal(board.name, 'Checkout flow');
   assert.equal(board.origin, 'agent');
   assert.equal(board.collection, 'agent-diagrams');
-  assert.deepEqual(plain(saved.collections.map((c) => [c.id, c.name])), [['agent-diagrams', 'Agent diagrams']]);
+  assert.deepEqual(plain(saved.boardCollections.map((c) => [c.id, c.name])), [['agent-diagrams', 'Agent diagrams']]);
   const ids = new Set(board.els.map((e) => e.id));
   const arrows = board.els.filter((e) => e.type === 'arrow');
   assert.equal(arrows.length, 11);
@@ -126,7 +126,7 @@ test('the same description twice makes two boards', async () => {
   assert.notEqual(a.data.boardId, b.data.boardId);
   const saved = JSON.parse(disk.file);
   assert.equal(saved.boards.length, 2);
-  assert.equal(saved.collections.length, 1);
+  assert.equal(saved.boardCollections.length, 1);
   assert.deepEqual(plain(saved.boards[0].els.map((e) => [e.dk, e.x, e.y])), plain(saved.boards[1].els.map((e) => [e.dk, e.x, e.y])));
 });
 
@@ -399,6 +399,9 @@ test('plan: adding twice is refused, moving out needs a reason that lands in the
   assert.equal(d.plan.some((p) => p.id === r.id), false);
   assert.equal(d.tasks.find((x) => x.id === 'TASK-104').logs[0].tag, 'Moved out of today');
   const u = await call(a, 'plan_unplanned_add', { title: 'Phone call', reason: 'Meeting' });
+  assert.match(u.task, /^TASK-\d+$/);
+  assert.equal(disk(a).tasks.find((x) => x.id === u.task).unplanned, true);
+  assert.equal((await call(a, 'tasks_list', {})).tasks.find((x) => x.id === u.task).unplanned, true);
   await call(a, 'plan_delete', { id: u.id });
   d = disk(a);
   assert.equal(d.plan.some((p) => p.id === u.id), false);
@@ -605,4 +608,135 @@ test('diagram_create draws a sequence and a data model; board_import draws Merma
   const x = await call(a, 'board_import', { format: 'excalidraw', text: JSON.stringify({ elements: ex }) });
   assert.equal(x.skipped, 1);
   assert.equal(disk(a).boards.find((b) => b.id === x.boardId).els.length, 2);
+});
+
+/* ---------- spec 006: library icons, roles, routing ---------- */
+test('library_list pages and searches the bundled libraries, and reads nothing it should not', async () => {
+  const { ctx } = canvasCtx();
+  const all = await run.call(ctx, 'library_list', { limit: 5 });
+  assert.equal(all.isError, false, JSON.stringify(all.error));
+  assert.ok(all.data.total > 10, 'total ' + all.data.total);
+  assert.equal(all.data.items.length, 5);
+  assert.match(all.data.items[0].id, /^lib:[^:]+:\d+$/);
+  assert.ok(all.data.next);
+  const page2 = await run.call(ctx, 'library_list', { after: all.data.next, limit: 5 });
+  assert.equal(page2.data.items[0].id !== all.data.next, true);
+  assert.equal(page2.data.items.length, 5);
+  assert.notEqual(page2.data.items[0].id, all.data.items[0].id);
+  const none = await run.call(ctx, 'library_list', { query: 'zzzz-no-such-item' });
+  assert.deepEqual(plain(none.data), { items: [], total: 0 });
+});
+
+test('a part with an icon is drawn as a library group; an unknown icon draws nothing and says why', async () => {
+  const { ctx, disk } = canvasCtx();
+  const items = (await run.call(ctx, 'library_list', { limit: 100 })).data.items.filter((i) => i.w > 0 && i.w < 220 && i.h < 220);
+  const pick = items[0];
+  const good = await run.call(ctx, 'diagram_create', { parts: [{ key: 'a', label: 'Web app', icon: pick.id }, { key: 'b', label: 'Database', role: 'store' }], connections: [{ from: 'a', to: 'b' }] });
+  assert.equal(good.isError, false, JSON.stringify(good.error));
+  const board = JSON.parse(disk.file).boards.find((b) => b.id === good.data.boardId);
+  const lib = board.els.filter((e) => e.gs === 'library');
+  assert.ok(lib.length >= 3);
+  assert.equal(new Set(lib.map((e) => e.g)).size, 1);
+  assert.equal(lib[0].gn, 'Web app');
+  const arrow = board.els.find((e) => e.type === 'arrow');
+  assert.ok(board.els.some((e) => e.id === arrow.b0.id && e.gs === 'library'));
+  assert.equal(good.data.problems.filter((p) => p.kind === 'crosses-part').length, 0);
+  const before = JSON.parse(disk.file).boards.length;
+  const bad = await run.call(ctx, 'diagram_create', { parts: [{ key: 'a', label: 'A', icon: 'no such iconn' }] });
+  assert.equal(bad.isError, true);
+  assert.match(JSON.stringify(bad.error), /icon/);
+  assert.equal(JSON.parse(disk.file).boards.length, before);
+});
+
+test('role colours the part, an unknown role is refused with a hint, and a clear diagram has an empty routing list', async () => {
+  const { ctx, disk } = canvasCtx();
+  const r = await run.call(ctx, 'diagram_create', { parts: [{ key: 'a', label: 'User', role: 'actor' }, { key: 'b', label: 'API' }], groups: [{ key: 'g', label: 'Backend', section: 'store' }], connections: [{ from: 'a', to: 'b' }] });
+  assert.equal(r.isError, false, JSON.stringify(r.error));
+  assert.deepEqual(plain(r.data.routing), []);
+  const board = JSON.parse(disk.file).boards.find((b) => b.id === r.data.boardId);
+  assert.equal(board.els.find((e) => e.dk === 'a').color, 'rose');
+  assert.equal(board.els.find((e) => e.dk === 'b').color, 'sky');
+  const bad = await run.call(ctx, 'diagram_create', { parts: [{ key: 'a', label: 'A', role: 'stor' }] });
+  assert.equal(bad.isError, true);
+  assert.match(JSON.stringify(bad.error), /did you mean \\?"store\\?"/);
+});
+
+test('library_list works with no libraries, and diagram_update reports routing', async () => {
+  const { ctx } = canvasCtx();
+  const made = await run.call(ctx, 'diagram_create', { parts: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }], connections: [{ from: 'a', to: 'b' }] });
+  const upd = await run.call(ctx, 'diagram_update', { id: made.data.boardId, add: { parts: [{ key: 'c', label: 'C' }], connections: [{ from: 'b', to: 'c' }] } });
+  assert.equal(upd.isError, false, JSON.stringify(upd.error));
+  assert.deepEqual(plain(upd.data.routing), []);
+  const chk = await run.call(ctx, 'board_check', { id: made.data.boardId });
+  assert.deepEqual(plain(chk.data.routing), []);
+});
+
+test('library_list works in read-only mode', async () => {
+  const ro = canvasCtx({ settings: { level: 'read' } });
+  const r = await run.call(ro.ctx, 'library_list', { limit: 3 });
+  assert.equal(r.isError, false, JSON.stringify(r.error));
+  assert.equal(r.data.items.length, 3);
+});
+
+// Spec 007: Effort, Impact and the priority groups through task_create, task_update and tasks_list
+test('task_create and task_update set, keep and clear effort and impact, and tasks_list filters by group', async () => {
+  const a = fullCtx({ data: { tasks: [task(101, { title: 'Plain' })] } });
+  const made = await call(a, 'task_create', { title: 'Wash the car', effort: 'low', impact: 'high' });
+  assert.deepEqual(plain([made.effort, made.impact, made.group]), ['low', 'high', 'quick-wins']);
+  const half = await call(a, 'task_create', { title: 'Half', effort: 'high' });
+  assert.deepEqual(plain([half.effort, half.impact, half.group]), ['high', '', 'unrated']);
+  const quick = await call(a, 'tasks_list', { group: 'quick-wins' });
+  assert.deepEqual(plain(quick.tasks.map((t) => t.title)), ['Wash the car']);
+  assert.deepEqual(plain(quick.tasks[0].group), 'quick-wins');
+  const unrated = await call(a, 'tasks_list', { group: 'unrated' });
+  assert.deepEqual(plain(unrated.tasks.map((t) => t.title)), ['Plain', 'Half']);
+  const up = await call(a, 'task_update', { id: made.id, impact: 'low' });
+  assert.deepEqual(plain([up.effort, up.impact, up.group]), ['low', 'low', 'fill-ins']);
+  assert.equal((await call(a, 'tasks_list', { group: 'quick-wins' })).total, 0);
+  const left = await call(a, 'task_update', { id: made.id, title: 'Wash the van' });
+  assert.deepEqual(plain([left.effort, left.impact]), ['low', 'low']);
+  const cleared = await call(a, 'task_update', { id: made.id, effort: 'none', impact: 'none' });
+  assert.deepEqual(plain([cleared.effort, cleared.impact, cleared.group]), ['', '', 'unrated']);
+  const got = await call(a, 'task_get', { id: half.id });
+  assert.deepEqual(plain([got.effort, got.group]), ['high', 'unrated']);
+});
+
+test('a finished task is left out when a group is asked for, and every group name works', async () => {
+  const a = fullCtx({ data: { tasks: [task(101, { title: 'A', effort: 'high', impact: 'high', status: 'done' }), task(102, { title: 'B', effort: 'high', impact: 'high' }), task(103, { title: 'C', effort: 'high', impact: 'low' }), task(104, { title: 'D', effort: 'low', impact: 'low' })] } });
+  assert.deepEqual(plain((await call(a, 'tasks_list', { group: 'major-projects' })).tasks.map((t) => t.id)), ['TASK-102']);
+  assert.deepEqual(plain((await call(a, 'tasks_list', { group: 'thankless-tasks' })).tasks.map((t) => t.id)), ['TASK-103']);
+  assert.deepEqual(plain((await call(a, 'tasks_list', { group: 'fill-ins' })).tasks.map((t) => t.id)), ['TASK-104']);
+  assert.equal((await call(a, 'tasks_list', {})).total, 4);
+});
+
+test('a bad rating or group is refused with the allowed values, and nothing changes', async () => {
+  const a = fullCtx({ data: { tasks: [task(101, { title: 'Plain', effort: 'low' })] } });
+  const e = await refuse(a, 'task_update', { id: 'TASK-101', effort: 'medium' });
+  assert.match(e, /low, high, none/);
+  assert.match(await refuse(a, 'task_create', { title: 'X', impact: 'Huge' }), /low, high, none/);
+  assert.match(await refuse(a, 'tasks_list', { group: 'important' }), /quick-wins, major-projects, fill-ins, thankless-tasks, unrated/);
+  const t = (await call(a, 'task_get', { id: 'TASK-101' }));
+  assert.equal(t.effort, 'low');
+  assert.equal((await call(a, 'tasks_list', {})).total, 1);
+});
+
+test('read only keys can list by group but cannot set a rating', async () => {
+  const a = fullCtx({ data: { tasks: [task(101, { title: 'Plain', effort: 'low', impact: 'high' })] }, settings: { level: 'read' } });
+  assert.equal((await call(a, 'tasks_list', { group: 'quick-wins' })).total, 1);
+  const r = await run.call(a.ctx, 'task_update', { id: 'TASK-101', effort: 'high' });
+  assert.match(r.error.refused, /read only/);
+  assert.equal(a.disk.writes, 0);
+});
+
+test('the task abilities describe effort, impact and the groups to the assistant', () => {
+  const all = { enabled: true, level: 'write', pages: {} };
+  const by = (n) => registry.list(all).find((d) => d.name === n);
+  for (const n of ['task_create', 'task_update']) {
+    assert.deepEqual(plain(by(n).input.properties.effort.enum), ['low', 'high', 'none']);
+    assert.deepEqual(plain(by(n).input.properties.impact.enum), ['low', 'high', 'none']);
+    assert.match(by(n).description, /half a day/);
+    assert.match(by(n).description, /judgement/);
+  }
+  assert.deepEqual(plain(by('tasks_list').input.properties.group.enum), ['quick-wins', 'major-projects', 'fill-ins', 'thankless-tasks', 'unrated']);
+  assert.match(by('tasks_list').description, /Quick Wins/);
 });

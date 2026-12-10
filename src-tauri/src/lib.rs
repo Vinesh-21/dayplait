@@ -805,7 +805,7 @@ fn save_base64(app: AppHandle, subdir: String, name: String, data: String) -> Re
 }
 
 #[derive(Serialize)]
-struct LibFile {
+pub(crate) struct LibFile {
   name: String,
   text: String,
 }
@@ -817,7 +817,12 @@ fn libs_dir(app: &AppHandle) -> Result<PathBuf, String> {
 /// Every .excalidrawlib / .json file in <storage dir>/Libraries.
 #[tauri::command]
 fn list_libraries(app: AppHandle) -> Result<Vec<LibFile>, String> {
-  let dir = libs_dir(&app)?;
+  list_libraries_in(&active_dir(&app)?)
+}
+
+/// The same, for a data folder given directly (the agent host reads libraries this way).
+pub(crate) fn list_libraries_in(data: &Path) -> Result<Vec<LibFile>, String> {
+  let dir = data.join("Libraries");
   let mut out = Vec::new();
   if !dir.is_dir() {
     return Ok(out);

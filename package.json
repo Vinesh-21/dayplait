@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test tests/storage.test.js tests/data.test.js tests/canvas.test.js tests/runtime.test.js tests/images.test.js tests/arrows.test.js tests/notes-markdown.test.js tests/notes-schema.test.js tests/note-links.test.js tests/note-tree.test.js tests/note-toggle.test.js tests/workflow-pages.test.js tests/diagram.test.js tests/agent-guard.test.js tests/agent-abilities.test.js tests/mcp.test.js tests/agent-coverage.test.js",
+    "test": "node --test tests/storage.test.js tests/data.test.js tests/collections-split.test.js tests/matrix.test.js tests/canvas.test.js tests/runtime.test.js tests/images.test.js tests/arrows.test.js tests/notes-markdown.test.js tests/notes-schema.test.js tests/note-links.test.js tests/note-tree.test.js tests/note-toggle.test.js tests/workflow-pages.test.js tests/diagram.test.js tests/agent-guard.test.js tests/agent-abilities.test.js tests/mcp.test.js tests/agent-coverage.test.js",
     "test:browser": "playwright test",
     "build:agent": "node scripts/build-agent.mjs && node scripts/agent-docs.mjs",
     "tauri": "tauri",

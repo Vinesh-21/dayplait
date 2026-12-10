@@ -151,9 +151,10 @@ for (const { name, desc } of fixtures) {
   });
 }
 
-test('only two sample drawings may have a connection that passes through a part', () => {
+test('no sample drawing has a connection that passes through a part, and each says what it could not route', () => {
   const crossing = fixtures.filter(({ desc }) => D.draw(JSON.parse(JSON.stringify(desc))).problems.some((p) => p.kind === 'crosses-part')).map((f) => f.name);
-  assert.deepEqual(crossing, ['03-three-group-architecture', '15-cross-group-both-ways']);
+  assert.deepEqual(crossing, []);
+  for (const { desc } of fixtures) assert.ok(Array.isArray(D.draw(JSON.parse(JSON.stringify(desc))).routing));
 });
 
 test('check reports overlap, a label too tall, a connection through a part and a loose part', () => {
@@ -356,4 +357,95 @@ test('record and participant text that looks like markup is only ever text', () 
   const T = cv.theme({ ink: '#000', card: '#fff', muted: '#777', line: '#ddd', hair: '#eee', bg: '#fff', btn: '#000', btnInk: '#fff', dark: false });
   const svg = r.els.map((e) => cv.renderEl(e, T, null, {}, () => false)).join('');
   assert.equal(/<img\b/i.test(svg), false);
+});
+
+/* ---------- routing the arrows (spec 006) ---------- */
+const box = (x, y, w, h) => ({ x, y, w: w || 120, h: h || 60 });
+const goesThrough = (pts, bx) => { for (let k = 1; k < pts.length; k++) { const [p, q] = [pts[k - 1], pts[k]]; if (Math.max(p.x, q.x) > bx.x && Math.min(p.x, q.x) < bx.x + bx.w && Math.max(p.y, q.y) > bx.y && Math.min(p.y, q.y) < bx.y + bx.h) return true; } return false; };
+const full = (b, r, from, to) => [{ x: b[from].x + r.u0 * b[from].w, y: b[from].y + r.v0 * b[from].h }].concat(r.via, [{ x: b[to].x + r.u1 * b[to].w, y: b[to].y + r.v1 * b[to].h }]);
+
+test('an arrow goes round a part that is in the way, in horizontal and vertical runs only', () => {
+  const b = { a: box(0, 0), wall: box(200, -40, 120, 140), c: box(400, 0) };
+  const r = D.routeConnectors(b, [{ from: 'a', to: 'c' }], { direction: 'right' });
+  assert.equal(r.report.length, 0);
+  const pts = full(b, r.routes[0], 'a', 'c');
+  assert.equal(goesThrough(pts, b.wall), false);
+  for (let k = 1; k < pts.length; k++) assert.ok(pts[k].x === pts[k - 1].x || pts[k].y === pts[k - 1].y, 'run ' + k + ' is straight');
+});
+
+test('arrows that share a side leave from different spots', () => {
+  const b = { a: box(0, 100), t1: box(300, 0), t2: box(300, 100), t3: box(300, 200) };
+  const r = D.routeConnectors(b, ['t1', 't2', 't3'].map((t) => ({ from: 'a', to: t })), { direction: 'right' });
+  const vs = r.routes.map((x) => x.v0);
+  assert.equal(new Set(vs).size, 3);
+});
+
+test('a part walled in on every side is reported, and the arrow is still drawn', () => {
+  const b = { a: box(100, 100), w1: box(60, 60, 200, 10), w2: box(60, 170, 200, 10), w3: box(60, 60, 10, 120), w4: box(250, 60, 10, 120), far: box(600, 100) };
+  const r = D.routeConnectors(b, [{ from: 'a', to: 'far' }], { direction: 'right' });
+  assert.equal(r.routes.length, 1);
+  assert.equal(r.report.length, 1);
+  assert.equal(r.report[0].connection, 'a>far');
+});
+
+test('draw lists nothing to report for a clear diagram and keeps every sample free of crossings', () => {
+  const res = D.draw({ parts: [P('a', 'A'), P('b', 'B'), P('c', 'C')], connections: [{ from: 'a', to: 'b' }, { from: 'b', to: 'c' }, { from: 'c', to: 'a' }] });
+  assert.deepEqual(plain(res.routing), []);
+  assert.equal(res.problems.some((p) => p.kind === 'crosses-part'), false);
+});
+
+test('300 parts and 600 connections are routed in under two seconds', () => {
+  const parts = [], connections = [];
+  for (let i = 0; i < 300; i++) parts.push(P('p' + i, 'Part ' + i));
+  for (let i = 0; i < 300; i++) { connections.push({ from: 'p' + i, to: 'p' + ((i + 1) % 300) }); connections.push({ from: 'p' + i, to: 'p' + ((i * 7 + 3) % 300) }); }
+  const t = Date.now();
+  const res = D.draw({ parts, connections });
+  const took = Date.now() - t;
+  assert.equal(res.ok, true);
+  assert.ok(took < 2000, 'took ' + took + ' ms');
+});
+
+test('every palette colour exists in the canvas theme and has 4.5:1 text contrast in light and dark', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'canvas-editor.js'), 'utf8');
+  const fill = Object.fromEntries([...src.match(/var FILL = \{[\s\S]*?\};/)[0].matchAll(/(\w+): '(#[0-9a-f]{6})'/gi)].map((m) => [m[1], m[2]]));
+  const lum = (hex) => { const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  assert.equal(D.ROLES.length, 8);
+  for (const role of D.ROLES) {
+    const name = D.ROLE_COLORS[role];
+    assert.ok(fill[name], role + ' -> ' + name + ' is not a theme colour');
+    /* the app draws dark text on these light fills in both themes */
+    assert.ok(ratio('#0c0a09', fill[name]) >= 4.5, role + ' contrast ' + ratio('#0c0a09', fill[name]).toFixed(2));
+  }
+  assert.equal(new Set(D.ROLES.map((r) => D.ROLE_COLORS[r])).size, 8);
+});
+
+test('a busy diagram keeps room between parts, and arrows that crowd are reported', () => {
+  const parts = [], connections = [];
+  for (let i = 0; i < 12; i++) parts.push(P('p' + i, 'Service ' + i));
+  for (let i = 1; i < 12; i++) connections.push({ from: 'p0', to: 'p' + i });
+  for (let i = 1; i < 11; i++) connections.push({ from: 'p' + i, to: 'p' + (i + 1) });
+  const r = D.draw({ title: 'Busy', parts, connections }, { prefix: 'd' });
+  assert.equal(r.ok, true);
+  const boxes = r.els.filter((e) => e.dk && /^p\d+$/.test(e.dk));
+  assert.equal(boxes.length, 12);
+  let least = Infinity;
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+    const a = boxes[i], b = boxes[j];
+    const gx = Math.max(a.x - (b.x + b.w), b.x - (a.x + a.w)), gy = Math.max(a.y - (b.y + b.h), b.y - (a.y + a.h));
+    least = Math.min(least, Math.max(gx, gy));
+  }
+  assert.ok(least >= 40, 'parts are at least 40 px apart, got ' + least);
+  assert.ok(Array.isArray(r.routing));
+});
+
+test('an arrow that is not attached at both ends is reported, and a drawn flow has none', () => {
+  const r = D.draw({ title: 'T', parts: [P('a', 'A'), P('b', 'B')], connections: [{ from: 'a', to: 'b' }] }, { prefix: 'd' });
+  assert.equal(r.problems.filter((p) => p.kind === 'loose-arrow').length, 0);
+  const arrow = r.els.find((e) => e.type === 'arrow');
+  assert.ok(arrow.b0 && arrow.b1);
+  const els = r.els.map((e) => (e === arrow ? Object.assign({}, e, { b1: undefined }) : e));
+  const found = D.check({ els }).filter((p) => p.kind === 'loose-arrow');
+  assert.equal(found.length, 1);
+  assert.match(found[0].where, /end/);
 });

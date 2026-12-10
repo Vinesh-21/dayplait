@@ -1,0 +1,32 @@
+{
+ "tasks": [],
+ "plan": [
+  {
+   "id": "p1",
+   "title": "Fix login",
+   "task": "",
+   "date": "2026-12-01",
+   "done": false,
+   "unplanned": true,
+   "reason": "Urgent"
+  },
+  {
+   "id": "p2",
+   "title": "Fix login",
+   "task": "",
+   "date": "2026-12-02",
+   "done": true,
+   "unplanned": true,
+   "reason": "Urgent"
+  },
+  {
+   "id": "p3",
+   "title": "Help Sam",
+   "task": "",
+   "date": "2026-12-02",
+   "done": false,
+   "unplanned": true,
+   "reason": "Helping someone"
+  }
+ ]
+}

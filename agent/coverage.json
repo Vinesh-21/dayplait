@@ -88,6 +88,12 @@
    "task_delete"
   ]
  },
+ "Matrix view": {
+  "abilities": [
+   "tasks_list",
+   "task_update"
+  ]
+ },
  "Board view": {
   "abilities": [
    "tasks_list",
@@ -198,6 +204,7 @@
    "board_get",
    "board_render",
    "board_check",
+   "library_list",
    "diagram_create",
    "diagram_update",
    "board_add_element",

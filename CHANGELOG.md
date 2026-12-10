@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### Added
+- Tasks: optional **Effort** and **Impact** ratings (Low or High) and a **Matrix** view with four groups (Quick Wins, Major Projects, Fill Ins, Thankless Tasks) and an Unrated tray; drag a card or use **Move to**. Today's **Add to today** list is sorted by group, Review shows tasks finished this week by group, and agents can set and filter ratings (`effort`, `impact`, `group`).
+- Notes: drag the sidebar edge to resize it (220 to 520 px); it floats above the note. Keyboard: Left, Right, Home, End, Enter.
+- Canvas: the Boards, Layers and Library panels widen by dragging their inner edge, up to 520 px.
+- Canvas: two magnifier tools in the top toolbar (also **Z**): drag over an area to zoom in or out to it, or click to zoom one step; and a **Zoom sensitivity** setting in the menu.
+- Canvas: library items with several parts are placed as one named group, marked **Library**.
+- Tasks: urgent work added on Today also appears in Tasks, tagged **Unplanned**; an **Older tasks (N)** group tucks away finished and excess tasks; a card shows its first linked note on one line.
+- Agent access: arrows are routed around parts and a `routing` list reports any that could not be; parts take a `role` (colour) and an `icon` (a library item); groups take a `section`; new `library_list` ability.
+
+### Changed
+- Agent access: `board_check` reports an arrow that is not attached to a part at either end (`loose-arrow`).
+- Agent diagrams: more room between parts, groups and arrows, wider lanes where arrows run side by side, and arrows that still run closer than 14 px are listed in `routing`.
+- Notes and Canvas collections are now separate. The first open after updating splits them by what each holds, keeps a copy in Backups first, and loses nothing. An older copy of the app opening a newer data file will not see the Canvas grouping.
+- Canvas: the Templates section starts collapsed. Diagram colours follow one palette.
+
+### Fixed
+- Canvas: text no longer disappears or jumps when you zoom while typing.
+
 ## 0.6.0-beta.2 - 2026-12-10 (beta)
 
 ### Added

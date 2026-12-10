@@ -27,11 +27,16 @@ a{color:inherit;text-decoration:none}
 .ghost{border:0;background:transparent;cursor:pointer;font-family:Inter,sans-serif;color:inherit}
 .ghost:hover{background:rgba(120,113,108,0.14)}
 .ghost:focus-visible,.gbtn:focus-visible,.nrow:focus-visible,.notes-side button:focus-visible,.notes-side input:focus-visible{outline:2px solid currentColor;outline-offset:1px}
-.notes-side{flex:0 0 288px;width:288px;box-sizing:border-box;border-right:1px solid;padding:24px 14px;display:flex;flex-direction:column;gap:14px;position:sticky;top:0;height:100vh;overflow-y:auto}
+.notes-slot{--sw:288px;flex:0 0 var(--sw);width:var(--sw);margin-right:min(0px,calc(288px - var(--sw)));box-sizing:border-box;position:sticky;top:0;height:100vh;z-index:999;display:flex}
+.notes-side{flex:1 1 auto;min-width:0;box-sizing:border-box;border-right:1px solid;padding:24px 14px;display:flex;flex-direction:column;gap:14px;height:100%;overflow-y:auto}
+.notes-grip{position:absolute;top:0;right:-5px;bottom:0;width:10px;cursor:col-resize;touch-action:none;display:flex;justify-content:center}
+.notes-grip::after{content:"";width:2px;height:100%;background:transparent;border-radius:2px}
+.notes-grip:hover::after,.notes-grip:focus-visible::after,.notes-grip.on::after{background:currentColor;opacity:0.45}
+.notes-grip:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
 .notes-page{padding:48px 56px 96px}.notes-bar{padding:14px 24px}
 @media (max-width: 600px){.notes-page{padding:24px 14px 64px}.notes-bar{padding:10px 12px}}
 .app-main.notes-main{padding:0 !important;gap:0 !important}
-@media (max-width: 859px){.notes-side{flex:0 0 auto;width:100%;height:auto;position:static;border-right:0;border-bottom:1px solid;max-height:60vh}}
+@media (max-width: 859px){.notes-slot{flex:0 0 auto;width:100%;margin-right:0;height:auto;position:static;z-index:auto}.notes-side{height:auto;border-right:0;border-bottom:1px solid;max-height:60vh}.notes-grip{display:none}}
 </style>
 </head>
 <body>
@@ -57,6 +62,7 @@ a{color:inherit;text-decoration:none}
 </nav>
 
 <sc-if value="{{sideOpen}}" hint-placeholder-val="{{ true }}">
+<div class="notes-slot" style="--sw: {{sideWpx}}">
 <aside class="notes-side" aria-label="Notes sidebar" style="background: {{t.soft}}; border-color: {{t.hair}}">
 <div style="display: flex; align-items: center; gap: 2px; padding: 0 4px">
 <h1 style="{{t.h2}}flex: 1 1 auto; margin: 0;">Notes</h1>
@@ -102,6 +108,8 @@ a{color:inherit;text-decoration:none}
 <sc-if value="{{noList}}" hint-placeholder-val="{{ false }}"><div style="padding: 8px 10px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start"><p role="status" style="margin: 0; font-size: 14px; color: {{t.muted}}">{{emptyText}}</p><sc-if value="{{noNotes}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{newNote}}" style="{{t.btnP}}{{t.btnS}}">New note</button></sc-if></div></sc-if>
 </section>
 </aside>
+<div class="{{gripClass}}" role="separator" aria-orientation="vertical" aria-label="Resize notes sidebar" aria-valuemin="{{sideMin}}" aria-valuemax="{{sideMax}}" aria-valuenow="{{sideW}}" tabIndex="0" onPointerDown="{{gripDown}}" onPointerMove="{{gripMove}}" onPointerUp="{{gripUp}}" onPointerCancel="{{gripUp}}" onKeyDown="{{gripKey}}" onDoubleClick="{{gripReset}}" style="color: {{t.ink}}"></div>
+</div>
 </sc-if>
 
 <main class="app-main notes-main" style="background: {{t.cardBg}}; min-width: 0">
@@ -245,9 +253,11 @@ a{color:inherit;text-decoration:none}
 class Component extends DCLogic {
 constructor(props) {
 super(props);
-this.state = { selId: '', q: '', side: true, shut: {}, collShut: {}, renaming: '', dragId: '', over: '', locked: '', dlg: null };
+this.state = { selId: '', q: '', side: true, shut: {}, collShut: {}, renaming: '', dragId: '', over: '', locked: '', dlg: null, sideW: WD.pref('wd-notes-side-w', 288, 220, 520), gripOn: false };
+this.onWindowResize = () => this.forceUpdate();
 }
 componentDidMount() {
+window.addEventListener('resize', this.onWindowResize);
 const f = WD.takeFocus('notes');
 if (f) this.setState({ selId: f.id });
 /* a change from elsewhere reaches the editor first, before anything more can be typed */
@@ -258,7 +268,15 @@ this.syncEditor();
 componentDidUpdate() {
 this.syncEditor();
 }
+/* width of the sidebar; `keep` saves it at once (a key press), a drag saves when it ends */
+setSideW(w, keep) {
+const max = Math.max(220, Math.min(520, Math.floor((window.innerWidth || 1200) / 2)));
+const v = Math.max(220, Math.min(max, Math.round(w)));
+this.setState({ sideW: v });
+if (keep) WD.setPref('wd-notes-side-w', v);
+}
 componentWillUnmount() {
+window.removeEventListener('resize', this.onWindowResize);
 this.closeEditor();
 }
 /* the tree rules live in note-editor/tree.mjs; until that module has loaded the list is flat */
@@ -366,14 +384,14 @@ this.forceUpdate();
 }
 /* deleting a collection asks first and says what happens to what is in it */
 deleteColl(c) {
-const use = WD.collectionUse(c.id);
+const use = WD.collectionUse('notes', c.id);
 const d = WD.load();
 const main = d.notes.filter((n) => n.collection === c.id && (!n.parent || !d.notes.some((m) => m.id === n.parent))).length;
 const sub = use.notes - main;
 const part = (k, one, many) => k + ' ' + (k === 1 ? one : many);
 const notesText = part(main, 'main page', 'main pages') + (sub > 0 ? ' and the ' + part(sub, 'page', 'pages') + ' inside them' : '');
 const kept = !use.boards && !use.notes ? 'It is empty.' : (use.boards && use.notes ? part(use.boards, 'board', 'boards') + ' and ' + notesText : use.boards ? part(use.boards, 'board', 'boards') : notesText) + ' in it will move to Unsorted and will not be deleted.';
-return WD.confirm({ title: 'Delete this collection?', message: '"' + (c.name || 'Untitled') + '" will be removed. ' + kept, confirmLabel: 'Delete collection' }).then((yes) => { if (yes) { WD.deleteCollection(c.id); this.forceUpdate(); } });
+return WD.confirm({ title: 'Delete this collection?', message: '"' + (c.name || 'Untitled') + '" will be removed. ' + kept, confirmLabel: 'Delete collection' }).then((yes) => { if (yes) { WD.deleteCollection('notes', c.id); this.forceUpdate(); } });
 }
 /* a note dropped on another: inside it (a sub page), or just before or after it */
 dropNote(id, target, zone) {
@@ -576,12 +594,27 @@ dv.dGoBack = () => self.setState({ dlg: { kind: 'pick', q: '' } });
 dv.onDq = (e) => self.setState({ dlg: Object.assign({}, self.state.dlg, { q: e.target.value }) });
 dv.dlgKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeDlg(); } };
 
+/* the sidebar's width: at least 220 px, at most half the window (and 520 px); a width saved on a bigger window is cut to fit */
+const sideMax = Math.max(220, Math.min(520, Math.floor((window.innerWidth || 1200) / 2)));
+const sideW = Math.max(220, Math.min(sideMax, Math.round(this.state.sideW)));
 const base = {
 t, dark,
 nav: WD.nav('Notes.dc.html', t),
 themeLabel: dark ? 'Light mode' : 'Dark mode',
 toggleDark: () => { d.dark = !dark; WD.save(); self.forceUpdate(); },
 sideOpen: this.state.side, sideClosed: !this.state.side,
+sideW, sideWpx: sideW + 'px', sideMin: 220, sideMax: sideMax, gripClass: this.state.gripOn ? 'notes-grip on' : 'notes-grip',
+gripDown: (ev) => { if (ev.button !== undefined && ev.button > 0) return; ev.preventDefault(); try { ev.currentTarget.setPointerCapture(ev.pointerId); } catch (e) {} self.grip = { x: ev.clientX, w: sideW }; self.setState({ gripOn: true }); },
+gripMove: (ev) => { if (self.grip) self.setSideW(self.grip.w + ev.clientX - self.grip.x, false); },
+gripUp: (ev) => { if (!self.grip) return; try { ev.currentTarget.releasePointerCapture(ev.pointerId); } catch (e) {} self.grip = null; self.setState({ gripOn: false }); WD.setPref('wd-notes-side-w', self.state.sideW); },
+gripKey: (ev) => {
+const k = ev.key;
+if (k === 'ArrowLeft' || k === 'ArrowRight') { ev.preventDefault(); self.setSideW(sideW + (k === 'ArrowLeft' ? -16 : 16), true); }
+else if (k === 'Home') { ev.preventDefault(); self.setSideW(220, true); }
+else if (k === 'End') { ev.preventDefault(); self.setSideW(sideMax, true); }
+else if (k === 'Enter') { ev.preventDefault(); self.setSideW(288, true); }
+},
+gripReset: () => self.setSideW(288, true),
 toggleSide: () => self.setState({ side: !self.state.side }),
 q: this.state.q,
 onQ: (e) => self.setState({ q: e.target.value }),

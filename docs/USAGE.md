@@ -107,6 +107,8 @@ Searches task titles and descriptions, progress logs, doubts and answers, notes 
 | **Fill from in-progress tasks** (top of page) | Adds every task that is In progress and not yet planned. Use it as a quick start to the day. |
 
 ### Add to today
+An urgent item added here is also added to **Tasks**, tagged **Unplanned**, so it is counted and tracked like any other task. Items added before this change get their task the first time you open the app after updating.
+
 - **A task button:** click any open task to plan it.
 - **What came up + Reason + Add unplanned:** record work that was not planned (urgent bug, meeting, helping someone, other). These reasons are counted on [Review](#review), which shows what keeps interrupting you.
 
@@ -134,7 +136,23 @@ Your three most recently changed notes. Selecting one opens it on [Notes](#notes
 
 **Use it for:** everything about a piece of work, from the first idea to done. Switch between **Board** and **List** at the top.
 
+### Matrix view
+**Use it for:** deciding what to do first. Rate a task's **Effort** and **Impact** (each Low or High; both are optional) and it lands in one of four boxes: **Quick Wins** (low effort, high impact), **Major Projects** (high, high), **Fill Ins** (low, low) and **Thankless Tasks** (high effort, low impact). Tasks missing either rating wait in **Unrated**.
+
+Effort High means more than about half a day of work. Impact High means it clearly moves something that matters this week. These are your judgement; change them any time.
+
+| Control | What it does |
+|---|---|
+| **Effort** and **Impact** on a card or on the task page | Set a rating. Clearing one returns the task to Unrated. |
+| Drag a card onto a box | Sets both ratings. Dropping on **Unrated** clears them. |
+| **Move to** on a card | The same as a drop, from the keyboard or by touch; it says where the task went. |
+| **Show finished tasks** | Includes done tasks, shown faded. |
+
+On **Today**, the **Add to today** list shows Quick Wins first, then Major Projects, Fill Ins, Thankless Tasks and unrated tasks, with each task's group beside it. **Review** shows how many tasks you finished this week in each group. An assistant connected through Agent access can rate tasks and list them by group.
+
 ### Board view
+Finished tasks, and open ones beyond the 20 most recent, are tucked into an **Older tasks (N)** button below the board. Open it to see them in the same form; it stays open or closed as you left it. A task you finish while the page is open stays where you dropped it until you open the page again. A card with linked notes shows one line, **↗** and the first note's title (**+N** for more); click it to open that note.
+
 **Use case:** see the state of all your work at once.
 
 | Control | What it does |
@@ -221,6 +239,8 @@ A task number written as `#TASK-123` links to that task.
 ![The note list beside a formatted note](images/notes.png)
 
 ### Note list
+Drag the right edge of the sidebar to make it wider or narrower (220 to 520 px, at most half the window). It floats above the note rather than pushing it. With the keyboard, focus the edge and use **Left** and **Right** (16 px), **Home**, **End**, or **Enter** to go back to the usual width. The width is remembered on this computer.
+
 The notes sidebar sits beside the page. **Collapse notes sidebar** hides it, and **Open notes sidebar** brings it back.
 - **Filter notes:** searches titles, tags and the words in a note as you see them. Matches show in their collection.
 - **Collections and Unsorted:** each collection is a group with the number of main pages in it (pages inside a note are not counted). **▾** and **▸** open and close a group. **New collection** (the folder icon) makes one named "New collection", ready to rename. Point at a group for **Add a note to…**, **Rename…** and **Delete…**. Deleting asks first and says how many boards, main pages and pages inside them it holds. They all move to **Unsorted** and are kept. Notes in no collection are under **Unsorted**.
@@ -349,6 +369,8 @@ Some Markdown the editor cannot format, such as a `####` heading or raw web mark
 
 ### Menu (☰)
 
+**Zoom sensitivity** sets how fast the wheel and the zoom buttons zoom (a quarter to three times; **Reset** goes back to the usual speed). The two magnifiers in the top toolbar (or **Z**) zoom to an area: pick **+** or **−**, then drag a box over the part you want to zoom in to (or out from); a plain click zooms one step. Hold **Alt** to do the opposite.
+
 | Item | What it does |
 |---|---|
 | **Open file…** | Adds an image, an Excalidraw library or scene, or a saved board file. |
@@ -359,6 +381,8 @@ Some Markdown the editor cannot format, such as a `####` heading or raw web mark
 | Preferences | Light or dark, background colour, **Show grid**, **Snap to grid**. |
 
 ### Boards panel
+**Templates** start collapsed; open them with the **Templates (N)** button. The Boards, Layers and Library panels can be made wider by dragging their inner edge (up to 520 px; arrow keys, Home, End and Enter on the edge; double-click resets), and the width is remembered. Canvas collections are separate from Notes collections: the first time you open the app after this change, each existing collection is placed on the page that uses it, in both when both use it (nothing is lost, and a copy of your data is kept first).
+
 **Use case:** one board per topic, grouped into collections.
 
 ![The Boards panel with collections and templates](images/canvas-boards.png)
@@ -381,6 +405,8 @@ Some Markdown the editor cannot format, such as a `####` heading or raw web mark
 - These boards are kept in a collection called **Agent diagrams** and carry a small **Agent** mark in the list and **Drawn by an agent** under *This board*.
 - Everything on them is an ordinary shape and arrow. Drag a shape and its arrows follow. Edit, move or delete them as you like.
 - **Remove agent mark** (in *This board*) clears the mark once the board is yours. Renaming the **Agent diagrams** collection is fine: it is still found by its fixed id, so a second one is never made.
+- Arrows are routed around the other shapes. If an assistant's layout leaves an arrow that cannot be kept clear, the board is still drawn and the assistant is told which arrow, so it can change the description.
+- An assistant can colour a part by role (process, decision, start, end, store, external, actor, note), colour a group by section, and give a part a library item as its picture (it lists the items with `library_list`). It never sends colours or positions.
 - Agent access is off until you turn it on in Settings, and an assistant can only do what you allow there.
 
 ### Tools
@@ -441,6 +467,8 @@ Paste a copied image or image file, drag one onto the board, or use **Open file�
 | Group row | Select it, then click again (or press `F2`) to rename. |
 
 ### Library
+An item with several parts is placed as one group named after the item (**Library** badge in Layers, dotted outline); placing it again numbers the name. Ungroup makes plain shapes.
+
 **Use case:** reusing ready-made shapes and icons. Click an item to place it in the middle of the view, or drag it onto the board. **Import…** adds `.excalidrawlib` files, from [libraries.excalidraw.com](https://libraries.excalidraw.com) for example. You can search, expand or collapse libraries, and remove the ones you added.
 
 ![The Library panel with built-in shapes](images/canvas-library.png)

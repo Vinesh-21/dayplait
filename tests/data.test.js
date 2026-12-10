@@ -333,3 +333,99 @@ test('bad trash entries are dropped and a board keeps only origin agent', () => 
   assert.equal(d.trash[0].by, 'agent');
   assert.deepEqual(plain(d.boards.map((b) => b.origin)), ['agent', '']);
 });
+
+// ---- spec 006: display settings, urgent tasks, older tasks ----
+test('pref gives the fallback for a missing, wrongly typed, out of range or unreadable value', () => {
+  const cache = storage({ a: '300', b: '"x"', c: '9999', d: '{bad', e: 'true' });
+  const { WD } = page({ cache });
+  assert.equal(WD.pref('a', 288, 220, 520), 300);
+  assert.equal(WD.pref('b', 288), 288);
+  assert.equal(WD.pref('c', 288, 220, 520), 288);
+  assert.equal(WD.pref('d', 288), 288);
+  assert.equal(WD.pref('missing', 1), 1);
+  assert.equal(WD.pref('e', false), true);
+  WD.setPref('f', 0.5); assert.equal(WD.pref('f', 1, 0.25, 3), 0.5);
+  const broken = page({ cache: { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); }, removeItem() {} } });
+  assert.equal(broken.WD.pref('a', 7), 7);
+  broken.WD.setPref('a', 1);
+});
+
+test('adding urgent work makes one task and one plan item, and the plan item keeps its mark', () => {
+  const { WD, d } = open();
+  const p = WD.addUnplanned(d, 'Fix login', 'Urgent', day(0));
+  assert.equal(d.tasks.length, 1);
+  const t = d.tasks[0];
+  assert.deepEqual(plain({ title: t.title, status: t.status, unplanned: t.unplanned, reason: t.reason }), { title: 'Fix login', status: 'todo', unplanned: true, reason: 'Urgent' });
+  assert.equal(p.task, t.id);
+  assert.equal(p.unplanned, true);
+  assert.equal(p.reason, 'Urgent');
+  WD.setTaskStatus(d, t, 'done');
+  assert.equal(p.done, true);
+  assert.equal(WD.addUnplanned(d, 'No reason', '', day(0)).reason, 'Unplanned');
+});
+
+test('the urgent backfill makes one task per old urgent item, once, and never again for a deleted one', () => {
+  const old = { v: 2, sampleRemoved: true, tasks: [task(101)], plan: [
+    item('u1', day(-3), { unplanned: true, reason: 'Meeting' }), item('u2', day(-2), { unplanned: true, reason: 'Urgent', done: true }),
+    item('u3', day(-2), { unplanned: true, title: 'u1' }), item('c1', day(-1), { carried: true, unplanned: true }), item('n1', day(0), { task: 'TASK-101' }),
+    item('u4', day(-5), { unplanned: true, task: 'TASK-101' }),
+  ] };
+  delete old.urgentBackfill;
+  const cache = storage({ 'dayplait-store-v1': JSON.stringify(data(old)) });
+  const d = page({ cache }).WD.load();
+  const urgent = d.tasks.filter((t) => t.unplanned);
+  assert.equal(urgent.length, 4, 'u1, u2, u3 and the already linked TASK-101');
+  assert.deepEqual(plain(d.tasks.filter((t) => t.id !== 'TASK-101').map((t) => [t.title, t.status, t.reason])), [['u1', 'todo', 'Meeting'], ['u2', 'done', 'Urgent'], ['u1', 'todo', 'Unplanned']]);
+  assert.deepEqual(plain(d.tasks.map((t) => t.id)), ['TASK-101', 'TASK-102', 'TASK-103', 'TASK-104'], 'numbered in date order');
+  assert.ok(d.plan.filter((p) => p.unplanned && !p.carried).every((p) => p.task), 'every urgent plan item is linked');
+  assert.equal(d.plan.filter((p) => p.carried && p.id === 'c1')[0].task, '', 'a carried copy gets no task of its own');
+  assert.equal(d.urgentBackfill, 1);
+  // delete a backfilled task, then open again: it stays deleted
+  const WD = page({ cache }).WD;
+  const mem = WD.load();
+  const gone = mem.tasks.find((t) => t.title === 'u2');
+  mem.tasks = mem.tasks.filter((t) => t.id !== gone.id);
+  WD.save();
+  const again = page({ cache }).WD.load();
+  assert.equal(again.tasks.some((t) => t.title === 'u2'), false);
+  assert.equal(again.tasks.length, 3);
+});
+
+test('olderTasks hides finished tasks and the open ones beyond the 20 most recent, by latest activity', () => {
+  const open = (n, at, logs) => task(n, { createdAt: at, logs: logs || [] });
+  const many = [];
+  for (let i = 1; i <= 21; i++) many.push(open(100 + i, `2026-01-${String(i).padStart(2, '0')}T00:00:00.000Z`));
+  const { WD } = page({ cache: storage() });
+  assert.deepEqual(plain(WD.olderTasks(many.slice(0, 19), 20)), []);
+  assert.deepEqual(plain(WD.olderTasks(many.slice(0, 20), 20)), []);
+  assert.deepEqual(plain(WD.olderTasks(many, 20)), ['TASK-101']);
+  // the oldest task has the newest log entry, so it stays and the next-oldest goes
+  many[0].logs = [{ id: 'l', text: 'x', at: '2026-03-01T00:00:00.000Z' }];
+  assert.deepEqual(plain(WD.olderTasks(many, 20)), ['TASK-102']);
+  const withDone = many.concat([task(300, { status: 'done' })]);
+  assert.deepEqual(plain(WD.olderTasks(withDone, 20).sort()), ['TASK-102', 'TASK-300']);
+  const before = JSON.stringify(withDone); WD.olderTasks(withDone, 20); assert.equal(JSON.stringify(withDone), before);
+  assert.deepEqual(plain(WD.olderTasks([task(1), task(2)], 20)), []);
+});
+
+// Spec 007: ratings and backups
+test('a backup made before ratings restores like the live file, and one with ratings restores them', async () => {
+  const before = data({ tasks: [task(1), task(2)] });
+  const live = page({ cache: storage({ 'dayplait-store-v1': JSON.stringify(before) }) }).WD.load();
+  const p = page({ cache: storage() });
+  await p.WD.replaceAll(JSON.parse(JSON.stringify(before)));
+  assert.deepEqual(plain(p.WD.load().tasks.map((t) => [t.id, t.effort, t.impact])), plain(live.tasks.map((t) => [t.id, t.effort, t.impact])));
+  const rated = data({ tasks: [task(1, { effort: 'low', impact: 'high' })] });
+  const q = page({ cache: storage() });
+  await q.WD.replaceAll(rated);
+  const t = q.WD.load().tasks[0];
+  assert.deepEqual(plain([t.effort, t.impact]), ['low', 'high']);
+});
+
+test('a deleted task restored from Recently deleted keeps its ratings', () => {
+  const { WD, d } = open({ tasks: [task(1, { effort: 'high', impact: 'low' })] });
+  const t = WD.trashItem(d, 'task', d.tasks[0], {});
+  d.tasks = [];
+  WD.restoreItem(d, t.id);
+  assert.deepEqual(plain([d.tasks[0].effort, d.tasks[0].impact]), ['high', 'low']);
+});

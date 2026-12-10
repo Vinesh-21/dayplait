@@ -163,3 +163,22 @@ test('list_abilities, MCP tools/list and --list agree, at read-only and with a p
   const ro = full({ settings: { level: 'read' } });
   for (const t of (await ro.ask('tools/list')).result.tools) assert.equal(registry.get(t.name).access, 'read', t.name + ' should not be offered at read-only');
 });
+
+test('when the app cannot read its settings, the refusal says why', async () => {
+  const guard = require('../agent/guard');
+  const invoke = async () => { throw new Error('Cannot find your home folder, so Dayplait\'s data folder is unknown.'); };
+  await assert.rejects(guard.readSettings(invoke), (e) => e.refused === 'Dayplait could not read its agent settings, so agent access is off.' && /home folder/.test(e.fix));
+  const quiet = async () => { throw new Error(''); };
+  await assert.rejects(guard.readSettings(quiet), (e) => !/Dayplait said/.test(e.fix));
+});
+
+test('the diagram tools tell an assistant about routing, roles, icons and library_list', () => {
+  registry._reset();
+  for (const f of ['system', 'canvas']) { delete require.cache[require.resolve('../agent/abilities/' + f)]; require('../agent/abilities/' + f); }
+  const by = Object.fromEntries(registry.all().map((a) => [a.name, a.description]));
+  assert.match(by.diagram_create, /routing/);
+  assert.match(by.diagram_create, /role/);
+  assert.match(by.diagram_create, /icon/);
+  assert.match(by.diagram_create, /library_list/);
+  assert.ok(by.library_list);
+});

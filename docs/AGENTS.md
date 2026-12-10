@@ -97,6 +97,13 @@ different, look for "MCP" in the assistant's settings.)
 Ask: *"What is on my plan today?"* The assistant should call `get_today`. Ask: *"Draw the checkout flow: cart, login
 check, payment, confirmation."* It should call `diagram_create`, and the board appears on the Canvas in **Agent diagrams**.
 
+Ask: *"Rate my open tasks and tell me which are Quick Wins."* The assistant should list the tasks that have no rating
+(`tasks_list` with `group: unrated`), rate each one with `task_update` (`effort` and `impact`, each `low` or `high`), then list
+`quick-wins`. The groups are Quick Wins (low effort, high impact), Major Projects (high, high), Fill Ins (low, low) and
+Thankless Tasks (high effort, low impact). Effort High means more than about half a day of work; Impact High means it clearly
+moves something that matters this week. These are the assistant's guesses, and you can change any of them on the Tasks page
+(Matrix view).
+
 ## From a terminal
 
 The same abilities work without MCP:
@@ -149,7 +156,7 @@ This table is written from the program's own list; `npm run build:agent` keeps i
 | `tasks_list` | Tasks | read | List tasks, newest numbers last. |
 | `task_get` | Tasks | read | One task in full: description, dates, subtasks with progress, the progress log with its tags, and what is linked to it. |
 | `task_create` | Tasks | change | Create a task. |
-| `task_update` | Tasks | change | Change a task's title, description, link or dates. |
+| `task_update` | Tasks | change | Change a task's title, description, link, dates, effort or impact. |
 | `task_set_status` | Tasks | change | Change a task's status. |
 | `task_log_add` | Tasks | change | Add an entry to a task's progress log, newest first. |
 | `subtask_add` | Tasks | change | Add a subtask to a task. |
@@ -172,7 +179,8 @@ This table is written from the program's own list; `npm run build:agent` keeps i
 | `boards_list` | Canvas | read | List the boards on the Canvas, with the collection each is in and whether an agent drew it, and the saved templates. |
 | `board_check` | Canvas | read | Check a board for things that read badly: parts that overlap, a label too long for its shape, a connection through a part, a part with no connection. |
 | `board_render` | Canvas | read | A board drawn as SVG text, in the person's theme (dark only when they chose dark). |
-| `diagram_create` | Canvas | change | Draw a new board from a description; Dayplait places and joins everything, so send no positions, sizes or colours. |
+| `diagram_create` | Canvas | change | Draw a new board from a description; Dayplait places and joins everything, so send no positions, sizes or colours: use a part's `role` (process, decision, start, end, store, external, actor, note) for its colour, a group's `section` for the frame colour, and `icon` (an item name or id from library_list; call library_list first) for a library picture. |
+| `library_list` | Canvas | read | List the library items (icons and shapes) that can be used as the icon of a diagram part: the bundled libraries and the ones in the Libraries folder. |
 | `board_import` | Canvas | change | Draw a new board from existing diagram text. |
 | `board_add_element` | Canvas | change | Add one part to an existing board: a sticky note, a line of text, a code block or a picture. |
 | `template_save` | Canvas | change | Save a board as a template, the same as "Save as template" on the Canvas. |
