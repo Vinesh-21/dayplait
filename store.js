@@ -622,6 +622,62 @@
     });
   }
 
+  /* ---------- changes made by someone else while the app is open (an agent, or a second window) ----------
+     Every 2 seconds, while the page is visible and ready, the file's stamp is compared with the last one seen.
+     A different stamp reads the file again; the read keeps unsaved text in Backups/ through the usual conflict path. */
+  var lastStamp = null;
+  function stampOf(s) { return s ? s.modified + ':' + s.size : ''; }
+  function checkExternal() {
+    var B = desktopB();
+    if (!B || !ready || loading || writing || sync.pending) return Promise.resolve(false);
+    if (typeof document !== 'undefined' && document.hidden) return Promise.resolve(false);
+    return B.dataStamp().then(function (s) {
+      var now = stampOf(s);
+      if (lastStamp === null) { lastStamp = now; return false; }
+      if (now === lastStamp) return false;
+      lastStamp = now;
+      return hydrate(true).then(function () { return true; });
+    }).catch(function () { return false; });
+  }
+
+  /* ---------- agent access: the key and the settings file (the app is the only writer) ---------- */
+  var AGENT_PAGES = ['today', 'tasks', 'doubts', 'notes', 'canvas', 'review'];
+  function toHex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
+  function randomBytes(n) { var a = new Uint8Array(n); (window.crypto || crypto).getRandomValues(a); return a; }
+  function agentDefaults() { var p = {}; AGENT_PAGES.forEach(function (k) { p[k] = true; }); return { v: 1, enabled: false, level: 'read', pages: p, keySalt: '', keyHash: '', keyMadeAt: '' }; }
+  function agentClean(o) {
+    var s = agentDefaults();
+    if (!isObj(o)) return s;
+    s.enabled = o.enabled === true; s.level = o.level === 'write' ? 'write' : 'read';
+    AGENT_PAGES.forEach(function (k) { if (isObj(o.pages) && o.pages[k] === false) s.pages[k] = false; });
+    if (/^[0-9a-f]{8,128}$/.test(o.keySalt || '') && /^[0-9a-f]{64}$/.test(o.keyHash || '')) { s.keySalt = o.keySalt; s.keyHash = o.keyHash; s.keyMadeAt = str(o.keyMadeAt).slice(0, 40); }
+    if (!s.keyHash) s.enabled = false;
+    return s;
+  }
+  var agent = {
+    PAGES: AGENT_PAGES,
+    defaults: agentDefaults, clean: agentClean,
+    /* 32 random bytes as base64url; shown once, never stored */
+    makeKey: function () { var s = ''; randomBytes(32).forEach(function (b) { s += String.fromCharCode(b); }); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); },
+    /* SHA-256 of salt then key, as hex (the host checks the same way) */
+    hashKey: function (key, salt) { return (window.crypto || crypto).subtle.digest('SHA-256', new TextEncoder().encode(String(salt) + String(key))).then(toHex); },
+    /* a new key: the settings with a fresh salt and hash, and the key itself to show once. Old keys stop working. */
+    newKey: function (s) {
+      var key = agent.makeKey(), salt = toHex(randomBytes(16));
+      return agent.hashKey(key, salt).then(function (hash) { return { key: key, settings: Object.assign({}, agentClean(s), { keySalt: salt, keyHash: hash, keyMadeAt: new Date().toISOString() }) }; });
+    },
+    read: function () {
+      var B = desktopB();
+      if (!B) return Promise.resolve({ settings: agentDefaults(), problem: '' });
+      return B.agentSettings().then(function (text) {
+        if (text === null || text === undefined) return { settings: agentDefaults(), problem: '' };
+        try { return { settings: agentClean(JSON.parse(text)), problem: '' }; } catch (e) { return { settings: agentDefaults(), problem: 'The agent access file could not be read, so access is off.' }; }
+      });
+    },
+    write: function (s) { var B = desktopB(); if (!B) return Promise.reject(new Error('Agent access needs the desktop app.')); var c = agentClean(s); return B.saveAgentSettings(JSON.stringify(c)).then(function () { return c; }); },
+    activity: function (limit) { var B = desktopB(); return B ? B.agentActivity(limit || 100).then(function (l) { return (l || []).map(function (x) { try { return JSON.parse(x); } catch (e) { return null; } }).filter(Boolean); }) : Promise.resolve([]); }
+  };
+
   try {
     /* two browser tabs: pick up what the other one saved */
     window.addEventListener('storage', function (e) { if (e.key === KEY && !desktopB()) { mem = null; notify(); } });
@@ -630,6 +686,7 @@
   } catch (e) {}
   if (typeof document !== 'undefined' && document.addEventListener) {
     setInterval(function () { if (mem && rolledOn !== todayKey()) { if (purgeTrash(mem)) save(); notify(); } }, 60000);
+    setInterval(checkExternal, 2000);
     /* let a save finish before moving to another page */
     document.addEventListener('click', function (e) {
       var a = e.target && e.target.closest && e.target.closest('a[href$=".dc.html"]');
@@ -1470,7 +1527,7 @@
 
   window.WD = {
     load: load, save: save, uid: uid, onChange: onChange, isDark: isDark, theme: theme, nav: nav,
-    PILL: PILL, STATUS_LABEL: STATUS_LABEL, noteTasks: noteTasks, groupOpenByPerson: groupOpenByPerson, nextTaskId: nextTaskId, addPlanItem: addPlanItem, addUnplanned: addUnplanned, addTask: addTask, addDoubt: addDoubt, answerDoubt: answerDoubt, markNudged: markNudged, addSubtask: addSubtask, moveOutOfToday: moveOutOfToday, logStatus: logStatus, setTaskStatus: setTaskStatus, removeTask: removeTask,
+    PILL: PILL, STATUS_LABEL: STATUS_LABEL, noteTasks: noteTasks, groupOpenByPerson: groupOpenByPerson, checkExternal: checkExternal, agent: agent, nextTaskId: nextTaskId, addPlanItem: addPlanItem, addUnplanned: addUnplanned, addTask: addTask, addDoubt: addDoubt, answerDoubt: answerDoubt, markNudged: markNudged, addSubtask: addSubtask, moveOutOfToday: moveOutOfToday, logStatus: logStatus, setTaskStatus: setTaskStatus, removeTask: removeTask,
     dayKey: dayKey, todayKey: todayKey, addDays: addDays, keyToDate: keyToDate, fmtDay: fmtDay, fmtLong: fmtLong, fmtDateTime: fmtDateTime,
     ageDays: ageDays, ageLabel: ageLabel, weekStart: weekStart, clone: clone,
     setFocus: setFocus, takeFocus: takeFocus, navCollapsed: navCollapsed, setNavCollapsed: setNavCollapsed, people: people, setTaskStatus: setTaskStatus, logStatus: logStatus, lastAsk: lastAsk, carriedFrom: carriedFrom, keepAnswerAsNote: keepAnswerAsNote, keepAnswerInLog: keepAnswerInLog, removeTask: removeTask, weekStats: weekStats,

@@ -23,12 +23,14 @@ function backend({ file = null, readError = null, agent = null, configured = tru
         if (disk.failWrites) throw disk.failWrites;
         if (disk.conflicts > 0) { disk.conflicts--; const o = JSON.parse(disk.file); o.rev = 'other' + disk.writes + disk.conflicts; disk.file = JSON.stringify(o); return { written: false, current: disk.file }; }
         if (disk.file !== null && !args.accept.includes(ident(disk.file))) return { written: false, current: disk.file };
-        disk.file = args.json; disk.writes++; return { written: true, current: null };
+        disk.file = args.json; disk.writes++; disk.stamp = (disk.stamp || 0) + 1; return { written: true, current: null };
       }
       case 'save_backup': { if (disk.failBackups) throw disk.failBackups; const name = args.label + '.json'; disk.backups[name] = args.text; return '/data/Backups/' + name; }
       case 'save_image': disk.images[args.name] = disk.images[args.name] || args.data; return '';
       case 'read_image': { if (!(args.name in disk.images)) throw new Error('missing'); const b = Buffer.from(disk.images[args.name], 'base64'); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); }
+      case 'data_stamp': return disk.file === null ? null : { modified: disk.stamp || 0, size: disk.file.length };
       case 'agent_settings_read': return disk.agent;
+      case 'agent_settings_write': disk.agent = args.text; return null;
       case 'agent_activity_append': disk.activity.unshift(args.line); return null;
       case 'agent_activity_list': return disk.activity.slice(0, args.limit);
       case 'list_backups': return Object.keys(disk.backups).map((name) => ({ name }));
@@ -42,10 +44,10 @@ function backend({ file = null, readError = null, agent = null, configured = tru
 }
 
 /** Start a "page": desktop when a backend is given, browser otherwise. `cache` survives between pages. */
-function page({ disk = null, cache = storage(), session = storage() } = {}) {
+function page({ disk = null, cache = storage(), session = storage(), document = undefined } = {}) {
   const window = { localStorage: cache, sessionStorage: session, addEventListener() {} };
   if (disk) window.__TAURI_INTERNALS__ = {};
-  const context = vm.createContext({ window, console: { warn() {}, error() {}, log() {} }, setTimeout, clearTimeout, TextEncoder, Blob, btoa, atob, Uint8Array, ArrayBuffer, crypto: require('crypto').webcrypto, invoke: disk ? disk.invoke : null, open: null });
+  const context = vm.createContext({ window, console: { warn() {}, error() {}, log() {} }, setTimeout, clearTimeout, TextEncoder, Blob, btoa, atob, Uint8Array, ArrayBuffer, crypto: require('crypto').webcrypto, invoke: disk ? disk.invoke : null, open: null, document });
   if (disk) vm.runInContext(source('tauri-bridge.js').replace(/^import .*$/gm, '').replace('export const', 'const'), context);
   vm.runInContext(source('store.js'), context);
   const WD = window.WD;

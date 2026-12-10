@@ -87,6 +87,51 @@ a{color:inherit;text-decoration:none}
 <span role="status" aria-live="polite" style="font-size: 14px; color: {{t.ink}}; min-height: 20px">{{backupMsg}}</span>
 </section>
 
+<section id="agent-access" style="{{t.card}}display: flex; flex-direction: column; gap: 14px; max-width: 820px">
+<h2 style="{{t.h3}}">Agent access</h2>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: {{t.body}}">Let an AI assistant you already use (Claude Code, GitHub Copilot, Gemini CLI, Antigravity) look things up in Dayplait and, if you allow it, change them. Nothing leaves this computer: the assistant starts a small program here. It is <strong>off</strong> until you turn it on.</p>
+<sc-if value="{{agentProblem}}" hint-placeholder-val="{{ false }}"><p role="alert" style="margin: 0; font-size: 14px; color: #dc2626">{{agentProblem}}</p></sc-if>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+<button type="button" aria-pressed="{{agentOn}}" onClick="{{toggleAgent}}" style="{{agentOnStyle}}">{{agentOnLabel}}</button>
+<button type="button" onClick="{{makeAgentKey}}" style="{{t.btnO}}">{{agentKeyLabel}}</button>
+<sc-if value="{{agentOn}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{toggleAgent}}" style="{{t.btnO}}color: #dc2626; border-color: #dc2626;">Turn off agent access</button></sc-if>
+</div>
+<sc-if value="{{agentKey}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 8px; border: 1px solid {{t.line}}">
+<strong style="font-size: 14px; color: {{t.ink}}">Your access key (shown once)</strong>
+<code aria-label="Access key" style="font-size: 14px; word-break: break-all; color: {{t.ink}}">{{agentKey}}</code>
+<span style="font-size: 13px; color: {{t.muted}}">Copy it now. Dayplait keeps only a scrambled form, so it cannot show it again. A new key stops the old one working.</span>
+<div><button type="button" onClick="{{copyAgentKey}}" style="{{t.btnO}}{{t.btnS}}">Copy key</button></div>
+</div>
+</sc-if>
+<fieldset style="border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+<legend style="font-size: 14px; color: {{t.muted}}; padding: 0 0 6px">What an assistant may do</legend>
+<sc-for list="{{agentLevels}}" as="l" hint-placeholder-count="2"><button type="button" aria-pressed="{{l.on}}" onClick="{{l.pick}}" style="{{l.style}}">{{l.label}}</button></sc-for>
+</fieldset>
+<fieldset style="border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px">
+<legend style="font-size: 14px; color: {{t.muted}}; padding: 0 0 6px">Pages an assistant can reach</legend>
+<sc-for list="{{agentPages}}" as="p" hint-placeholder-count="6"><label style="display: flex; gap: 8px; align-items: center; font-size: 15px; color: {{t.ink}}"><input type="checkbox" checked="{{p.on}}" onChange="{{p.flip}}" style="width: 18px; height: 18px; margin: 0; accent-color: {{t.btn}}">{{p.label}}</label></sc-for>
+</fieldset>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<strong style="font-size: 14px; color: {{t.ink}}">Setup for your assistant</strong>
+<code style="font-size: 13px; word-break: break-all; color: {{t.ink}}; white-space: pre-wrap">{{agentSetup}}</code>
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><button type="button" onClick="{{copyAgentSetup}}" style="{{t.btnO}}{{t.btnS}}">Copy setup text</button></div>
+<span style="font-size: 13px; color: {{t.muted}}">Step by step for each assistant: docs/AGENTS.md in the Dayplait repository.</span>
+</div>
+<span role="status" aria-live="polite" style="font-size: 14px; color: {{t.ink}}; min-height: 20px">{{agentMsg}}</span>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<strong style="font-size: 14px; color: {{t.ink}}">What assistants changed</strong>
+<sc-for list="{{agentActivity}}" as="a"><div style="display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 8px 0; {{t.row}}"><span style="font-size: 13px; color: {{t.muted}}; flex: 0 0 150px">{{a.when}}</span><span style="font-size: 14px; flex: 1 1 220px; min-width: 0; color: {{t.ink}}">{{a.summary}}</span><span style="font-size: 13px; color: {{t.muted}}">{{a.ability}}</span></div></sc-for>
+<sc-if value="{{noAgentActivity}}" hint-placeholder-val="{{ true }}"><p style="margin: 0; font-size: 15px; color: {{t.muted}}">Nothing yet. Before an assistant first changes something, Dayplait saves a restore point in Backups.</p></sc-if>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<strong style="font-size: 14px; color: {{t.ink}}">Recently deleted by assistants</strong>
+<p style="margin: 0; font-size: 13px; color: {{t.muted}}">Kept for 30 days, then forgotten.</p>
+<sc-for list="{{trashRows}}" as="x"><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 0; {{t.row}}"><span style="{{t.pill}}background: {{t.chip}}; color: {{t.ink}};">{{x.kind}}</span><span style="flex: 1 1 220px; min-width: 0; font-size: 14px; color: {{t.ink}}">{{x.title}}</span><span style="font-size: 13px; color: {{t.muted}}">{{x.when}}</span><button type="button" aria-label="Restore {{x.title}}" onClick="{{x.restore}}" style="{{t.btnO}}{{t.btnS}}">Restore</button><button type="button" aria-label="Delete {{x.title}} for good" onClick="{{x.purge}}" style="{{t.btnO}}{{t.btnS}}color: #dc2626; border-color: #dc2626;">Delete for good</button></div></sc-for>
+<sc-if value="{{noTrash}}" hint-placeholder-val="{{ true }}"><p style="margin: 0; font-size: 15px; color: {{t.muted}}">Nothing deleted by an assistant.</p></sc-if>
+</div>
+</section>
+
 <section style="{{t.card}}display: flex; flex-direction: column; gap: 12px; max-width: 820px">
 <h2 style="{{t.h3}}">Canvas libraries</h2>
 <p style="margin: 0; font-size: 15px; line-height: 1.5; color: {{t.body}}">Download <strong>.excalidrawlib</strong> files from libraries.excalidraw.com, then either drop them on the Dayplait window or copy them into this folder. They appear in the Library panel on the Canvas page.</p>
@@ -159,7 +204,7 @@ a{color:inherit;text-decoration:none}
 class Component extends DCLogic {
 constructor(props) {
 super(props);
-this.state = { info: null, msg: '', busy: false, clearStep: 0, clearMsg: '', backups: null, backupMsg: '' };
+this.state = { info: null, msg: '', busy: false, clearStep: 0, clearMsg: '', backups: null, backupMsg: '', agent: null, agentProblem: '', agentKey: '', agentMsg: '', activity: null, paths: null };
 }
 bridge() {
 return typeof window !== 'undefined' ? window.TauriBridge : null;
@@ -177,6 +222,7 @@ b.storageInfo().then((info) => this.setState({ info })).catch((err) => this.setS
 componentDidMount() {
 WD.onChange(() => this.forceUpdate());
 this.refresh(0);
+this.loadAgent();
 }
 change(dir, doneMsg) {
 const b = this.bridge();
@@ -185,6 +231,18 @@ this.setState({ busy: true, msg: 'Working…' });
 WD.flush().then(() => b.setStorageDir(dir)).then((info) => WD.reloadFromStorage().then(() => info)).then((info) => {
 this.setState({ info, busy: false, backups: null, backupMsg: '', msg: doneMsg + ' Your data is now saved in ' + info.file + '.' });
 }).catch((err) => this.setState({ busy: false, msg: 'Could not change the folder: ' + err }));
+}
+loadAgent() {
+if (!this.isDesktop()) return;
+WD.agent.read().then((r) => this.setState({ agent: r.settings, agentProblem: r.problem })).catch((e) => this.setState({ agentProblem: 'Could not read the agent settings: ' + (e && e.message || e) }));
+WD.agent.activity(100).then((list) => this.setState({ activity: list })).catch(() => {});
+const b = this.bridge();
+if (b && b.agentPaths) b.agentPaths().then((paths) => this.setState({ paths })).catch(() => {});
+}
+saveAgent(next, said) {
+const before = this.state.agent;
+this.setState({ agent: WD.agent.clean(next) });
+return WD.agent.write(next).then((c) => this.setState({ agent: c, agentMsg: said || '' })).catch((e) => this.setState({ agent: before, agentMsg: 'Nothing was changed: ' + (e && e.message || e) }));
 }
 listBackups() {
 const b = this.bridge();
@@ -204,8 +262,49 @@ const dark = WD.isDark(d, this.props);
 const t = WD.theme(dark);
 const info = this.state.info;
 const desktop = this.isDesktop();
+const ag = this.state.agent || WD.agent.defaults();
+const setup = (this.state.paths ? 'DAYPLAIT_APP=' + this.state.paths.exe + '\nCommand: node ' + this.state.paths.host + ' --mcp' : 'Loading…') + '\nDAYPLAIT_KEY=' + (this.state.agentKey || '<your access key>');
+const when = (iso) => { const t = Date.parse(iso); return isNaN(t) ? '' : new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); };
+const lvl = (v, label) => ({ label, on: ag.level === v, style: ag.level === v ? t.btnP + t.btnS : t.btnO + t.btnS, pick: () => {
+if (ag.level === v) return;
+if (v === 'write') WD.confirm({ title: 'Let assistants change things?', message: 'An assistant could add, edit and delete tasks, plan items, doubts and boards, and add to notes. A restore point is saved first, and what it deletes stays in Recently deleted for 30 days.', confirmLabel: 'Allow changes' }).then((yes) => { if (yes) self.saveAgent(Object.assign({}, ag, { level: 'write' }), 'Assistants may now read and change.'); });
+else self.saveAgent(Object.assign({}, ag, { level: 'read' }), 'Assistants may now only read.');
+} });
+const trashRows = (d.trash || []).slice().reverse().map((x) => ({
+kind: x.kind === 'plan' ? 'Plan item' : x.kind === 'task' ? 'Task' : x.kind === 'doubt' ? 'Doubt' : 'Board',
+title: ((x.item && (x.item.id && x.kind === 'task' ? x.item.id + ' ' + x.item.title : x.item.title || x.item.name || x.item.text)) || 'Untitled'),
+when: when(x.deletedAt),
+restore: () => { const said = WD.restoreItem(d, x.id); WD.save(); self.setState({ agentMsg: said ? said : 'Restored.' }); },
+purge: () => WD.confirm({ title: 'Delete for good?', message: 'This ' + x.kind + ' will be gone and cannot be brought back.', confirmLabel: 'Delete for good' }).then((yes) => { if (!yes) return; d.trash = d.trash.filter((q) => q.id !== x.id); WD.save(); self.setState({ agentMsg: 'Deleted for good.' }); })
+}));
+const agentVals = {
+agentProblem: this.state.agentProblem, agentKey: this.state.agentKey, agentMsg: this.state.agentMsg,
+agentOn: ag.enabled,
+agentOnLabel: ag.enabled ? 'Agent access is on' : 'Agent access is off',
+agentOnStyle: ag.enabled ? t.btnP : t.btnO,
+agentKeyLabel: ag.keyHash ? 'Make a new key' : 'Make a key',
+toggleAgent: () => {
+if (ag.enabled) { self.saveAgent(Object.assign({}, ag, { enabled: false }), 'Agent access is off.'); return; }
+if (!ag.keyHash) { self.setState({ agentMsg: 'Make a key first. Access cannot be on without one.' }); return; }
+self.saveAgent(Object.assign({}, ag, { enabled: true }), 'Agent access is on.');
+},
+makeAgentKey: () => {
+const go = () => WD.agent.newKey(ag).then((r) => WD.agent.write(r.settings).then((c) => self.setState({ agent: c, agentKey: r.key, agentMsg: 'New key made. Copy it now; it is shown once.' }))).catch((e) => self.setState({ agentMsg: 'No key was made: ' + (e && e.message || e) }));
+if (!ag.keyHash) { go(); return; }
+WD.confirm({ title: 'Make a new key?', message: 'The old key stops working. Assistants set up with it will need the new one.', confirmLabel: 'Make a new key' }).then((yes) => { if (yes) go(); });
+},
+copyAgentKey: () => WD.copyText(self.state.agentKey).then((ok) => self.setState({ agentMsg: ok ? 'Key copied.' : 'Could not copy. Select the key and copy it by hand.' })),
+agentLevels: [lvl('read', 'Read only'), lvl('write', 'Read and change')],
+agentPages: [['today', 'Today'], ['tasks', 'Tasks'], ['doubts', 'Doubts'], ['notes', 'Notes'], ['canvas', 'Canvas'], ['review', 'Review']].map((p) => ({ label: p[1], on: ag.pages[p[0]] !== false, flip: (e) => self.saveAgent(Object.assign({}, ag, { pages: Object.assign({}, ag.pages, { [p[0]]: !!e.target.checked }) }), p[1] + (e.target.checked ? ' is on for assistants.' : ' is hidden from assistants.')) })),
+agentSetup: setup,
+copyAgentSetup: () => WD.copyText(setup).then((ok) => self.setState({ agentMsg: ok ? 'Setup text copied.' : 'Could not copy. Select the text and copy it by hand.' })),
+agentActivity: (this.state.activity || []).slice(0, 30).map((a) => ({ when: when(a.at), summary: String(a.summary || ''), ability: String(a.ability || '') })),
+noAgentActivity: !(this.state.activity || []).length,
+trashRows, noTrash: !trashRows.length
+};
 const base = {
 t, dark,
+...agentVals,
 nav: WD.nav('Settings.dc.html', t),
 themeLabel: dark ? 'Light mode' : 'Dark mode',
 toggleDark: () => { d.dark = !dark; WD.save(); self.forceUpdate(); },
@@ -226,7 +325,7 @@ self.setState({ clearStep: 0, clearMsg: 'Deleting…' });
 WD.resetAll().then((path) => { self.setState({ clearMsg: 'All data deleted. You now have an empty workspace.' + (path ? ' A copy was saved to ' + path : '') }); if (self.state.backups) self.listBackups(); }).catch((err) => self.setState({ clearMsg: 'Nothing was deleted: ' + (err && err.message || err) }));
 },
 showBackups: () => self.listBackups(),
-backups: (this.state.backups || []).slice(0, 40).map((x) => ({ name: x.name, when: new Date(x.modified * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }), restore: () => self.restore(x.name) })),
+backups: (this.state.backups || []).slice(0, 40).map((x) => ({ name: /^agent-\d{4}-\d{2}-\d{2}-\d{6}\.json$/.test(x.name) ? 'Before agent changes, ' + x.name.slice(17, 19) + ':' + x.name.slice(19, 21) + ' (' + x.name.slice(6, 16) + ')' : x.name, when: new Date(x.modified * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }), restore: () => self.restore(x.name) })),
 noBackups: !!this.state.backups && !this.state.backups.length,
 backupMsg: this.state.backupMsg,
 chooseFolder: () => {

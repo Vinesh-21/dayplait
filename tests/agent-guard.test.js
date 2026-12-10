@@ -202,3 +202,89 @@ test('nothing under agent/ can open a network connection', () => {
   const banned = /\brequire\(\s*['"](?:node:)?(?:net|http|https|http2|dgram|dns|tls|dns\/promises)['"]\s*\)|\bfrom\s+['"](?:node:)?(?:net|http|https|http2|dgram|dns|tls)['"]|\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b/;
   for (const f of files) assert.doesNotMatch(fs.readFileSync(f, 'utf8'), banned, f);
 });
+
+/* ---------- the key and settings made by the app ---------- */
+const nodeCrypto = require('node:crypto');
+const desk = async (file) => { const disk = backend({ file: JSON.stringify(data()) }); const p = page({ disk }); await p.settle(); return { disk, p, WD: p.WD }; };
+
+test('a new key is 32 random bytes in base64url, shown once, and its hash matches the host\'s check', async () => {
+  const { WD } = await desk();
+  const a = WD.agent.makeKey(), b = WD.agent.makeKey();
+  assert.match(a, /^[A-Za-z0-9_-]{43}$/);
+  assert.notEqual(a, b);
+  const made = await WD.agent.newKey(WD.agent.defaults());
+  const guard = require('../agent/guard');
+  assert.equal(made.settings.keyHash, guard.hashKey(made.settings.keySalt, made.key));
+  assert.equal(JSON.stringify(made.settings).includes(made.key), false);
+  assert.match(made.settings.keySalt, /^[0-9a-f]{32}$/);
+  const again = await WD.agent.newKey(made.settings);
+  assert.notEqual(again.settings.keyHash, made.settings.keyHash);
+  assert.equal(await WD.agent.hashKey('k', 'abc'), nodeCrypto.createHash('sha256').update('abck').digest('hex'));
+});
+
+test('settings are off by default, cannot be on without a key, and keep to the allowed shape', async () => {
+  const { WD, disk } = await desk();
+  assert.equal((await WD.agent.read()).settings.enabled, false);
+  assert.equal((await WD.agent.read()).problem, '');
+  const c = WD.agent.clean({ enabled: true, level: 'root', pages: { notes: false, bogus: false } });
+  assert.deepEqual([c.enabled, c.level, c.pages.notes, c.pages.today, 'bogus' in c.pages], [false, 'read', false, true, false]);
+  disk.agent = '{ not json';
+  const r = await WD.agent.read();
+  assert.equal(r.settings.enabled, false);
+  assert.match(r.problem, /off/);
+  const made = await WD.agent.newKey(WD.agent.defaults());
+  await WD.agent.write(Object.assign(made.settings, { enabled: true, level: 'write' }));
+  const back = (await WD.agent.read()).settings;
+  assert.deepEqual([back.enabled, back.level], [true, 'write']);
+  assert.equal(disk.agent.includes(made.key), false);
+});
+
+test('a settings file made by the app lets the host in with that key, and a new key shuts the old one out', async () => {
+  const { WD, disk } = await desk();
+  const first = await WD.agent.newKey(WD.agent.defaults());
+  await WD.agent.write(Object.assign(first.settings, { enabled: true }));
+  const guard = require('../agent/guard');
+  const ctx = (key) => ({ invoke: disk.invoke, key });
+  const def = { name: 'get_status', page: null, access: 'read' };
+  assert.ok(await guard.gate(ctx(first.key), def));
+  const second = await WD.agent.newKey((await WD.agent.read()).settings);
+  await WD.agent.write(Object.assign(second.settings, { enabled: true }));
+  await assert.rejects(guard.gate(ctx(first.key), def), (e) => e instanceof guard.Refusal);
+  assert.ok(await guard.gate(ctx(second.key), def));
+});
+
+/* ---------- the open app notices a change made from outside ---------- */
+test('a changed stamp reads the file again; an unchanged one stays quiet', async () => {
+  const { WD, disk } = await desk();
+  assert.equal(await WD.checkExternal(), false);       // first look only remembers the stamp
+  assert.equal(await WD.checkExternal(), false);       // unchanged
+  const reads = () => disk.log.filter((c) => c === 'read_data').length, before = reads();
+  const o = JSON.parse(disk.file); o.rev = 'agent1'; o.tasks = [task(101, { title: 'From an agent' })];
+  disk.file = JSON.stringify(o); disk.stamp = (disk.stamp || 0) + 1;
+  assert.equal(await WD.checkExternal(), true);
+  assert.equal(reads(), before + 1);
+  assert.equal(WD.load().tasks[0].title, 'From an agent');
+  assert.equal(await WD.checkExternal(), false);
+});
+
+test('while a save is waiting the check does not read, so typing is never overwritten', async () => {
+  const { WD, disk } = await desk();
+  await WD.checkExternal();
+  const d = WD.load(); d.tasks.push(task(105, { title: 'Typing' })); WD.save();
+  disk.stamp = (disk.stamp || 0) + 5;
+  const before = disk.log.filter((c) => c === 'read_data').length;
+  await WD.flush();
+  assert.equal(disk.log.filter((c) => c === 'read_data').length, before);
+  assert.equal(JSON.parse(disk.file).tasks.some((t) => t.title === 'Typing'), true);
+});
+
+test('a hidden page is not checked, and checking resumes when it shows again', async () => {
+  const doc = { hidden: true };
+  const disk = backend({ file: JSON.stringify(data()) }), p = page({ disk, document: doc });
+  await p.settle();
+  assert.equal(await p.WD.checkExternal(), false);
+  assert.equal(disk.log.includes('data_stamp'), false);
+  doc.hidden = false;
+  await p.WD.checkExternal();
+  assert.equal(disk.log.includes('data_stamp'), true);
+});

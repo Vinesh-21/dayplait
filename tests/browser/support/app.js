@@ -39,7 +39,9 @@ function otherCommand(command, args, app) {
     if (app.failOpen) throw new Error('failed');
     return null;
   }
-  if (command === 'list_libraries' || command === 'list_backups') return [];
+  if (command === 'agent_paths') return { exe: '/apps/Dayplait/dayplait', host: '/apps/Dayplait/agent/dayplait-agent.mjs' };
+  if (command === 'list_backups') return Object.keys(app.disk.backups).filter((n) => /^agent-/.test(n)).map((n) => ({ name: n, modified: 1765000000 }));
+  if (command === 'list_libraries') return [];
   if (command === 'save_library' || command === 'delete_library') return null;
   if (command === 'save_text' || command === 'save_base64') return '/data/Exports/file';
   return undefined;
