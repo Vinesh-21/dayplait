@@ -56,34 +56,74 @@ registry.register({
 
 registry.register({
   name: 'diagram_create', page: 'canvas', access: 'write',
-  description: 'Draw a new board from a description: parts (key, label, kind), connections (from, to, label?) and groups. Send no positions, sizes or colours; Dayplait places and joins everything. Kinds: step, decision, start, end, store, external, note, code. The board goes into the "Agent diagrams" collection and is marked as drawn by an agent. Nothing is drawn if the description has a fault; each fault says where and what to change.',
+  description: 'Draw a new board from a description; Dayplait places and joins everything, so send no positions, sizes or colours. type "flow" (the default): parts (key, label, kind), connections (from, to, label?) and groups; kinds: step, decision, start, end, store, external, note, code. type "sequence": participants (key, label) and messages in order ({from, to, label?, style?} or {note, over}). type "data-model": records (key, label, fields) and relations ({from, to, kind?, label?}). The board goes into the "Agent diagrams" collection and is marked as drawn by an agent. Nothing is drawn if the description has a fault; each fault says where and what to change.',
   input: {
     properties: {
+      type: { type: 'string', enum: ['flow', 'sequence', 'data-model'] },
       title: str(80), direction: { type: 'string', enum: ['right', 'down'] },
       parts: { type: 'array', maxItems: 300, items: { type: 'object' } },
       groups: { type: 'array', maxItems: 20, items: { type: 'object' } },
       connections: { type: 'array', maxItems: 600, items: { type: 'object' } },
+      participants: { type: 'array', maxItems: 20, items: { type: 'object' } },
+      messages: { type: 'array', maxItems: 200, items: { type: 'object' } },
+      records: { type: 'array', maxItems: 40, items: { type: 'object' } },
+      relations: { type: 'array', maxItems: 200, items: { type: 'object' } },
     },
-    required: ['parts'],
   },
   async handler(input, api) {
     const out = await api.write((d, WD, st) => {
-      const DG = st.window.WDDiagram;
-      const r = DG.draw(input, { prefix: 'd' });
+      const r = st.window.WDDiagram.draw(input, { prefix: 'd' });
       if (!r.ok) throw new InputError('The description has problems, so nothing was drawn.', r.faults);
-      const collection = WD.agentCollection(d);
-      const board = { id: WD.uid('b'), name: r.description.title, task: '', collection: collection.id, els: r.els, links: [], origin: 'agent' };
-      d.boards.push(board);
-      const desc = r.description;
-      return {
-        result: { boardId: board.id, collection: collection.id, graph: { title: desc.title, direction: desc.direction, parts: desc.parts, groups: desc.groups, connections: desc.connections }, problems: r.problems },
-        summary: `Drew the diagram "${desc.title}" (${desc.parts.length} parts)`, ids: [board.id],
-      };
+      return addBoard(d, WD, r.description.title, r.els, { description: r.description, problems: r.problems });
     });
     return out.result;
   },
 });
 
+/** A board an agent drew goes into Agent diagrams, marked as the agent's. */
+function addBoard(d, WD, title, els, extra) {
+  const collection = WD.agentCollection(d);
+  const board = { id: WD.uid('b'), name: title, task: '', collection: collection.id, els, links: [], origin: 'agent' };
+  d.boards.push(board);
+  const result = { boardId: board.id, collection: collection.id };
+  if (extra && extra.description) { const g = Object.assign({}, extra.description); delete g.type; result.graph = g; result.type = extra.description.type || 'flow'; }
+  if (extra && extra.problems) result.problems = extra.problems;
+  if (extra && extra.skipped) result.skipped = extra.skipped;
+  return { result, summary: `Drew the diagram "${clip(title, 60)}"`, ids: [board.id] };
+}
+
+registry.register({
+  name: 'board_import', page: 'canvas', access: 'write',
+  description: 'Draw a new board from existing diagram text. format "mermaid": a flowchart (flowchart or graph with LR, TD and so on; shapes [] () {} ([]) [()] (()); arrows -->, ---, -.->, ==>, with |labels|; subgraph). Anything else in Mermaid is refused with the line and column. format "excalidraw": a list of elements, or a file with "elements"; pictures and frames are skipped and counted. The board goes into "Agent diagrams".',
+  input: { properties: { format: { type: 'string', enum: ['mermaid', 'excalidraw'] }, text: str(2000000), title: str(80) }, required: ['format', 'text'] },
+  async handler(input, api) {
+    const mermaid = require('../mermaid');
+    let description = null, src = null;
+    if (input.format === 'mermaid') {
+      try { description = mermaid.parse(input.text); } catch (e) { if (e instanceof mermaid.MermaidError) throw new InputError(e.message, e.faults); throw e; }
+      description.title = input.title || 'Imported flowchart';
+    } else {
+      let o; try { o = JSON.parse(input.text); } catch (e) { throw new InputError('The text is not valid JSON, so nothing was drawn.', [{ path: '', problem: 'could not read it as JSON: ' + String(e.message).slice(0, 120) }]); }
+      src = Array.isArray(o) ? o : o && Array.isArray(o.elements) ? o.elements : null;
+      if (!src) throw new InputError('Nothing was drawn.', [{ path: '', problem: 'expected a list of elements, or an object with "elements"' }]);
+      if (src.length > 3000) throw new InputError('Nothing was drawn.', [{ path: 'elements', problem: `at most 3000 elements, and there are ${src.length}` }]);
+    }
+    const out = await api.write((d, WD, st) => {
+      const DG = st.window.WDDiagram, cv = st.window.WDCanvas._t;
+      if (description) {
+        const r = DG.draw(description, { prefix: 'm' });
+        if (!r.ok) throw new InputError('The Mermaid text has problems, so nothing was drawn.', r.faults);
+        return addBoard(d, WD, r.description.title, r.els, { description: r.description, problems: r.problems });
+      }
+      const conv = cv.fromExcalidraw(JSON.parse(JSON.stringify(src)));
+      if (!conv.els.length) throw new InputError('Nothing was drawn.', [{ path: 'elements', problem: conv.skipped ? 'only pictures and frames were found, which are not supported' : 'there are no elements to draw' }]);
+      const board = { els: conv.els, links: [] };
+      cv.cleanBoard(board); cv.settle(board.els);
+      return addBoard(d, WD, input.title || 'Imported drawing', board.els, { skipped: conv.skipped || 0 });
+    });
+    return out.result;
+  },
+});
 
 // ---- more changes ----
 const crypto = require('crypto');

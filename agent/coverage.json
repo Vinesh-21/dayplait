@@ -203,7 +203,8 @@
    "board_add_element",
    "template_save",
    "board_delete",
-   "board_export_svg"
+   "board_export_svg",
+   "board_import"
   ]
  },
  "Screen layout": {
@@ -225,7 +226,8 @@
   "abilities": [
    "diagram_create",
    "diagram_update",
-   "boards_list"
+   "boards_list",
+   "board_import"
   ]
  },
  "Tools": {

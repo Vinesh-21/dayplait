@@ -189,14 +189,14 @@ description: "Task list for Agent Access"
 
 ### Tests for User Story 6
 
-- [ ] T081 [P] [US6] Fixtures in `tests/fixtures/diagrams/` and tests in `tests/diagram.test.js` for Mermaid flowcharts (`flowchart` and `graph`, directions, the node shapes `[]`, `()`, `{}`, `([])`, `[()]`, `(())`, arrows `-->`, `---`, `-.->`, `==>`, labels, `subgraph`), for sequence and data-model descriptions, and for invalid text with the position of the fault
+- [X] T081 [P] [US6] Fixtures in `tests/fixtures/diagrams/` and tests in `tests/diagram.test.js` for Mermaid flowcharts (`flowchart` and `graph`, directions, the node shapes `[]`, `()`, `{}`, `([])`, `[()]`, `(())`, arrows `-->`, `---`, `-.->`, `==>`, labels, `subgraph`), for sequence and data-model descriptions, and for invalid text with the position of the fault
 ### Implementation for User Story 6
 
-- [ ] T082 [US6] Extend `specs/005-agent-access/contracts/diagram-description.md` with `type: "sequence"` (participants, messages in order, optional notes) and `type: "data-model"` (records with fields, relations with a kind), with limits and checks, before any code is written
-- [ ] T083 [US6] Create `agent/mermaid.js` turning Mermaid flowchart text into a diagram description and refusing anything unsupported with the line and column; list what is supported in `docs/AGENTS.md`
-- [ ] T084 [US6] In `diagram.js` add sequence layout and build (a vertical line per participant, messages top to bottom in the stated order) and data-model layout and build (a box per record listing its fields, relations drawn between boxes)
-- [ ] T085 [US6] In `canvas-editor.js` expose `fromExcalidraw` in `_t` if it is not already used by the host, and in `agent/abilities/canvas.js` add `board_import` for `mermaid` and `excalidraw` through `withWrite` and the existing validation (Principle III)
-- [ ] T086 [P] [US6] Document the new diagram types and `board_import` in `docs/USAGE.md` and `CHANGELOG.md`
+- [X] T082 [US6] Extend `specs/005-agent-access/contracts/diagram-description.md` with `type: "sequence"` (participants, messages in order, optional notes) and `type: "data-model"` (records with fields, relations with a kind), with limits and checks, before any code is written
+- [X] T083 [US6] Create `agent/mermaid.js` turning Mermaid flowchart text into a diagram description and refusing anything unsupported with the line and column; list what is supported in `docs/AGENTS.md`
+- [X] T084 [US6] In `diagram.js` add sequence layout and build (a vertical line per participant, messages top to bottom in the stated order) and data-model layout and build (a box per record listing its fields, relations drawn between boxes)
+- [X] T085 [US6] In `canvas-editor.js` expose `fromExcalidraw` in `_t` if it is not already used by the host, and in `agent/abilities/canvas.js` add `board_import` for `mermaid` and `excalidraw` through `withWrite` and the existing validation (Principle III)
+- [X] T086 [P] [US6] Document the new diagram types and `board_import` in `docs/USAGE.md` and `CHANGELOG.md`
 
 ---
 

@@ -115,7 +115,9 @@ test('a bad description changes nothing and says where the fault is', async () =
   assert.equal(disk.writes, 0);
   assert.deepEqual(Object.keys(disk.backups), []);
   assert.match((await run.call(ctx, 'diagram_create', { parts: 'x' })).error.error, /must be a array|must be an? array/);
-  assert.match((await run.call(ctx, 'diagram_create', {})).error.error, /needs "parts"/);
+  const none = await run.call(ctx, 'diagram_create', {});
+  assert.match(none.error.error, /nothing was drawn/);
+  assert.equal(none.error.faults[0].path, 'parts');
 });
 
 test('the same description twice makes two boards', async () => {
@@ -580,4 +582,27 @@ test('reading is quick on a big workspace: 500 tasks and 500 plan rows in under 
     assert.equal(r.isError, false, name + JSON.stringify(r.error));
     assert.ok(ms < 500, `${name} took ${ms} ms`);
   }
+});
+
+test('diagram_create draws a sequence and a data model; board_import draws Mermaid and Excalidraw and refuses what it cannot', async () => {
+  const a = fullCtx({ data: world() });
+  const seq = await call(a, 'diagram_create', { type: 'sequence', title: 'Login', participants: [{ key: 'u', label: 'User' }, { key: 'api', label: 'API' }], messages: [{ from: 'u', to: 'api', label: 'go' }] });
+  assert.equal(seq.type, 'sequence');
+  assert.equal(disk(a).boards.find((b) => b.id === seq.boardId).origin, 'agent');
+  const mdl = await call(a, 'diagram_create', { type: 'data-model', records: [{ key: 'a', label: 'A', fields: ['x'] }, { key: 'b', label: 'B' }], relations: [{ from: 'a', to: 'b' }] });
+  assert.equal(disk(a).boards.find((b) => b.id === mdl.boardId).collection, 'agent-diagrams');
+  const m = await call(a, 'board_import', { format: 'mermaid', text: 'flowchart LR\nA[One] --> B{Two}\nB -->|yes| C', title: 'From text' });
+  const board = disk(a).boards.find((b) => b.id === m.boardId);
+  assert.equal(board.name, 'From text');
+  assert.equal(board.els.filter((e) => e.type === 'arrow').length, 2);
+  const before = a.disk.file;
+  const bad = await refuse(a, 'board_import', { format: 'mermaid', text: 'sequenceDiagram\nA->>B: hi' });
+  assert.match(bad, /line 1, column 1/);
+  await refuse(a, 'board_import', { format: 'excalidraw', text: 'not json' });
+  await refuse(a, 'board_import', { format: 'excalidraw', text: '{"elements":[{"type":"image"},{"type":"frame"}]}' });
+  assert.equal(a.disk.file, before, 'a refused import changes nothing');
+  const ex = [{ type: 'rectangle', id: 'r1', x: 0, y: 0, width: 120, height: 60, backgroundColor: '#a5d8ff', strokeColor: '#1e1e1e' }, { type: 'text', id: 't1', x: 10, y: 10, width: 80, height: 24, text: 'Hello', fontSize: 20 }, { type: 'image', id: 'i1' }];
+  const x = await call(a, 'board_import', { format: 'excalidraw', text: JSON.stringify({ elements: ex }) });
+  assert.equal(x.skipped, 1);
+  assert.equal(disk(a).boards.find((b) => b.id === x.boardId).els.length, 2);
 });

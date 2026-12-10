@@ -88,3 +88,53 @@ can place new items near it.
 with the group label as text above it; arrows with `b0` and `b1` bound to the sides that face each other,
 `text` for the label, `bow` or `pts` for back-links; every element through `cleanEl`, the board through
 `cleanBoard` and `settle`. Colours come from the app's palette so the board follows the light or dark theme.
+
+## Other kinds of diagram: `type`
+
+`diagram_create` takes `type`: `"flow"` (the default, everything above), `"sequence"` or `"data-model"`.
+A different `type` has its own shape. Nothing is drawn when a check fails; faults use the same
+`{ path, problem, hint }` form.
+
+### `type: "sequence"`
+
+```json
+{ "type": "sequence", "title": "Login",
+  "participants": [ { "key": "u", "label": "User" }, { "key": "api", "label": "Auth API" } ],
+  "messages": [
+    { "from": "u", "to": "api", "label": "POST /login" },
+    { "note": "checks the password hash", "over": "api" },
+    { "from": "api", "to": "u", "label": "token", "style": "dashed" } ] }
+```
+
+- `participants[]`: `key` (as for parts), `label` 1 to 80 characters. At most 20.
+- `messages[]` are drawn top to bottom in the order given. A message has `from`, `to` (participant keys),
+  optional `label` (80) and `style` (`solid` or `dashed`, a reply). `from` equal to `to` draws a message to itself.
+  A note has `note` (1 to 200 characters) and `over` (one key, or two keys for a note across both).
+  At most 200 messages and notes.
+- Drawn as a box per participant, a dashed vertical line under each (`dk` `life.<key>`), and a horizontal arrow
+  per message. Messages are not joined to the lines, so moving a participant does not move its messages.
+- Checks: duplicate or invalid keys, a message to an unknown participant (with a "did you mean"), limits.
+
+### `type: "data-model"`
+
+```json
+{ "type": "data-model", "title": "Shop",
+  "records": [
+    { "key": "user",  "label": "User",  "fields": [ { "name": "id", "type": "int", "key": "pk" }, "email" ] },
+    { "key": "order", "label": "Order", "fields": [ { "name": "user_id", "key": "fk" } ] } ],
+  "relations": [ { "from": "user", "to": "order", "kind": "one-to-many" } ] }
+```
+
+- `records[]`: `key`, `label` (80), `fields[]` each a text (80), or `{ name, type?, key? }` with `key` `pk` or `fk`.
+  At most 40 records with 40 fields each.
+- `relations[]`: `from`, `to` (record keys), `kind` (`one-to-one`, `one-to-many` (default), `many-to-one`,
+  `many-to-many`), optional `label` (80), which replaces the words for the kind. At most 200.
+- Drawn as one box per record (name, a rule, then the fields) in a grid, with arrows held to the boxes.
+- Checks: duplicate or invalid keys, a relation to an unknown record, unknown kind, limits.
+
+### `board_import`
+
+`board_import` draws a board from `mermaid` text (flowcharts only; see `docs/AGENTS.md` for what is supported)
+or from `excalidraw` JSON (a list of elements, or a file with `elements`). Anything unsupported in Mermaid is
+refused with the line and column. Excalidraw pictures and frames are skipped and counted.
+Imported boards go into **Agent diagrams** and are marked as drawn by an agent.

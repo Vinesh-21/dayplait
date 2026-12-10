@@ -1,0 +1,5 @@
+graph TD
+A[Commit] --> B[Build]; B --> C[Test]
+C -->|pass| D[Deploy]
+C -->|fail| A
+D --- E[Monitor]

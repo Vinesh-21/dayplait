@@ -1,0 +1,12 @@
+flowchart LR
+  %% a small checkout
+  cart[Cart] --> login{Logged in?}
+  login -->|yes| pay[Payment API]
+  login -- no --> signin([Sign in])
+  signin --> pay
+  pay -.-> db[(Orders)]
+  pay ==> done((Done))
+  subgraph backend [Backend]
+    pay
+    db
+  end

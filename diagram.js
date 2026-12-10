@@ -413,12 +413,12 @@
   }
 
   /* validate, lay out, build and check in one go. Returns { ok, faults } or { ok, els, problems, layout, description }. */
-  function draw(input, opts) {
+  var draw = function (input, opts) {
     var v = validate(input);
     if (!v.ok) return { ok: false, faults: v.faults };
     var lay = layout(v.description, opts && opts.measure), els = build(v.description, lay, opts);
     return { ok: true, description: v.description, layout: lay, els: els, problems: check({ els: els }) };
-  }
+  };
 
   /* ---------- reading and changing a board that already exists ---------- */
   var SHAPES = { rect: 1, ellipse: 1, diamond: 1, sticky: 1, code: 1 };
@@ -618,6 +618,146 @@
     c.settle(board.els);
     return { ok: true, graph: read(board), problems: check(board) };
   }
+
+  /* ---------- sequence diagrams and data models ---------- */
+  var SEQ = { participants: 20, messages: 200 }, MODEL = { records: 40, fields: 40, relations: 200 };
+  var RELATIONS = { 'one-to-one': '1 to 1', 'one-to-many': '1 to many', 'many-to-one': 'many to 1', 'many-to-many': 'many to many' };
+  function strOk(v, max) { return typeof v === 'string' && v.trim().length > 0 && v.length <= max; }
+  function validateSequence(input) {
+    var faults = [], d = { type: 'sequence', title: 'Sequence', participants: [], messages: [] };
+    if (input.title !== undefined) { if (strOk(input.title, LIMITS.title)) d.title = input.title.trim(); else fault(faults, 'title', 'the title must be 1 to ' + LIMITS.title + ' characters'); }
+    var ps = Array.isArray(input.participants) ? input.participants : null, ms = Array.isArray(input.messages) ? input.messages : null;
+    if (!ps || !ps.length) { fault(faults, 'participants', 'a sequence needs a list of participants'); return { ok: false, faults: faults }; }
+    if (ps.length > SEQ.participants) { fault(faults, 'participants', 'at most ' + SEQ.participants + ' participants, and there are ' + ps.length); return { ok: false, faults: faults }; }
+    if (!ms) { fault(faults, 'messages', 'messages must be a list'); return { ok: false, faults: faults }; }
+    if (ms.length > SEQ.messages) { fault(faults, 'messages', 'at most ' + SEQ.messages + ' messages, and there are ' + ms.length, 'split it into two diagrams'); return { ok: false, faults: faults }; }
+    var keys = {};
+    ps.forEach(function (p, i) {
+      var at = 'participants[' + i + ']';
+      if (!isObj(p)) return fault(faults, at, 'a participant must be an object with a key and a label');
+      if (typeof p.key !== 'string' || !KEY.test(p.key)) fault(faults, at + '.key', 'a key is 1 to 60 letters, digits, "-", "_" or "."');
+      else if (has(keys, p.key)) fault(faults, at + '.key', 'two participants have the key "' + p.key + '"');
+      if (!strOk(p.label, 80)) fault(faults, at + '.label', 'a participant label is 1 to 80 characters');
+      if (typeof p.key === 'string' && strOk(p.label, 80)) { keys[p.key] = 1; d.participants.push({ key: p.key, label: p.label.trim() }); }
+    });
+    ms.forEach(function (m, i) {
+      var at = 'messages[' + i + ']';
+      if (!isObj(m)) return fault(faults, at, 'a message must be an object');
+      if (m.note !== undefined) {
+        if (!strOk(m.note, 200)) fault(faults, at + '.note', 'a note is 1 to 200 characters');
+        var over = Array.isArray(m.over) ? m.over : [m.over];
+        if (over.length < 1 || over.length > 2 || over.some(function (k) { return typeof k !== 'string' || !has(keys, k); })) fault(faults, at + '.over', 'a note sits over one or two participants, named by key', typeof m.over === 'string' ? hintFor(m.over, Object.keys(keys)) : undefined);
+        else if (strOk(m.note, 200)) d.messages.push({ note: m.note.trim(), over: over });
+        return;
+      }
+      ['from', 'to'].forEach(function (end) { if (typeof m[end] !== 'string' || !has(keys, m[end])) fault(faults, at + '.' + end, 'no participant with key "' + m[end] + '"', hintFor(String(m[end]), Object.keys(keys))); });
+      if (m.label !== undefined && (typeof m.label !== 'string' || m.label.length > LIMITS.edgeLabel)) fault(faults, at + '.label', 'a label is at most ' + LIMITS.edgeLabel + ' characters');
+      if (m.style !== undefined && m.style !== 'solid' && m.style !== 'dashed') fault(faults, at + '.style', 'the style must be "solid" or "dashed"');
+      if (typeof m.from === 'string' && typeof m.to === 'string') d.messages.push({ from: m.from, to: m.to, label: typeof m.label === 'string' ? m.label : '', style: m.style === 'dashed' ? 'dashed' : 'solid' });
+    });
+    return faults.length ? { ok: false, faults: faults } : { ok: true, faults: [], description: d };
+  }
+  function buildSequence(d, opts) {
+    var c = C(), els = [], n = 0, prefix = (opts && opts.prefix) || 'd', nid = function () { return prefix + (++n).toString(36); };
+    var sizes = d.participants.map(function (p) { return sizeOf('step', p.label); });
+    var colW = Math.max.apply(null, sizes.map(function (z) { return z.w; }).concat([150])), boxH = Math.max.apply(null, sizes.map(function (z) { return z.h; })), gap = 70, ROW = 62;
+    var cx = {}, box = {};
+    d.participants.forEach(function (p, i) {
+      var e = base(nid(), 'rect', i * (colW + gap), 0, colW, boxH, { text: soften(p.label), color: COLORS.step, dk: p.key, seed: 1 + hash(p.key) % 1e9 });
+      els.push(e); box[p.key] = e; cx[p.key] = e.x + colW / 2;
+    });
+    var y0 = boxH + 56, end = y0 + d.messages.length * ROW, rows = [];
+    d.participants.forEach(function (p) {
+      els.push(base(nid(), 'line', cx[p.key], boxH, 0, end - boxH, { dash: 'dashed', rough: 0, sw: 1, op: 60, pts: [[0, 0], [0, end - boxH]], dk: ('life.' + p.key).slice(0, 60), seed: 1 + hash('life' + p.key) % 1e9 }));
+    });
+    d.messages.forEach(function (m, i) {
+      var y = y0 + i * ROW;
+      if (m.note !== undefined) {
+        var xs = m.over.map(function (k) { return cx[k]; }), mid = (Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2, w = Math.max(190, Math.abs(xs[xs.length - 1] - xs[0]) + 60), sz = sizeOf('note', m.note);
+        els.push(base(nid(), 'sticky', mid - Math.max(w, sz.w) / 2, y - sz.h / 2, Math.max(w, sz.w), sz.h, { text: soften(m.note), color: COLORS.note, stroke: '', sw: 1, seed: 1 + hash('n' + i) % 1e9 }));
+        return;
+      }
+      var a = cx[m.from], b = cx[m.to], e;
+      if (m.from === m.to) {
+        e = base(nid(), 'arrow', a, y - 14, 60, 28, { text: m.label, dash: m.style === 'dashed' ? 'dashed' : 'solid', rough: 0, sw: 2, fs: 16, ah0: '', ah1: 'arrow', pts: [[0, 0], [60, 0], [60, 28], [0, 28]], seed: 1 + hash('m' + i) % 1e9 });
+      } else {
+        e = base(nid(), 'arrow', a, y, Math.abs(b - a), 0, { text: m.label, dash: m.style === 'dashed' ? 'dashed' : 'solid', rough: 0, sw: 2, fs: 16, ah0: '', ah1: 'arrow', pts: [[0, 0], [b - a, 0]], seed: 1 + hash('m' + i) % 1e9 });
+      }
+      els.push(e);
+    });
+    var board = { els: els, links: [] };
+    c.cleanBoard(board);
+    return board.els;
+  }
+  function validateModel(input) {
+    var faults = [], d = { type: 'data-model', title: 'Data model', records: [], relations: [] };
+    if (input.title !== undefined) { if (strOk(input.title, LIMITS.title)) d.title = input.title.trim(); else fault(faults, 'title', 'the title must be 1 to ' + LIMITS.title + ' characters'); }
+    var rs = Array.isArray(input.records) ? input.records : null, rel = Array.isArray(input.relations) ? input.relations : input.relations === undefined ? [] : null;
+    if (!rs || !rs.length) { fault(faults, 'records', 'a data model needs a list of records'); return { ok: false, faults: faults }; }
+    if (rs.length > MODEL.records) { fault(faults, 'records', 'at most ' + MODEL.records + ' records, and there are ' + rs.length); return { ok: false, faults: faults }; }
+    if (!rel || rel.length > MODEL.relations) { fault(faults, 'relations', rel ? 'at most ' + MODEL.relations + ' relations' : 'relations must be a list'); return { ok: false, faults: faults }; }
+    var keys = {};
+    rs.forEach(function (r, i) {
+      var at = 'records[' + i + ']';
+      if (!isObj(r)) return fault(faults, at, 'a record must be an object with a key, a label and fields');
+      if (typeof r.key !== 'string' || !KEY.test(r.key)) fault(faults, at + '.key', 'a key is 1 to 60 letters, digits, "-", "_" or "."');
+      else if (has(keys, r.key)) fault(faults, at + '.key', 'two records have the key "' + r.key + '"');
+      if (!strOk(r.label, 80)) fault(faults, at + '.label', 'a record label is 1 to 80 characters');
+      var fl = r.fields === undefined ? [] : r.fields, fields = [];
+      if (!Array.isArray(fl) || fl.length > MODEL.fields) fault(faults, at + '.fields', 'fields must be a list of at most ' + MODEL.fields);
+      else fl.forEach(function (f, j) {
+        var fa = at + '.fields[' + j + ']';
+        if (typeof f === 'string' && strOk(f, 80)) fields.push({ name: f.trim(), type: '', key: '' });
+        else if (isObj(f) && strOk(f.name, 60) && (f.type === undefined || (typeof f.type === 'string' && f.type.length <= 40)) && (f.key === undefined || f.key === 'pk' || f.key === 'fk')) fields.push({ name: f.name.trim(), type: f.type || '', key: f.key || '' });
+        else fault(faults, fa, 'a field is a text, or { "name", "type"?, "key"? } with key "pk" or "fk"');
+      });
+      if (typeof r.key === 'string' && strOk(r.label, 80)) { keys[r.key] = 1; d.records.push({ key: r.key, label: r.label.trim(), fields: fields }); }
+    });
+    rel.forEach(function (x, i) {
+      var at = 'relations[' + i + ']';
+      if (!isObj(x)) return fault(faults, at, 'a relation must be an object with from and to');
+      ['from', 'to'].forEach(function (end) { if (typeof x[end] !== 'string' || !has(keys, x[end])) fault(faults, at + '.' + end, 'no record with key "' + x[end] + '"', hintFor(String(x[end]), Object.keys(keys))); });
+      if (x.kind !== undefined && !has(RELATIONS, x.kind)) fault(faults, at + '.kind', 'the kind must be one of ' + Object.keys(RELATIONS).join(', '));
+      if (x.label !== undefined && (typeof x.label !== 'string' || x.label.length > LIMITS.edgeLabel)) fault(faults, at + '.label', 'a label is at most ' + LIMITS.edgeLabel + ' characters');
+      if (typeof x.from === 'string' && typeof x.to === 'string') d.relations.push({ from: x.from, to: x.to, kind: x.kind || 'one-to-many', label: typeof x.label === 'string' ? x.label : '' });
+    });
+    return faults.length ? { ok: false, faults: faults } : { ok: true, faults: [], description: d };
+  }
+  function buildModel(d, opts) {
+    var c = C(), els = [], n = 0, prefix = (opts && opts.prefix) || 'd', nid = function () { return prefix + (++n).toString(36); };
+    var text = function (r) {
+      var rows = r.fields.map(function (f) { return (f.key ? f.key.toUpperCase() + '  ' : '') + f.name + (f.type ? ': ' + f.type : ''); });
+      return [r.label].concat(rows.length ? ['──────'] : [], rows).join('\n');
+    };
+    var cols = Math.max(1, Math.ceil(Math.sqrt(d.records.length))), cells = d.records.map(function (r) {
+      var t = text(r), lines = t.split('\n'), widest = lines.reduce(function (m, l) { return Math.max(m, l.length); }, 0);
+      return { r: r, t: t, w: Math.round(Math.min(520, Math.max(180, widest * 10.5 + 48))), h: Math.round(lines.length * FS * 1.3 + 36) };
+    });
+    var colW = [], rowH = [];
+    cells.forEach(function (z, i) { var ci = i % cols, ri = Math.floor(i / cols); colW[ci] = Math.max(colW[ci] || 0, z.w); rowH[ri] = Math.max(rowH[ri] || 0, z.h); });
+    var xAt = function (ci) { var x = 0; for (var k = 0; k < ci; k++) x += colW[k] + 130; return x; }, yAt = function (ri) { var y = 0; for (var k = 0; k < ri; k++) y += rowH[k] + 100; return y; };
+    var byKey = {};
+    cells.forEach(function (z, i) {
+      var e = base(nid(), 'rect', xAt(i % cols), yAt(Math.floor(i / cols)), z.w, z.h, { text: z.t, color: COLORS.store, dk: z.r.key, rough: 0, seed: 1 + hash(z.r.key) % 1e9 });
+      els.push(e); byKey[z.r.key] = e;
+    });
+    d.relations.forEach(function (x) { els.push(link(byKey[x.from], byKey[x.to], x.label || RELATIONS[x.kind], 'solid', nid())); });
+    var board = { els: els, links: [] };
+    c.cleanBoard(board);
+    c.settle(board.els);
+    return board.els;
+  }
+  /* the checks that make sense for the other kinds: overlap and labels; a message has no part to join, a record may stand alone */
+  function checkOther(els) { return check({ els: els }).filter(function (p) { return p.kind !== 'loose-part' && p.kind !== 'crosses-part'; }); }
+  var drawFlow = draw;
+  draw = function (input, opts) {
+    var type = isObj(input) ? input.type : undefined;
+    if (type === undefined || type === 'flow') return drawFlow(input, opts);
+    var v = type === 'sequence' ? validateSequence(input) : type === 'data-model' ? validateModel(input) : { ok: false, faults: [{ path: 'type', problem: 'the type "' + type + '" is not known', hint: 'use "flow" (the default), "sequence" or "data-model"' }] };
+    if (!v.ok) return { ok: false, faults: v.faults };
+    var els = type === 'sequence' ? buildSequence(v.description, opts) : buildModel(v.description, opts);
+    return { ok: true, description: v.description, els: els, problems: checkOther(els) };
+  };
 
   window.WDDiagram = { LIMITS: LIMITS, KINDS: KINDS, validate: validate, layout: layout, build: build, check: check, draw: draw, read: read, update: update, sizeOf: sizeOf, _layered: layered };
 })();

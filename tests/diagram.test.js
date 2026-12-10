@@ -275,3 +275,85 @@ test('a part added to a group grows the group and joins it', () => {
   const rect = b.els.find((e) => e.dk === 'g.' + grp), e = b.els.find((x) => x.dk === 'extra');
   assert.ok(e.x >= rect.x && e.y >= rect.y && e.x + e.w <= rect.x + rect.w && e.y + e.h <= rect.y + rect.h, 'inside the group');
 });
+
+/* ---------- sequence diagrams and data models ---------- */
+const SEQ = {
+  type: 'sequence', title: 'Login',
+  participants: [{ key: 'u', label: 'User' }, { key: 'w', label: 'Web app' }, { key: 'a', label: 'Auth API' }, { key: 'db', label: 'Database' }],
+  messages: [{ from: 'u', to: 'w', label: 'open' }, { from: 'w', to: 'a', label: 'POST /login' }, { note: 'checks the hash', over: 'a' }, { from: 'a', to: 'db', label: 'query' }, { from: 'db', to: 'a', label: 'row', style: 'dashed' }, { from: 'a', to: 'a', label: 'verify' }, { from: 'a', to: 'w', label: 'token', style: 'dashed' }, { from: 'w', to: 'u', label: 'page', style: 'dashed' }],
+};
+const MODEL = {
+  type: 'data-model', title: 'Shop',
+  records: [{ key: 'user', label: 'User', fields: [{ name: 'id', type: 'int', key: 'pk' }, 'email'] }, { key: 'order', label: 'Order', fields: [{ name: 'id', key: 'pk' }, { name: 'user_id', key: 'fk' }] }, { key: 'item', label: 'Item', fields: ['sku'] }],
+  relations: [{ from: 'user', to: 'order' }, { from: 'order', to: 'item', kind: 'many-to-many' }],
+};
+const drawAny = (d) => D.draw(JSON.parse(JSON.stringify(d)), { prefix: 'd' });
+
+test('a sequence draws every participant, line and message, in the order given, with nothing overlapping', () => {
+  const r = drawAny(SEQ);
+  assert.equal(r.ok, true, JSON.stringify(r.faults));
+  const els = plain(r.els);
+  assert.equal(els.filter((e) => e.type === 'rect').length, 4);
+  assert.equal(els.filter((e) => e.type === 'line').length, 4);
+  assert.equal(els.filter((e) => e.type === 'arrow').length, 7);
+  assert.equal(els.filter((e) => e.type === 'sticky').length, 1);
+  const ys = els.filter((e) => e.type === 'arrow').map((e) => e.y);
+  assert.deepEqual(ys, [...ys].sort((a, b) => a - b), 'top to bottom in the stated order');
+  assert.deepEqual(plain(r.problems), []);
+  const x = Object.fromEntries(els.filter((e) => e.type === 'rect').map((e) => [e.dk, e.x]));
+  assert.ok(x.u < x.w && x.w < x.a && x.a < x.db);
+  const open = els.find((e) => e.text === 'open'), reply = els.find((e) => e.text === 'row');
+  assert.ok(open.pts[1][0] > 0 && reply.pts[1][0] < 0, 'a reply points back');
+});
+
+test('a sequence with eight messages and four participants fits the limits, and more is refused', () => {
+  const big = { type: 'sequence', participants: Array.from({ length: 21 }, (_, i) => P('p' + i, 'P' + i)), messages: [] };
+  assert.match(drawAny(big).faults[0].problem, /at most 20/);
+  const many = { type: 'sequence', participants: [P('a', 'A'), P('b', 'B')], messages: Array.from({ length: 201 }, () => ({ from: 'a', to: 'b' })) };
+  assert.match(drawAny(many).faults[0].problem, /at most 200/);
+  assert.equal(drawAny({ type: 'sequence', participants: [P('a', 'A'), P('b', 'B')], messages: Array.from({ length: 200 }, () => ({ from: 'a', to: 'b' })) }).ok, true);
+});
+
+test('a bad sequence draws nothing and names the fault', () => {
+  const r = drawAny({ type: 'sequence', participants: [P('a', 'A'), P('a', 'Again')], messages: [{ from: 'a', to: 'b' }, { note: '', over: 'a' }, { note: 'x', over: ['a', 'zz', 'a'] }, { from: 'a', to: 'a', style: 'wavy' }] });
+  assert.equal(r.ok, false);
+  const p = r.faults.map((f) => f.path);
+  for (const e of ['participants[1].key', 'messages[0].to', 'messages[1].note', 'messages[2].over', 'messages[3].style']) assert.ok(p.includes(e), e + ' in ' + p.join());
+  assert.equal(drawAny({ type: 'sequence', messages: [] }).faults[0].path, 'participants');
+});
+
+test('a data model draws a box per record with its fields and a bound arrow per relation', () => {
+  const r = drawAny(MODEL);
+  assert.equal(r.ok, true, JSON.stringify(r.faults));
+  const els = plain(r.els), boxes = els.filter((e) => e.type === 'rect');
+  assert.equal(boxes.length, 3);
+  assert.match(boxes.find((e) => e.dk === 'user').text, /User\n.*\nPK  id: int\nemail/);
+  assert.match(boxes.find((e) => e.dk === 'order').text, /FK  user_id/);
+  const arrows = els.filter((e) => e.type === 'arrow');
+  assert.equal(arrows.length, 2);
+  assert.ok(arrows.every((a) => a.b0 && a.b1));
+  assert.deepEqual(arrows.map((a) => a.text), ['1 to many', 'many to many']);
+  assert.deepEqual(plain(r.problems), []);
+  const ids = new Set(boxes.map((b) => b.id));
+  assert.ok(arrows.every((a) => ids.has(a.b0.id) && ids.has(a.b1.id)));
+});
+
+test('a model board reads back as a graph, and a bad model draws nothing', () => {
+  const b = { name: 'Shop', els: plain(drawAny(MODEL).els), links: [] }, g = D.read(b);
+  assert.equal(g.parts.length, 3);
+  assert.equal(g.connections.length, 2);
+  const r = drawAny({ type: 'data-model', records: [{ key: 'a', label: 'A', fields: [{ name: 'x', key: 'primary' }, 7] }, { key: 'a', label: 'B' }], relations: [{ from: 'a', to: 'nope', kind: 'sideways' }] });
+  assert.equal(r.ok, false);
+  const p = r.faults.map((f) => f.path);
+  for (const e of ['records[0].fields[0]', 'records[0].fields[1]', 'records[1].key', 'relations[0].to', 'relations[0].kind']) assert.ok(p.includes(e), e + ' in ' + p.join());
+  assert.match(drawAny({ type: 'weird' }).faults[0].problem, /not known/);
+  assert.equal(drawAny({ type: 'flow', parts: [P('a', 'A')] }).ok, true);
+});
+
+test('record and participant text that looks like markup is only ever text', () => {
+  const evil = '<img src=x onerror=alert(1)>';
+  const r = drawAny({ type: 'data-model', records: [{ key: 'a', label: evil, fields: [evil] }] });
+  const T = cv.theme({ ink: '#000', card: '#fff', muted: '#777', line: '#ddd', hair: '#eee', bg: '#fff', btn: '#000', btnInk: '#fff', dark: false });
+  const svg = r.els.map((e) => cv.renderEl(e, T, null, {}, () => false)).join('');
+  assert.equal(/<img\b/i.test(svg), false);
+});

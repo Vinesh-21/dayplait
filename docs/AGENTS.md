@@ -172,7 +172,8 @@ This table is written from the program's own list; `npm run build:agent` keeps i
 | `boards_list` | Canvas | read | List the boards on the Canvas, with the collection each is in and whether an agent drew it, and the saved templates. |
 | `board_check` | Canvas | read | Check a board for things that read badly: parts that overlap, a label too long for its shape, a connection through a part, a part with no connection. |
 | `board_render` | Canvas | read | A board drawn as SVG text, in the person's theme (dark only when they chose dark). |
-| `diagram_create` | Canvas | change | Draw a new board from a description: parts (key, label, kind), connections (from, to, label?) and groups. |
+| `diagram_create` | Canvas | change | Draw a new board from a description; Dayplait places and joins everything, so send no positions, sizes or colours. |
+| `board_import` | Canvas | change | Draw a new board from existing diagram text. |
 | `board_add_element` | Canvas | change | Add one part to an existing board: a sticky note, a line of text, a code block or a picture. |
 | `template_save` | Canvas | change | Save a board as a template, the same as "Save as template" on the Canvas. |
 | `board_delete` | Canvas | change | Delete a board. |
@@ -188,3 +189,19 @@ This table is written from the program's own list; `npm run build:agent` keeps i
 a loop; a group is a dashed box with a label. Up to 300 parts, 600 connections and 20 groups. If the description has a
 fault, nothing is drawn and each fault says where and what to change. Use `board_get` to read a board back, and
 `diagram_update` to add, rename, connect, disconnect or remove parts without disturbing shapes you moved.
+
+### Other kinds of diagram
+
+`diagram_create` also takes `"type": "sequence"` (participants, then messages top to bottom in the order given, with
+optional notes) and `"type": "data-model"` (records with fields, and relations such as one-to-many).
+
+### Importing existing diagram text (`board_import`)
+
+- **Mermaid flowcharts** (`flowchart` or `graph`, directions LR, RL, TD, TB, BT). Supported: the shapes `[text]`,
+  `(text)`, `{text}`, `([text])`, `[(text)]` and `((text))` (drawn as a step, a decision, a start or end, or a store); the
+  arrows `-->`, `---`, `-.->` and `==>` with a label as `-->|text|` or `-- text -->`; chains such as `A --> B --> C`;
+  `;` between statements; `%%` comments; one level of `subgraph name [Label]`. An open line (`---`) is drawn with an
+  arrowhead, and thick and plain arrows look the same.
+- **Not supported, and refused with the line and column:** other Mermaid diagram types (sequence, class, state and so on),
+  `&`, `style`, `classDef`, `class`, `click`, `linkStyle`, nested subgraphs and other node shapes. Nothing is drawn.
+- **Excalidraw:** a list of elements, or a file with `elements`. Pictures and frames are skipped and counted.
