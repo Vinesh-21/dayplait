@@ -13,6 +13,7 @@
 ### Session 2026-12-10
 
 - Q: What counts as one agent "session" for the restore point? → A: One copy per burst of work, made before the first agent change after 30 minutes without any agent change.
+- Q: How can an agent's deletion of a single item be undone? → A: Deleted items go to a "recently deleted" list for 30 days, from which the person can restore them; agents never need confirmation.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -151,6 +152,7 @@ An agent that connects to Dayplait for the first time can ask what it can do and
 - **Two writers at once:** an agent and the open app change the same data. The existing rule applies: neither loses work, and the version that was not saved is kept as a backup.
 - **Data file damaged or storage folder unavailable:** reads and writes are refused with the same explanation the app gives, and nothing is written.
 - **Agent access turned off or the app closed mid-session:** the next request gets a clear answer saying why, and nothing is half-applied.
+- **Restoring a deleted item whose number or name is now taken:** the item comes back with a new name or number, and the person is told.
 - **A change fails part way:** a multi-step change such as drawing a diagram is applied entirely or not at all.
 - **Many requests in a short time:** an agent making many changes shares one restore point per 30-minute burst of work, so it cannot fill the backups or push out the person's daily copies.
 - **Upgrading from an earlier version:** existing data opens unchanged, and agent access starts off.
@@ -181,7 +183,7 @@ An agent that connects to Dayplait for the first time can ask what it can do and
 - **FR-012**: A change made by an agent MUST follow the same rules as the same change made in the app, including task numbering, the required reason for a blocked task, carry-over of unfinished items, and the validation of imported content.
 - **FR-013**: A change made of several steps MUST be applied entirely or not at all.
 - **FR-014**: An agent's changes MUST NOT overwrite data that the app has not yet seen or that was changed elsewhere, and MUST NOT lose changes made in the open app.
-- **FR-015**: Deleting a single item by an agent MUST be undoable or MUST need the person's confirmation.
+- **FR-015**: When an agent deletes a single item (a task, note, question or board), the item MUST move to a "recently deleted" list in the app for 30 days, from which the person can restore it. The agent MUST NOT need the person's confirmation, and the deletion MUST appear in the activity record.
 - **FR-035**: Agents MUST be able to read and change data while the app is closed, and while it is open.
 - **FR-036**: While the app is open, a change made by an agent MUST appear in it within 5 seconds without a restart, and MUST NOT discard anything the person has typed but not yet saved.
 
@@ -220,6 +222,7 @@ An agent that connects to Dayplait for the first time can ask what it can do and
 - **Group**: a named container holding parts.
 - **Board**: a canvas page holding shapes; may be drawn by an agent, by hand, or both.
 - **Problem report**: the list of faults found on a board.
+- **Recently deleted item**: a task, note, question or board deleted by an agent, kept for 30 days and restorable by the person.
 - **Restore point**: a copy of the data kept before the first agent change after 30 minutes without any agent change, labelled with its time.
 - **Activity record**: one line in the list of what agents changed, with time, kind of change and what it touched.
 
@@ -250,6 +253,7 @@ An agent that connects to Dayplait for the first time can ask what it can do and
 - Agents may edit any board, including ones drawn by hand, because a restore point is always kept first.
 - Agent access settings are kept with the app's other settings, and agent changes use the same data file and the same protections as the app.
 - Content from agents is treated as untrusted, in line with how the app treats all imported content.
+- The "recently deleted" list is new to the app. It is used for items deleted by agents, and whether items deleted by hand also go there is a decision for planning.
 - No new paid or restrictively licensed component will be shipped. Any new dependency has to meet the project's licence rules and be justified in the change that adds it.
 - Existing data opens unchanged. Agent access starts off for every existing user.
 - Agents work whether or not the Dayplait window is open. When it is closed, changes are saved straight to the person's data and are there the next time the app opens. When it is open, the app takes up an agent's change as it happens, so a new diagram appears on screen without restarting. Decided with the maintainer.
