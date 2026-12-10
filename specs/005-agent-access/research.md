@@ -138,7 +138,7 @@ characters in a label.
 **Decision**: `read(board)` returns parts (elements with text, or any shape that has arrows bound to it),
 connections (arrows with both ends bound, or `links` pairs), and groups (a dashed container rectangle that
 fully holds other parts, or elements sharing `g`). Stable names come from `dk`. A part without `dk`
-(drawn by hand) gets a generated name from its id and text, which `diagram_update` accepts. Duplicated `dk`
+(drawn by hand) gets a generated name made from its element id only (for example `part-3kf9a`), so it does not change when the person retypes the label, and `diagram_update` accepts it. Duplicated `dk`
 values (after a copy and paste) are made unique with a number on read.
 
 ## R9. What can and cannot be tested here

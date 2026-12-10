@@ -10,7 +10,7 @@ older app that reads newer data keeps the fields it does not know (Principle I, 
 | root | `trash` | list of Recently deleted item | `[]` | Things an agent deleted, kept 30 days |
 | board | `origin` | `'agent'` or `''` | `''` | Drawn by an agent (FR-039). The person can clear it by editing the board |
 | collection | `Collection.id` (fixed value `agent-diagrams`) | string | created on first use | Named "Agent diagrams". Keeps its id when renamed, so it is never created twice |
-| canvas element | `dk` | string, up to 60 characters | none | Stable name of a part in a diagram |
+| canvas element | `Canvas element.dk` | string, 1 to 60 characters from letters, digits, `-`, `_` and `.` | none | Stable name of a part in a diagram |
 
 `dk` is preserved by `cleanEl` (it keeps unknown fields) and is checked to be a short plain string.
 
@@ -44,7 +44,7 @@ older app that reads newer data keeps the fields it does not know (Principle I, 
   keyMadeAt }
 ```
 
-A missing file means access is off. A file that cannot be read means access is off and the Settings
+The file is at most 16 KB. A missing file means access is off. A file that cannot be read means access is off and the Settings
 section says why. Only the app writes it.
 
 ### `agent-activity.jsonl`

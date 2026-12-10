@@ -53,7 +53,7 @@ offered to agents (listed below only to show the coverage).
 
 | Ability | Access | Inputs | Result |
 |---|---|---|---|
-| `doubts_list` | read | `groupBy?` (person, task, age), `stale?`, `person?` | Groups with how long each has waited |
+| `doubts_list` | read | `groupBy?` (person, task, age), `stale?`, `person?`, `search?` | Groups with how long each has waited |
 | `doubt_nudge_draft` | read | `id` or `person` | The ready-made message text |
 | `doubt_add` | write | `question`, `people[]`, `task?` | The doubt |
 | `doubt_answer` | write | `id`, `answer`, `keepAs?` (`note`, `task-log`) | The doubt, and the note or log entry |
@@ -82,7 +82,7 @@ offered to agents (listed below only to show the coverage).
 
 | Ability | Access | Inputs | Result |
 |---|---|---|---|
-| `boards_list` | read | `collection?` | Boards with origin |
+| `boards_list` | read | `collection?` | Boards with origin, and the saved templates |
 | `board_get` | read | `id`, `form?` (`graph` default, `raw`) | Parts, connections, groups (see diagram-description.md) |
 | `board_render` | read | `id` | SVG text of the board in the person's theme |
 | `board_check` | read | `id` | Problems: overlap, label too long for its shape, connection through a part, loose part |
@@ -90,6 +90,7 @@ offered to agents (listed below only to show the coverage).
 | `diagram_update` | write | `id`, `add?`, `rename?`, `remove?`, `connect?`, `disconnect?` | The graph. Parts not named are not moved |
 | `board_add_element` | write | `id`, `kind` (sticky, text, code, picture), `text` (not for picture), `picture?` (`{ type: png\|jpg\|gif\|webp, data: base64 }`, up to 5 MB), `near?` | The element. A picture is checked to be a real image of that type, stored in `Images/` through `save_image`, and drawn as an `image` element; SVG is not accepted |
 | `board_import` | write | `format` (`mermaid`, `excalidraw`), `text` | New board id (slice 5) |
+| `template_save` | write | `id` (a board), `name` | A board template saved from that board, as the app's "Save as template" does. Saving again with the same name replaces it |
 | `board_delete` | write | `id` | Moved to recently deleted |
 | `board_export_svg` | write | `id`, `name?` | File written to `Exports/` and its name |
 

@@ -211,7 +211,7 @@ An agent that connects to Dayplait for the first time can ask what it can do and
 - **FR-039**: A board drawn by an agent MUST be put in a collection named "Agent diagrams", created the first time an agent draws something, MUST be named from its title, and MUST show a mark that it was drawn by an agent. The person MUST be able to move it to another collection and remove the mark by editing the board.
 - **FR-017**: Each part MUST be able to be a step, a decision, a start or end, a data store, an external system, a note or a block of code or text, and MUST carry a label.
 - **FR-018**: Connections MUST support a label and a direction, MUST be attached to their parts so they follow when a part is moved, and MUST avoid running through other parts where an unobstructed route exists.
-- **FR-019**: The system MUST arrange parts so that none overlap, spacing is even, flow reads in one direction, and each label fits wholly inside its shape.
+- **FR-019**: The system MUST arrange parts so that none overlap, there is clear space between neighbouring parts, flow reads in one direction, and each label fits wholly inside its shape.
 - **FR-020**: Groups MUST be drawn as visible containers holding their parts, and a part MUST belong to at most one group.
 - **FR-021**: The agent MUST be able to choose the flow direction (left to right or top to bottom) and a title for the board.
 - **FR-022**: Agents MUST be able to read a board back as a list of parts, connections, groups and labels, including those drawn or edited by hand.
@@ -228,8 +228,8 @@ An agent that connects to Dayplait for the first time can ask what it can do and
 
 - **FR-031**: An agent MUST be able to ask for the full list of abilities, each with a plain description, what it needs and what it returns, and the list MUST always match what the app can do.
 - **FR-032**: Each ability MUST be reachable both from assistants that connect to tools directly and from a command line that prints results in a form programs can read.
-- **FR-033**: The usage guide MUST include setup steps for Claude Code, GitHub Copilot, Gemini CLI and Antigravity, and the change log MUST record the feature.
-- **FR-034**: Every page and ability of the app MUST be covered, and a check MUST fail when a page gains a function that has no matching agent ability or a recorded reason for leaving it out.
+- **FR-033**: The usage guide MUST link to setup steps for Claude Code, GitHub Copilot, Gemini CLI and Antigravity (kept in a separate agent guide, `docs/AGENTS.md`), and the change log MUST record the feature.
+- **FR-034**: Every page and ability of the app MUST be covered, and a check MUST fail when a function listed in the usage guide has no matching agent ability or a recorded reason for leaving it out. A function that is not yet in the usage guide is caught in review, because the project requires the guide to change with every change in behaviour.
 
 ### Key Entities
 
@@ -276,6 +276,7 @@ An agent that connects to Dayplait for the first time can ask what it can do and
 - Content from agents is treated as untrusted, in line with how the app treats all imported content.
 - The "recently deleted" list is new to the app. In this release it holds only items deleted by agents; items deleted by hand keep today's behaviour.
 - No new paid or restrictively licensed component will be shipped. Any new dependency has to meet the project's licence rules and be justified in the change that adds it.
+- In this spec "question" means a doubt on the Doubts page, and "plan item" means a row on Today.
 - The access key and the switches control which assistants may use Dayplait's agent interface. They are not a wall against a program that can already read the person's files: an assistant with a shell can open the data file directly, and anything that starts the Dayplait program in its windowless mode reaches the same files. The usage guide says so plainly.
 - Existing data opens unchanged. Agent access starts off for every existing user.
 - Agents work whether or not the Dayplait window is open. When it is closed, changes are saved straight to the person's data and are there the next time the app opens. When it is open, the app takes up an agent's change as it happens, so a new diagram appears on screen without restarting. Decided with the maintainer.
