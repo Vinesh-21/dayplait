@@ -1,0 +1,310 @@
+{
+ "First start": {
+  "reason": "Setting up the app on this computer is done by the person."
+ },
+ "How the pages fit together": {
+  "abilities": [
+   "get_today",
+   "tasks_list",
+   "task_get",
+   "doubts_list",
+   "notes_search",
+   "boards_list",
+   "review_get"
+  ]
+ },
+ "On every page": {
+  "reason": "Screen layout and appearance only; an assistant has no screen."
+ },
+ "Sidebar": {
+  "reason": "Screen layout and appearance only; an assistant has no screen."
+ },
+ "Quick capture": {
+  "abilities": [
+   "task_create",
+   "doubt_add",
+   "note_create",
+   "task_log_add",
+   "plan_unplanned_add"
+  ]
+ },
+ "Search": {
+  "abilities": [
+   "tasks_list",
+   "notes_search",
+   "doubts_list",
+   "boards_list"
+  ]
+ },
+ "Today": {
+  "abilities": [
+   "get_today"
+  ]
+ },
+ "Today's plan": {
+  "abilities": [
+   "get_today",
+   "plan_update",
+   "plan_delete"
+  ]
+ },
+ "Add to today": {
+  "abilities": [
+   "plan_add",
+   "plan_unplanned_add"
+  ]
+ },
+ "Day log": {
+  "abilities": [
+   "get_today",
+   "day_log_set"
+  ]
+ },
+ "Waiting on": {
+  "abilities": [
+   "doubts_list"
+  ]
+ },
+ "Standup summary": {
+  "abilities": [
+   "standup_get"
+  ]
+ },
+ "Recent notes": {
+  "abilities": [
+   "notes_search"
+  ]
+ },
+ "Tasks": {
+  "abilities": [
+   "tasks_list",
+   "task_get",
+   "task_create",
+   "task_update",
+   "task_set_status",
+   "task_log_add",
+   "subtask_add",
+   "subtask_update",
+   "task_delete"
+  ]
+ },
+ "Board view": {
+  "abilities": [
+   "tasks_list",
+   "task_set_status"
+  ]
+ },
+ "List view": {
+  "abilities": [
+   "tasks_list"
+  ]
+ },
+ "Doubts": {
+  "abilities": [
+   "doubts_list",
+   "doubt_add",
+   "doubt_answer",
+   "doubt_mark_nudged",
+   "doubt_delete"
+  ]
+ },
+ "Adding a doubt": {
+  "abilities": [
+   "doubt_add"
+  ]
+ },
+ "Filters": {
+  "abilities": [
+   "doubts_list"
+  ]
+ },
+ "Buttons on a doubt": {
+  "abilities": [
+   "doubt_answer",
+   "doubt_nudge_draft",
+   "doubt_mark_nudged",
+   "doubt_delete"
+  ]
+ },
+ "Notes": {
+  "abilities": [
+   "notes_search",
+   "notes_tree",
+   "note_get",
+   "note_create",
+   "note_append",
+   "note_update"
+  ]
+ },
+ "Note list": {
+  "abilities": [
+   "notes_search",
+   "notes_tree"
+  ]
+ },
+ "Above the note": {
+  "abilities": [
+   "note_get",
+   "note_update"
+  ]
+ },
+ "Writing": {
+  "abilities": [
+   "note_create",
+   "note_append",
+   "note_update"
+  ]
+ },
+ "Links": {
+  "reason": "Linking notes to tasks or to each other is a human-only action; an agent can read links but not change them."
+ },
+ "Toggles": {
+  "abilities": [
+   "note_update"
+  ]
+ },
+ "Pages inside a note": {
+  "abilities": [
+   "notes_tree",
+   "note_create"
+  ]
+ },
+ "Tables": {
+  "abilities": [
+   "note_update",
+   "note_append"
+  ]
+ },
+ "Pictures": {
+  "reason": "Pictures inside notes are added by the person; Canvas pictures can be added with board_add_element."
+ },
+ "Pasting and copying": {
+  "reason": "Screen layout and appearance only; an assistant has no screen."
+ },
+ "Touch screens": {
+  "reason": "Screen layout and appearance only; an assistant has no screen."
+ },
+ "New lines inside a block": {
+  "reason": "Screen layout and appearance only; an assistant has no screen."
+ },
+ "Text shown as written": {
+  "abilities": [
+   "note_get"
+  ]
+ },
+ "Canvas": {
+  "abilities": [
+   "boards_list",
+   "board_get",
+   "board_render",
+   "board_check",
+   "diagram_create",
+   "diagram_update",
+   "board_add_element",
+   "template_save",
+   "board_delete",
+   "board_export_svg"
+  ]
+ },
+ "Screen layout": {
+  "reason": "Screen layout and appearance only; an assistant has no screen."
+ },
+ "Menu (☰)": {
+  "abilities": [
+   "template_save",
+   "board_export_svg"
+  ]
+ },
+ "Boards panel": {
+  "abilities": [
+   "boards_list",
+   "board_delete"
+  ]
+ },
+ "Boards drawn by an agent": {
+  "abilities": [
+   "diagram_create",
+   "diagram_update",
+   "boards_list"
+  ]
+ },
+ "Tools": {
+  "abilities": [
+   "board_add_element",
+   "diagram_create"
+  ]
+ },
+ "Selecting and arranging": {
+  "reason": "Selecting and arranging by hand needs a pointer; an assistant describes a diagram and Dayplait places it."
+ },
+ "Style panel": {
+  "reason": "Colours and styles come from the app's palette so a board follows the theme; an assistant sends no styling."
+ },
+ "Writing text": {
+  "abilities": [
+   "board_add_element"
+  ]
+ },
+ "Arrows and lines": {
+  "abilities": [
+   "diagram_create",
+   "diagram_update"
+  ]
+ },
+ "Images": {
+  "abilities": [
+   "board_add_element"
+  ]
+ },
+ "Layers panel": {
+  "reason": "Layer order is arranged by hand; not offered to assistants."
+ },
+ "Library": {
+  "reason": "Libraries are files the person adds to the Libraries folder."
+ },
+ "Export": {
+  "abilities": [
+   "board_export_svg",
+   "board_render"
+  ]
+ },
+ "Agent access": {
+  "abilities": [
+   "list_abilities",
+   "get_status"
+  ]
+ },
+ "Assistant": {
+  "reason": "The built-in Assistant page is a separate feature; it is not an agent entry point."
+ },
+ "Review": {
+  "abilities": [
+   "review_get",
+   "standup_get"
+  ]
+ },
+ "Backup": {
+  "reason": "Backups and restoring them are human-only; assistants never restore or replace data."
+ },
+ "Settings": {
+  "reason": "Settings, including agent access and its key, are human-only."
+ },
+ "Storage folder (desktop app)": {
+  "reason": "Changing the data folder is human-only."
+ },
+ "Other sections": {
+  "reason": "Settings sections are human-only."
+ },
+ "Daily routines": {
+  "abilities": [
+   "get_today",
+   "plan_add",
+   "task_set_status",
+   "task_log_add",
+   "standup_get"
+  ]
+ },
+ "When something goes wrong": {
+  "reason": "Help text for people."
+ }
+}

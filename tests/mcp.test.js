@@ -149,3 +149,17 @@ test('every tool in the list has a description and an input schema, and the list
   const listed = JSON.parse((await ask('tools/call', { name: 'list_abilities', arguments: {} })).result.content[0].text).data.abilities.map((a) => a.name);
   assert.deepEqual(tools.map((t) => t.name), listed);
 });
+
+test('list_abilities, MCP tools/list and --list agree, at read-only and with a page off (FR-031, FR-032)', async () => {
+  for (const settings of [undefined, { level: 'read' }, { level: 'read', pages: { notes: false, canvas: false } }, { pages: { today: false } }]) {
+    const a = full({ settings });
+    const viaMcp = (await a.ask('tools/list')).result.tools.map((t) => t.name).sort();
+    const viaCli = JSON.parse((await runCli(['--list'], a.ctx)).out).map((d) => d.name).sort();
+    const viaTool = JSON.parse((await a.ask('tools/call', { name: 'list_abilities', arguments: {} })).result.content[0].text).data;
+    const names = (Array.isArray(viaTool) ? viaTool : viaTool.abilities).map((d) => d.name).sort();
+    assert.deepEqual(viaCli, viaMcp, JSON.stringify(settings));
+    assert.deepEqual(names, viaMcp, JSON.stringify(settings));
+  }
+  const ro = full({ settings: { level: 'read' } });
+  for (const t of (await ro.ask('tools/list')).result.tools) assert.equal(registry.get(t.name).access, 'read', t.name + ' should not be offered at read-only');
+});

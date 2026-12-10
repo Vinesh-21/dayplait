@@ -208,13 +208,13 @@ description: "Task list for Agent Access"
 
 ### Tests for User Story 7
 
-- [ ] T087 [P] [US7] Create `agent/coverage.json` (list `template_save` and every other canvas function; the check follows the usage guide, see FR-034) mapping each heading in `docs/USAGE.md` to abilities or to a written reason, and make `tests/agent-coverage.test.js` fail when a documented page function has no entry, when an entry names an ability that is not registered, or when `docs/AGENTS.md`'s ability table is out of date (SC-011, FR-034)
-- [ ] T088 [P] [US7] Test in `tests/mcp.test.js` that `list_abilities`, MCP `tools/list` and `dayplait-agent --list` return the same set at the same settings (FR-031, FR-032)
+- [X] T087 [P] [US7] Create `agent/coverage.json` (list `template_save` and every other canvas function; the check follows the usage guide, see FR-034) mapping each heading in `docs/USAGE.md` to abilities or to a written reason, and make `tests/agent-coverage.test.js` fail when a documented page function has no entry, when an entry names an ability that is not registered, or when `docs/AGENTS.md`'s ability table is out of date (SC-011, FR-034)
+- [X] T088 [P] [US7] Test in `tests/mcp.test.js` that `list_abilities`, MCP `tools/list` and `dayplait-agent --list` return the same set at the same settings (FR-031, FR-032)
 ### Implementation for User Story 7
 
-- [ ] T089 [US7] Check the current configuration format of Claude Code, GitHub Copilot, Gemini CLI and Antigravity against each tool's own documentation (they change), then write `docs/AGENTS.md` with the steps and a copy-paste block for each, a first step "open Dayplait once so macOS or Windows lets it run" (the app is unsigned), and make `docs/USAGE.md` link to this file (FR-033), the key and app path lines, Node 18 or newer, what the key does and does not protect, and the human-only list
-- [ ] T090 [US7] Create `scripts/agent-docs.mjs` that writes the ability table in `docs/AGENTS.md` from `agent/registry.js` between marker comments, and run it from `npm run build:agent`
-- [ ] T091 [US7] Polish `agent/cli.js`: usage text, one-line errors, `--help` for each ability from its input schema
+- [X] T089 [US7] Check the current configuration format of Claude Code, GitHub Copilot, Gemini CLI and Antigravity against each tool's own documentation (they change), then write `docs/AGENTS.md` with the steps and a copy-paste block for each, a first step "open Dayplait once so macOS or Windows lets it run" (the app is unsigned), and make `docs/USAGE.md` link to this file (FR-033), the key and app path lines, Node 18 or newer, what the key does and does not protect, and the human-only list
+- [X] T090 [US7] Create `scripts/agent-docs.mjs` that writes the ability table in `docs/AGENTS.md` from `agent/registry.js` between marker comments, and run it from `npm run build:agent`
+- [X] T091 [US7] Polish `agent/cli.js`: usage text, one-line errors, `--help` for each ability from its input schema
 - [ ] T092 [US7] Try each of the four assistants once on a clean machine with a throwaway folder and record which worked and which were not tried in the draft `docs/releases/v0.6.0-beta.2.md` (SC-010, Principle IV)
 
 ---
