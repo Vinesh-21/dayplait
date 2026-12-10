@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.6.0-beta.1 - 2026-12-10 (beta)
+
 ### Added
 - Tasks: subtasks on a task, with progress on its card; a **Move to** button on board cards (no drag needed); counts of linked notes, open doubts and boards; every status change written to the progress log with a tag (Started, Blocked, Unblocked, Done, Reopened, Moved out of today, Progress). Moving a task to Done with open subtasks asks whether to tick them.
 - Today: a **Move…** menu on each plan row (Move up, Move down, Move to top, Move to bottom), drag and `Alt` + `Up` / `Down`; suggested reasons when taking work out of today; the day a carried-over item started from; the standup summary starts collapsed.
