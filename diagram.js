@@ -420,5 +420,204 @@
     return { ok: true, description: v.description, layout: lay, els: els, problems: check({ els: els }) };
   }
 
-  window.WDDiagram = { LIMITS: LIMITS, KINDS: KINDS, validate: validate, layout: layout, build: build, check: check, draw: draw, sizeOf: sizeOf, _layered: layered };
+  /* ---------- reading and changing a board that already exists ---------- */
+  var SHAPES = { rect: 1, ellipse: 1, diamond: 1, sticky: 1, code: 1 };
+  function isGroupRect(e) { return e.type === 'rect' && typeof e.dk === 'string' && e.dk.indexOf('g.') === 0; }
+  function isGroupLabel(e) { return e.type === 'text' && typeof e.dk === 'string' && e.dk.indexOf('gl.') === 0; }
+  function kindOf(e) {
+    if (e.type === 'diamond') return 'decision';
+    if (e.type === 'sticky') return 'note';
+    if (e.type === 'code') return 'code';
+    if (e.type === 'ellipse') return e.color === 'peach' ? 'end' : 'start';
+    if (e.color === 'lavender') return 'store';
+    if (e.dash === 'dashed' || e.color === 'gray') return 'external';
+    return 'step';
+  }
+  /* the key of every part, the same way each time: its dk, or its element id when it was drawn by hand; a repeat gets -2, -3 */
+  function keyed(els) {
+    var used = {}, byKey = {}, keyOf = {}, hand = {};
+    els.forEach(function (e) {
+      if (!SHAPES[e.type] || isGroupRect(e)) return;
+      var k = typeof e.dk === 'string' && KEY.test(e.dk) ? e.dk : String(e.id).replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 60) || 'part';
+      if (!(typeof e.dk === 'string' && KEY.test(e.dk))) hand[e.id] = true;
+      var key = k, n = 1;
+      while (used[key]) { n++; key = (k.slice(0, 56) + '-' + n); }
+      used[key] = 1; byKey[key] = e; keyOf[e.id] = key;
+    });
+    return { byKey: byKey, keyOf: keyOf, hand: hand };
+  }
+  function labelOf(e) { return String(e.text || '').replace(/\n/g, e.type === 'code' ? '\n' : ' '); }
+  function groupsOf(els) {
+    var out = [];
+    els.forEach(function (e) { if (isGroupRect(e)) { var lab = els.filter(function (x) { return isGroupLabel(x) && x.g === e.g; })[0]; out.push({ key: e.dk.slice(2), label: (lab && lab.text) || e.gn || e.dk.slice(2), rect: e }); } });
+    return out;
+  }
+  /* the graph form of a board (contracts/diagram-description.md): parts, groups, connections, and what is neither */
+  function read(board) {
+    var els = (board && board.els) || [], K = keyed(els), groups = groupsOf(els), byGrp = {};
+    groups.forEach(function (g) { byGrp[g.rect.g] = g.key; });
+    var parts = Object.keys(K.byKey).map(function (key) {
+      var e = K.byKey[key], p = { key: key, label: labelOf(e), kind: kindOf(e) };
+      if (e.g && byGrp[e.g]) p.group = byGrp[e.g];
+      if (K.hand[e.id]) p.hand = true;
+      return p;
+    });
+    var conns = [], other = [], dx = 0, dy = 0;
+    els.forEach(function (e) {
+      if (SHAPES[e.type] || isGroupLabel(e)) return;
+      var a = e.type === 'arrow' && e.b0 && e.b1 && K.keyOf[e.b0.id] && K.keyOf[e.b1.id];
+      if (a) {
+        var from = K.byKey[K.keyOf[e.b0.id]], to = K.byKey[K.keyOf[e.b1.id]], cn = { from: K.keyOf[e.b0.id], to: K.keyOf[e.b1.id] };
+        if (e.text) cn.label = String(e.text);
+        if (e.dash === 'dashed') cn.style = 'dashed';
+        conns.push(cn); dx += Math.abs(to.x - from.x); dy += Math.abs(to.y - from.y);
+      } else other.push({ id: e.id, kind: e.type, x: Math.round(e.x), y: Math.round(e.y), w: Math.round(e.w), h: Math.round(e.h), text: e.text ? String(e.text).slice(0, 80) : '' });
+    });
+    var g = { title: (board && board.name) || 'Diagram', direction: dx >= dy ? 'right' : 'down', parts: parts, groups: groups.map(function (x) { return { key: x.key, label: x.label }; }), connections: conns, other: other };
+    g.moved = movedKeys(g, K);
+    g.moved.forEach(function (k) { g.parts.forEach(function (p) { if (p.key === k) p.moved = true; }); });
+    return g;
+  }
+  /* parts whose place is not where a fresh layout of the same graph would put them */
+  function movedKeys(g, K) {
+    if (!g.parts.length) return [];
+    var desc = { title: g.title, direction: g.direction, parts: g.parts.map(function (p) { return { key: p.key, label: p.label, kind: p.kind, group: p.group }; }), groups: g.groups, connections: g.connections.map(function (c) { return { from: c.from, to: c.to, label: c.label, style: c.style }; }) };
+    var lay;
+    try { lay = layout(desc); } catch (e) { return g.parts.map(function (p) { return p.key; }); }
+    return g.parts.filter(function (p) { var e = K.byKey[p.key], r = lay.parts[p.key]; return !r || Math.abs(e.x - r.x) > 2 || Math.abs(e.y - r.y) > 2; }).map(function (p) { return p.key; });
+  }
+
+  /* an arrow between two shapes, held on the sides that face each other */
+  function link(a, b, label, style, id) {
+    var e = base(id, 'arrow', 0, 0, 0, 0, { text: label || '', dash: style === 'dashed' ? 'dashed' : 'solid', rough: 0, sw: 2, fs: 16, ah0: '', ah1: 'arrow', seed: 1 + hash(a.id + b.id) % 1e9 });
+    if (a === b) {
+      e.b0 = { id: a.id, u: 0.72, v: 0 }; e.b1 = { id: a.id, u: 0.28, v: 0 };
+      e.x = a.x + a.w * 0.72; e.y = a.y; e.w = a.w * 0.44; e.h = 0; e.pts = [[0, 0], [-a.w * 0.44, 0]]; e.cp = [-a.w * 0.22, -70];
+      return e;
+    }
+    var ca = { x: a.x + a.w / 2, y: a.y + a.h / 2 }, cb = { x: b.x + b.w / 2, y: b.y + b.h / 2 }, ddx = cb.x - ca.x, ddy = cb.y - ca.y, s0, s1;
+    if (Math.abs(ddx) >= Math.abs(ddy)) { s0 = ddx >= 0 ? [1, 0.5] : [0, 0.5]; s1 = ddx >= 0 ? [0, 0.5] : [1, 0.5]; }
+    else { s0 = ddy >= 0 ? [0.5, 1] : [0.5, 0]; s1 = ddy >= 0 ? [0.5, 0] : [0.5, 1]; }
+    var p0 = { x: a.x + s0[0] * a.w, y: a.y + s0[1] * a.h }, p1 = { x: b.x + s1[0] * b.w, y: b.y + s1[1] * b.h };
+    e.b0 = { id: a.id, u: s0[0], v: s0[1] }; e.b1 = { id: b.id, u: s1[0], v: s1[1] };
+    e.x = p0.x; e.y = p0.y; e.pts = [[0, 0], [p1.x - p0.x, p1.y - p0.y]]; e.w = Math.abs(p1.x - p0.x); e.h = Math.abs(p1.y - p0.y);
+    return e;
+  }
+  /* the nearest free spot beside `anchor` for a w by h part; null anchor means below everything */
+  function freeSpot(els, anchor, w, h, horizontal) {
+    var c = C(), boxes = els.filter(function (e) { return SHAPES[e.type] && !isGroupRect(e); }).map(function (e) { return c.bb(e); });
+    var free = function (r) { return !boxes.some(function (b) { return boxesTouch(r, b, MIN_GAP); }); };
+    if (anchor) {
+      var step = (horizontal ? h : w) + MIN_GAP;
+      for (var k = 0; k < 30; k++) for (var sgn = 0; sgn < (k ? 2 : 1); sgn++) {
+        var off = (sgn ? -k : k) * step, r = horizontal ? { x: anchor.x + anchor.w + FLOW_GAP, y: anchor.y + off, w: w, h: h } : { x: anchor.x + off, y: anchor.y + anchor.h + FLOW_GAP, w: w, h: h };
+        if (free(r)) return r;
+      }
+    }
+    var u = c.drawnBounds(els);
+    return u ? { x: u.x, y: u.y + u.h + GAP, w: w, h: h } : { x: 0, y: 0, w: w, h: h };
+  }
+  var blank = function (v) { return typeof v !== 'string' || !v.trim(); };
+  /* change only what the patch names: add, rename, connect, disconnect, remove, or lay it all out again (relayout, and force when parts were moved).
+     Returns { ok, faults } (nothing changed) or { ok, graph, problems }. */
+  function update(board, patch) {
+    var c = C(), faults = [], p = isObj(patch) ? patch : {}, els = board.els, K = keyed(els), g0 = read(board);
+    var add = isObj(p.add) ? p.add : {}, addParts = Array.isArray(add.parts) ? add.parts : [], addConns = Array.isArray(add.connections) ? add.connections : [];
+    var rename = Array.isArray(p.rename) ? p.rename : [], disconnect = Array.isArray(p.disconnect) ? p.disconnect : [], connect = Array.isArray(p.connect) ? p.connect : [], remove = Array.isArray(p.remove) ? p.remove : [];
+    var groupKeys = g0.groups.map(function (g) { return g.key; }), allKeys = Object.keys(K.byKey);
+    var exists = function (k) { return has(K.byKey, k); };
+    var removing = {}; remove.forEach(function (k) { removing[k] = 1; });
+    var future = allKeys.filter(function (k) { return !removing[k]; });
+    var seen = {};
+    addParts.forEach(function (x, i) {
+      var at = 'add.parts[' + i + ']';
+      if (!isObj(x) || typeof x.key !== 'string' || !KEY.test(x.key)) { fault(faults, at + '.key', 'a key is 1 to 60 letters, digits, "-", "_" or "."'); return; }
+      if (exists(x.key) || seen[x.key]) fault(faults, at + '.key', 'a part with key "' + x.key + '" already exists');
+      seen[x.key] = 1;
+      if (blank(x.label) || x.label.length > LIMITS.label) fault(faults, at + '.label', 'the label must be 1 to ' + LIMITS.label + ' characters');
+      if (x.kind !== undefined && KINDS.indexOf(x.kind) < 0) fault(faults, at + '.kind', 'the kind must be one of ' + KINDS.join(', '));
+      if (x.group !== undefined && groupKeys.indexOf(x.group) < 0) fault(faults, at + '.group', 'no group with key "' + x.group + '"', hintFor(String(x.group), groupKeys));
+    });
+    var afterKeys = future.concat(Object.keys(seen));
+    var checkConn = function (list, at, must) {
+      list.forEach(function (x, i) {
+        ['from', 'to'].forEach(function (side) {
+          if (!isObj(x) || typeof x[side] !== 'string' || afterKeys.indexOf(x[side]) < 0) fault(faults, at + '[' + i + '].' + side, 'no part with key "' + (isObj(x) ? x[side] : '') + '"', isObj(x) ? hintFor(String(x[side]), afterKeys) : undefined);
+        });
+        if (isObj(x) && x.label !== undefined && (typeof x.label !== 'string' || x.label.length > LIMITS.edgeLabel)) fault(faults, at + '[' + i + '].label', 'a label is at most ' + LIMITS.edgeLabel + ' characters');
+      });
+    };
+    checkConn(addConns, 'add.connections'); checkConn(connect, 'connect');
+    disconnect.forEach(function (x, i) {
+      if (!isObj(x) || !g0.connections.some(function (cn) { return cn.from === x.from && cn.to === x.to; })) fault(faults, 'disconnect[' + i + ']', 'there is no connection from "' + (isObj(x) ? x.from : '') + '" to "' + (isObj(x) ? x.to : '') + '"');
+    });
+    rename.forEach(function (x, i) {
+      if (!isObj(x) || (!exists(x.key) && groupKeys.indexOf(x.key) < 0)) fault(faults, 'rename[' + i + '].key', 'no part or group with key "' + (isObj(x) ? x.key : '') + '"', isObj(x) ? hintFor(String(x.key), allKeys.concat(groupKeys)) : undefined);
+      else if (blank(x.label) || x.label.length > LIMITS.label) fault(faults, 'rename[' + i + '].label', 'the label must be 1 to ' + LIMITS.label + ' characters');
+    });
+    remove.forEach(function (k, i) { if (!exists(k)) fault(faults, 'remove[' + i + ']', 'no part with key "' + k + '"', hintFor(String(k), allKeys)); });
+    if (allKeys.length + addParts.length - remove.length > LIMITS.parts) fault(faults, 'add.parts', 'the board would have more than ' + LIMITS.parts + ' parts');
+    if (p.relayout && !p.force && g0.moved.length && !g0.parts.every(function (x) { return x.hand; }) && g0.moved.length) fault(faults, 'relayout', 'these parts were moved or added since they were laid out: ' + g0.moved.slice(0, 8).join(', ') + '. Laying the board out again would move them back', 'send "force": true to lay everything out again');
+    if (faults.length) return { ok: false, faults: faults };
+
+    /* 1. remove (with the connections that touch the part) */
+    remove.forEach(function (k) {
+      var e = K.byKey[k];
+      board.els = els = els.filter(function (x) { return x !== e && !(x.type === 'arrow' && ((x.b0 && x.b0.id === e.id) || (x.b1 && x.b1.id === e.id))); });
+    });
+    var idOf = function (k) { return K.byKey[k]; };
+    /* 2. rename */
+    rename.forEach(function (x) {
+      var e = idOf(x.key);
+      if (e) { e.text = e.type === 'code' ? x.label : soften(x.label); return; }
+      groupsOf(els).forEach(function (g) { if (g.key === x.key) { els.forEach(function (t) { if (isGroupLabel(t) && t.g === g.rect.g) t.text = x.label; }); g.rect.gn = x.label.slice(0, 80); } });
+    });
+    /* 3. disconnect */
+    disconnect.forEach(function (x) {
+      board.els = els = els.filter(function (a) { return !(a.type === 'arrow' && a.b0 && a.b1 && K.keyOf[a.b0.id] === x.from && K.keyOf[a.b1.id] === x.to); });
+    });
+    /* 4. new parts, each beside the part it connects to */
+    var horizontal = g0.direction !== 'down', serial = Date.now().toString(36), n = 0, made = {};
+    var newId = function () { return 'u' + serial + (++n).toString(36); };
+    addParts.forEach(function (x) {
+      var kind = x.kind || 'step', sz = sizeOf(kind, x.label);
+      var rel = addConns.concat(connect).filter(function (cn) { return cn.from === x.key || cn.to === x.key; })[0];
+      var other = rel && (rel.from === x.key ? rel.to : rel.from), anchor = other && (idOf(other) || made[other]);
+      var spot = freeSpot(els, anchor || null, sz.w, sz.h, horizontal), t = shapeType(kind);
+      var extra = { text: kind === 'code' ? x.label : soften(x.label), color: COLORS[kind], dk: x.key, seed: 1 + hash(x.key) % 1e9 };
+      if (kind === 'external') extra.dash = 'dashed';
+      if (t === 'code') { extra.rough = 0; extra.color = 'none'; extra.stroke = ''; extra.lang = 'auto'; extra.cfs = 13; extra.cth = ''; }
+      if (t === 'sticky') { extra.stroke = ''; extra.sw = 1; }
+      var e = base(newId(), t, spot.x, spot.y, sz.w, sz.h, extra);
+      if (x.group) {
+        var gr = groupsOf(els).filter(function (g) { return g.key === x.group; })[0];
+        if (gr) {
+          e.g = gr.rect.g; var r = gr.rect, x0 = Math.min(r.x, e.x - PAD_X), y0 = Math.min(r.y, e.y - PAD_TOP), x1 = Math.max(r.x + r.w, e.x + e.w + PAD_X), y1 = Math.max(r.y + r.h, e.y + e.h + PAD_BOT);
+          r.x = Math.round(x0); r.y = Math.round(y0); r.w = Math.round(x1 - x0); r.h = Math.round(y1 - y0);
+        }
+      }
+      els.push(e); made[x.key] = e; K.byKey[x.key] = e; K.keyOf[e.id] = x.key;
+    });
+    /* 5. new connections */
+    addConns.concat(connect).forEach(function (cn) {
+      var a = K.byKey[cn.from], b = K.byKey[cn.to];
+      els.push(link(a, b, cn.label, cn.style, newId()));
+    });
+    /* 6. lay everything out again, only when asked */
+    if (p.relayout) {
+      var cur = read(board), desc = { title: cur.title, direction: cur.direction, parts: cur.parts.map(function (q) { return { key: q.key, label: q.label, kind: q.kind, group: q.group }; }), groups: cur.groups, connections: cur.connections };
+      var v = validate(desc);
+      if (v.ok) {
+        var keepIds = {}; cur.other.forEach(function (o) { keepIds[o.id] = 1; });
+        var keep = els.filter(function (e) { return keepIds[e.id]; });
+        board.els = els = build(v.description, layout(v.description), { prefix: 'r' + serial }).concat(keep);
+      }
+    }
+    board.links = board.links || [];
+    c.cleanBoard(board);
+    c.settle(board.els);
+    return { ok: true, graph: read(board), problems: check(board) };
+  }
+
+  window.WDDiagram = { LIMITS: LIMITS, KINDS: KINDS, validate: validate, layout: layout, build: build, check: check, draw: draw, read: read, update: update, sizeOf: sizeOf, _layered: layered };
 })();

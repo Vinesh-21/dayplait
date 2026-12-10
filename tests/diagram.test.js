@@ -167,3 +167,111 @@ test('check reports overlap, a label too tall, a connection through a part and a
   assert.deepEqual(plain(D.check({ els: [a, c, arrow] })), []);
   assert.deepEqual(plain(D.check({ els: [a] })), []);
 });
+
+/* ---------- reading and changing a board that exists ---------- */
+const boardOf = (name, prefix) => { const f = fixtures.find((x) => x.name === name).desc; const r = D.draw(JSON.parse(JSON.stringify(f)), { prefix: prefix || 'd' }); return { name: f.title, els: plain(r.els), links: [] }; };
+const spots = (b) => Object.fromEntries(b.els.map((e) => [e.id, [e.x, e.y, e.w, e.h]]));
+const FLOW = '01-flow-with-decision';
+
+test('read gives back the description a board was drawn from, with nothing moved', () => {
+  const f = fixtures.find((x) => x.name === FLOW).desc, g = D.read(boardOf(FLOW));
+  assert.equal(g.title, f.title);
+  assert.deepEqual(plain(g.parts.map((p) => p.key)), f.parts.map((p) => p.key));
+  assert.equal(g.connections.length, f.connections.length);
+  assert.deepEqual(plain(g.moved), []);
+  assert.deepEqual(plain(g.other), []);
+  assert.ok(g.parts.every((p) => !p.hand && !p.moved));
+  const kinds = Object.fromEntries(g.parts.map((p) => [p.key, p.kind]));
+  f.parts.forEach((p) => assert.equal(kinds[p.key], p.kind || 'step', p.key));
+});
+
+test('groups come back with their members', () => {
+  const g = D.read(boardOf('03-three-group-architecture'));
+  assert.ok(g.groups.length >= 2);
+  assert.ok(g.parts.some((p) => p.group));
+  assert.ok(g.groups.every((x) => x.key && x.label));
+});
+
+test('a hand-drawn board gets keys from its element ids, they do not change when a label does, and loose shapes are listed under other', () => {
+  const els = [
+    { id: 'ea1', type: 'rect', x: 0, y: 0, w: 120, h: 60, text: 'Front', color: 'sky' },
+    { id: 'eb2', type: 'ellipse', x: 300, y: 0, w: 120, h: 60, text: 'Back' },
+    { id: 'ec3', type: 'arrow', x: 120, y: 30, w: 180, h: 0, pts: [[0, 0], [180, 0]], text: 'calls', b0: { id: 'ea1' }, b1: { id: 'eb2' } },
+    { id: 'ed4', type: 'text', x: 0, y: 200, w: 100, h: 24, text: 'A free note' },
+    { id: 'ee5', type: 'pen', x: 10, y: 300, w: 50, h: 50, pts: [[0, 0], [50, 50]] },
+  ];
+  const board = { name: 'Mine', els: plain(els), links: [] }, g = D.read(board);
+  assert.deepEqual(plain(g.parts.map((p) => [p.key, p.hand])), [['ea1', true], ['eb2', true]]);
+  assert.deepEqual(plain(g.connections), [{ from: 'ea1', to: 'eb2', label: 'calls' }]);
+  assert.deepEqual(plain(g.other.map((o) => [o.kind, o.x, o.y])), [['text', 0, 200], ['pen', 10, 300]]);
+  board.els[0].text = 'Front end';
+  assert.equal(D.read(board).parts[0].key, 'ea1');
+});
+
+test('a copied part that repeats a key gets a number, and the same number each time', () => {
+  const b = boardOf(FLOW), dup = JSON.parse(JSON.stringify(b.els.find((e) => e.dk === 'items'))); dup.id = 'copy1'; b.els.push(dup);
+  const keys = D.read(b).parts.map((p) => p.key);
+  assert.ok(keys.includes('items') && keys.includes('items-2'));
+  assert.deepEqual(plain(D.read(b).parts.map((p) => p.key)), plain(keys));
+});
+
+test('update adds one part beside the part it joins and changes nothing else (SC-004)', () => {
+  const b = boardOf(FLOW), before = spots(b), n = b.els.length;
+  const r = D.update(b, { add: { parts: [{ key: 'cache', label: 'Cache' }], connections: [{ from: 'items', to: 'cache' }] }, rename: [{ key: 'items', label: 'Check the cart' }] });
+  assert.equal(r.ok, true, JSON.stringify(r.faults));
+  assert.equal(b.els.length, n + 2);
+  b.els.slice(0, n).forEach((e) => { if (e.type !== 'arrow') assert.deepEqual([e.x, e.y, e.w, e.h], before[e.id], e.id); });
+  const items = b.els.find((e) => e.dk === 'items'), cache = b.els.find((e) => e.dk === 'cache');
+  assert.equal(items.text, 'Check the cart');
+  assert.ok(cache.x > items.x, 'placed after the part it follows');
+  assert.deepEqual(plain(r.problems.filter((p) => p.kind === 'overlap')), []);
+  assert.ok(r.graph.connections.some((c) => c.from === 'items' && c.to === 'cache'));
+  assert.ok(b.els.filter((e) => e.type === 'arrow').every((a) => a.b0 && a.b1));
+});
+
+test('update can connect, disconnect and remove; removing a part removes its connections', () => {
+  const b = boardOf(FLOW), g0 = D.read(b), c0 = g0.connections[0];
+  let r = D.update(b, { disconnect: [{ from: c0.from, to: c0.to }] });
+  assert.equal(r.ok, true);
+  assert.equal(r.graph.connections.length, g0.connections.length - 1);
+  r = D.update(b, { connect: [{ from: c0.from, to: c0.to, label: 'again' }] });
+  assert.equal(r.graph.connections.length, g0.connections.length);
+  const key = g0.parts[2].key, touching = r.graph.connections.filter((c) => c.from === key || c.to === key).length;
+  r = D.update(b, { remove: [key] });
+  assert.equal(r.graph.parts.length, g0.parts.length - 1);
+  assert.equal(r.graph.connections.length, g0.connections.length - touching);
+  assert.ok(!b.els.some((e) => e.dk === key));
+});
+
+test('update says what is wrong and changes nothing when a request is faulty', () => {
+  const b = boardOf(FLOW), before = JSON.stringify(b);
+  const r = D.update(b, { add: { parts: [{ key: 'items', label: 'x' }, { key: 'ok', label: 'fine', group: 'nope' }], connections: [{ from: 'ok', to: 'itmes' }] }, rename: [{ key: 'ghost', label: 'x' }], remove: ['gone'], disconnect: [{ from: 'start', to: 'done' }] });
+  assert.equal(r.ok, false);
+  const paths = r.faults.map((f) => f.path);
+  for (const p of ['add.parts[0].key', 'add.parts[1].group', 'add.connections[0].to', 'rename[0].key', 'remove[0]', 'disconnect[0]']) assert.ok(paths.includes(p), p + ' in ' + paths.join());
+  assert.equal(r.faults.find((f) => f.path === 'add.connections[0].to').hint, 'did you mean "items"?');
+  assert.equal(JSON.stringify(b), before);
+});
+
+test('relayout is refused after parts were moved unless force is given', () => {
+  const b = boardOf(FLOW);
+  assert.equal(D.update(b, { relayout: true }).ok, true);
+  const part = b.els.find((e) => e.dk === 'pay'); part.x += 200; part.y += 90;
+  assert.deepEqual(plain(D.read(b).moved), ['pay']);
+  const r = D.update(b, { relayout: true });
+  assert.equal(r.ok, false);
+  assert.match(r.faults[0].problem, /pay/);
+  assert.match(r.faults[0].hint, /force/);
+  const f = D.update(b, { relayout: true, force: true });
+  assert.equal(f.ok, true);
+  assert.deepEqual(plain(f.graph.moved), []);
+});
+
+test('a part added to a group grows the group and joins it', () => {
+  const b = boardOf('03-three-group-architecture'), g = D.read(b), grp = g.groups[0].key, member = g.parts.find((p) => p.group === grp).key;
+  const r = D.update(b, { add: { parts: [{ key: 'extra', label: 'Extra', group: grp }], connections: [{ from: member, to: 'extra' }] } });
+  assert.equal(r.ok, true, JSON.stringify(r.faults));
+  assert.equal(r.graph.parts.find((p) => p.key === 'extra').group, grp);
+  const rect = b.els.find((e) => e.dk === 'g.' + grp), e = b.els.find((x) => x.dk === 'extra');
+  assert.ok(e.x >= rect.x && e.y >= rect.y && e.x + e.w <= rect.x + rect.w && e.y + e.h <= rect.y + rect.h, 'inside the group');
+});

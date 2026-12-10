@@ -534,3 +534,39 @@ test('every change adds an activity line, and the first change in a burst makes 
   assert.equal(Object.keys(a.disk.backups).length, 1);
   assert.equal(JSON.parse(a.disk.activity[1]).ability, 'task_create');
 });
+
+test('board_get and diagram_update: moved shapes stay put, the new part is attached, a faulty request changes nothing', async () => {
+  const a = fullCtx({ data: world() });
+  const flow = { title: 'Flow', parts: [{ key: 'api', label: 'API' }, { key: 'db', label: 'Database', kind: 'store' }], connections: [{ from: 'api', to: 'db' }] };
+  const id = (await call(a, 'diagram_create', flow)).boardId;
+  const o = disk(a), b = o.boards.find((x) => x.id === id), db = b.els.find((e) => e.dk === 'db');
+  db.x += 150; db.y += 120;                          // the person moved it by hand
+  o.rev = 'hand1'; a.disk.file = JSON.stringify(o);
+  const g = await call(a, 'board_get', { id });
+  assert.deepEqual(JSON.parse(JSON.stringify(g.moved)), ['db']);
+  assert.equal(g.origin, 'agent');
+  assert.equal((await call(a, 'board_get', { id, form: 'raw' })).elements.length, b.els.length);
+  const before = a.disk.file;
+  assert.match(await refuse(a, 'diagram_update', { id, connect: [{ from: 'api', to: 'dbb' }] }), /did you mean \\?"db\\?"/);
+  assert.equal(a.disk.file, before);
+  await refuse(a, 'diagram_update', { id, relayout: true });
+  const r = await call(a, 'diagram_update', { id, add: { parts: [{ key: 'cache', label: 'Cache' }], connections: [{ from: 'api', to: 'cache' }] }, rename: [{ key: 'api', label: 'Gateway' }] });
+  assert.ok(r.graph.parts.some((p) => p.key === 'cache'));
+  const after = disk(a).boards.find((x) => x.id === id).els.find((e) => e.dk === 'db');
+  assert.deepEqual([after.x, after.y], [db.x, db.y]);
+  assert.equal(disk(a).boards.find((x) => x.id === id).els.find((e) => e.dk === 'api').text, 'Gateway');
+  assert.ok(JSON.parse(a.disk.activity[0]).summary.includes('Flow'));
+});
+
+test('a board drawn by hand can be read and changed, and the restore point keeps the old one', async () => {
+  const data = world();
+  data.boards = [{ id: 'bh', name: 'By hand', task: '', collection: '', links: [], els: [
+    { id: 'ea1', type: 'rect', x: 0, y: 0, w: 140, h: 60, text: 'Web', color: 'sky', fs: 20, ff: 'hand' },
+    { id: 'eb2', type: 'rect', x: 300, y: 0, w: 140, h: 60, text: 'Server', color: 'sky', fs: 20, ff: 'hand' }] }];
+  const a = fullCtx({ data });
+  const g = await call(a, 'board_get', { id: 'bh' });
+  assert.deepEqual(JSON.parse(JSON.stringify(g.parts.map((p) => [p.key, p.hand]))), [['ea1', true], ['eb2', true]]);
+  await call(a, 'diagram_update', { id: 'bh', connect: [{ from: 'ea1', to: 'eb2', label: 'calls' }] });
+  assert.equal(disk(a).boards[0].els.filter((e) => e.type === 'arrow').length, 1);
+  assert.equal(Object.values(a.disk.backups).some((t) => !JSON.parse(t).boards[0].els.some((e) => e.type === 'arrow')), true);
+});

@@ -194,4 +194,32 @@ registry.register({
   },
 });
 
+registry.register({
+  name: 'board_get', page: 'canvas', access: 'read',
+  description: 'One board. form "graph" (the default) gives its parts, connections and groups as a description you can read and change with diagram_update, with `hand: true` on parts drawn by hand, `moved: true` on parts that are not where a fresh layout would put them, and anything else (text, drawings, pictures) under `other` with its place. form "raw" gives the elements as stored.',
+  input: { properties: { id: str(80), form: { type: 'string', enum: ['graph', 'raw'] } }, required: ['id'] },
+  async handler(input, api) {
+    return api.read((d, WD, st) => {
+      const b = findBoard(d, input.id);
+      if (input.form === 'raw') return { id: b.id, name: b.name, origin: b.origin || '', elements: JSON.parse(JSON.stringify(b.els)) };
+      return Object.assign({ id: b.id, origin: b.origin || '' }, st.window.WDDiagram.read(b));
+    });
+  },
+});
+
+registry.register({
+  name: 'diagram_update', page: 'canvas', access: 'write',
+  description: 'Change an existing board by naming only what changes: add {parts, connections}, rename [{key,label}], connect [{from,to,label?}], disconnect [{from,to}], remove [key]. Everything else keeps its place, even after the person moved shapes. New parts go beside the part they connect to. relayout lays the whole board out again and is refused when parts were moved, unless force is true. A board drawn by hand can be changed too; the restore point made before the first change keeps the old state. Nothing changes if the request has a fault.',
+  input: { properties: { id: str(80), add: { type: 'object' }, rename: { type: 'array', maxItems: 300, items: { type: 'object' } }, connect: { type: 'array', maxItems: 600, items: { type: 'object' } }, disconnect: { type: 'array', maxItems: 600, items: { type: 'object' } }, remove: { type: 'array', maxItems: 300, items: { type: 'string', maxLength: 60 } }, relayout: { type: 'boolean' }, force: { type: 'boolean' } }, required: ['id'] },
+  async handler(input, api) {
+    const out = await api.write((d, WD, st) => {
+      const b = findBoard(d, input.id), patch = Object.assign({}, input); delete patch.id;
+      const r = st.window.WDDiagram.update(b, patch);
+      if (!r.ok) throw new InputError('The change has problems, so nothing was changed.', r.faults);
+      return { result: { boardId: b.id, graph: r.graph, problems: r.problems }, summary: `Changed the diagram "${clip(b.name, 60)}"`, ids: [b.id] };
+    });
+    return out.result;
+  },
+});
+
 module.exports = { InputError, sniffPicture };

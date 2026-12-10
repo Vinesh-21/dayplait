@@ -105,3 +105,24 @@ test.describe('boards an agent drew, on a narrow window', () => {
     expect(panelBox.x + panelBox.width).toBeLessThanOrEqual(340.5);
   });
 });
+
+test.describe('a board changed after the person moved shapes', () => {
+  test('moved shapes stay put and the new part is attached and shown (US5)', async ({ app, page }) => {
+    const b = drawn('01-flow-with-decision', 'b1'), items = b.els.find((e) => e.dk === 'items');
+    items.x += 90; items.y += 140;
+    const spots = Object.fromEntries(b.els.filter((e) => e.type !== 'arrow').map((e) => [e.id, [e.x, e.y]]));
+    const r = sandbox.window.WDDiagram.update(b, { add: { parts: [{ key: 'cache', label: 'Warm cache' }], connections: [{ from: 'items', to: 'cache' }] } });
+    expect(r.ok).toBe(true);
+    await app.desktop(workspace([], { boards: [JSON.parse(JSON.stringify(b))], collections: [{ id: 'agent-diagrams', name: 'Agent diagrams' }] }));
+    await app.open('Canvas.dc.html');
+    await page.locator('.cv-svg').waitFor();
+    await page.waitForTimeout(400);
+    await expect(page.locator('.cv-svg')).toContainText('Warm cache');
+    const saved = app.saved().boards[0];
+    saved.els.filter((e) => spots[e.id]).forEach((e) => expect([e.x, e.y], e.id).toEqual(spots[e.id]));
+    const cache = saved.els.find((e) => e.dk === 'cache'), arrow = saved.els.find((e) => e.type === 'arrow' && e.b1 && e.b1.id === cache.id);
+    expect(arrow).toBeTruthy();
+    const tip = [arrow.x + arrow.pts[arrow.pts.length - 1][0], arrow.y + arrow.pts[arrow.pts.length - 1][1]];
+    expect(Math.hypot(tip[0] - (cache.x + arrow.b1.u * cache.w), tip[1] - (cache.y + arrow.b1.v * cache.h))).toBeLessThan(1.5);
+  });
+});

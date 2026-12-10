@@ -169,15 +169,15 @@ description: "Task list for Agent Access"
 
 ### Tests for User Story 5
 
-- [ ] T074 [P] [US5] Tests in `tests/diagram.test.js` for `read(board)`: parts, connections and groups of a built board; a hand-drawn board gets generated keys and `hand: true`; duplicate `dk` after a copy get numbers; unlinked shapes appear under `other`
-- [ ] T075 [P] [US5] Tests in `tests/diagram.test.js` for `update(board, patch)`: add, rename, connect, disconnect and remove change only what is named; positions of other parts are identical before and after (SC-004); `relayout` is refused after a manual move unless `force` is set
+- [X] T074 [P] [US5] Tests in `tests/diagram.test.js` for `read(board)`: parts, connections and groups of a built board; a hand-drawn board gets generated keys and `hand: true`; duplicate `dk` after a copy get numbers; unlinked shapes appear under `other`
+- [X] T075 [P] [US5] Tests in `tests/diagram.test.js` for `update(board, patch)`: add, rename, connect, disconnect and remove change only what is named; positions of other parts are identical before and after (SC-004); `relayout` is refused after a manual move unless `force` is set
 ### Implementation for User Story 5
 
-- [ ] T076 [US5] In `diagram.js` add `read(board)` returning the graph form in `contracts/diagram-description.md` including `hand`, `moved` and `other`; a hand-drawn part's key comes from its element id only and a test changes its label and checks the key is the same
-- [ ] T077 [US5] In `diagram.js` add `update(board, patch)`: new parts go to the nearest free spot beside the part they connect to without re-running the layout, removing a part removes its connections, `relayout` with `force` re-runs the layout
-- [ ] T078 [US5] In `agent/abilities/canvas.js` add `board_get` (graph or raw) and `diagram_update` through `withWrite`; editing a board drawn by hand is allowed and relies on the burst's restore point (spec assumption)
-- [ ] T079 [US5] Browser spec in `tests/browser/agent-diagram.spec.js`: move shapes by hand, apply a `diagram_update` result file, and check that moved shapes stayed and the new part is attached
-- [ ] T080 [P] [US5] Document `board_get`, `diagram_update` and `board_check` in `docs/USAGE.md` and `CHANGELOG.md`
+- [X] T076 [US5] In `diagram.js` add `read(board)` returning the graph form in `contracts/diagram-description.md` including `hand`, `moved` and `other`; a hand-drawn part's key comes from its element id only and a test changes its label and checks the key is the same
+- [X] T077 [US5] In `diagram.js` add `update(board, patch)`: new parts go to the nearest free spot beside the part they connect to without re-running the layout, removing a part removes its connections, `relayout` with `force` re-runs the layout
+- [X] T078 [US5] In `agent/abilities/canvas.js` add `board_get` (graph or raw) and `diagram_update` through `withWrite`; editing a board drawn by hand is allowed and relies on the burst's restore point (spec assumption)
+- [X] T079 [US5] Browser spec in `tests/browser/agent-diagram.spec.js`: move shapes by hand, apply a `diagram_update` result file, and check that moved shapes stayed and the new part is attached
+- [X] T080 [P] [US5] Document `board_get`, `diagram_update` and `board_check` in `docs/USAGE.md` and `CHANGELOG.md`
 
 ---
 
