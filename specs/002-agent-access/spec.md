@@ -176,6 +176,8 @@ An agent that connects to Dayplait for the first time can ask what it can do and
 - **FR-013**: A change made of several steps MUST be applied entirely or not at all.
 - **FR-014**: An agent's changes MUST NOT overwrite data that the app has not yet seen or that was changed elsewhere, and MUST NOT lose changes made in the open app.
 - **FR-015**: Deleting a single item by an agent MUST be undoable or MUST need the person's confirmation.
+- **FR-035**: Agents MUST be able to read and change data while the app is closed, and while it is open.
+- **FR-036**: While the app is open, a change made by an agent MUST appear in it within 5 seconds without a restart, and MUST NOT discard anything the person has typed but not yet saved.
 
 **Canvas diagrams**
 
@@ -231,6 +233,7 @@ An agent that connects to Dayplait for the first time can ask what it can do and
 - **SC-010**: A person can connect any one of the four named assistants by following the guide in under 10 minutes.
 - **SC-011**: Every function on the app's pages is either available to agents or listed with a reason for being left out.
 - **SC-012**: No data leaves the person's computer because of this feature, which can be verified by running the app with no network.
+- **SC-013**: With the app open, an agent-drawn board appears on screen within 5 seconds, with no restart and no lost typing.
 
 ## Assumptions
 
@@ -243,4 +246,4 @@ An agent that connects to Dayplait for the first time can ask what it can do and
 - Content from agents is treated as untrusted, in line with how the app treats all imported content.
 - No new paid or restrictively licensed component will be shipped. Any new dependency has to meet the project's licence rules and be justified in the change that adds it.
 - Existing data opens unchanged. Agent access starts off for every existing user.
-- **[NEEDS CLARIFICATION: Should agents be able to use Dayplait while the app window is closed?]** This spec assumes the app may be closed, because coding agents are often used without it. If the app must be open, changes appear on screen at once and there is only one writer, but an agent cannot work until the person starts the app.
+- Agents work whether or not the Dayplait window is open. When it is closed, changes are saved straight to the person's data and are there the next time the app opens. When it is open, the app takes up an agent's change as it happens, so a new diagram appears on screen without restarting. Decided with the maintainer.

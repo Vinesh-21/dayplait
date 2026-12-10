@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -31,8 +31,7 @@
 
 ## Notes
 
-- One open marker (Assumptions): whether agents may work while the app window is closed. It
-  changes scope and the user experience, so it needs an answer before `/speckit-plan`.
+- Clarification resolved: agents work with the app closed or open (FR-035, FR-036, SC-013).
 - The spec names no protocol or library. The Assumptions mention "a standard open protocol" and
   "a command line" as capabilities, because the four named assistants are the stated audience.
 - Constitution checks: FR-003 and SC-012 (II Local and Private), FR-005, FR-013, FR-014 and FR-015
