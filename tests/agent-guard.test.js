@@ -71,6 +71,7 @@ const { agentSettings, agentCtx } = require('./helpers');
 const run = require('../agent/run');
 const registry = require('../agent/registry');
 const guard = require('../agent/guard');
+require('../agent/abilities/system');
 
 const probe = (name, access, page, fn) => {
   if (!registry.get(name)) registry.register({ name, page, access, description: 'test', input: { properties: { n: { type: 'string' } } }, handler: fn });
