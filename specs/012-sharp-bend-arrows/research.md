@@ -60,3 +60,10 @@ Spec 011 (arrow data model) was written on another branch in parallel and is now
 - **Two bends on the same spot**: allowed; the later one in list order is picked first. The zero-length piece draws nothing extra (`polyPath` already skips it) and the arrowhead uses the last non-zero piece (`headSvg` direction from the last distinct point, added as a small guard).
 - **Adding on a piece near an end**: a click closer than 14 px / zoom to an end or to an existing bend picks that point up instead of adding one (spec edge case).
 - **Undo**: each add, move, remove and nudge is one `snap()` before the change, as ends are today; Escape during a drag restores the points from the copy taken at press.
+
+## Results
+
+- **R8 (agents)**: `tests/diagram.test.js` "an update keeps the bends a person made by hand in an arrow it does not touch (FR-016)" passes with no change to `diagram.js`.
+- **Performance (SC-005)**: one arrow with 50 bends on a board of 300 items, 100 pointer moves while dragging a bend: median handler time 0.10 ms in chromium (limit 16 ms). This is the time to handle and redraw synchronously, not to paint.
+- **Curve handle**: the handle in the middle of a two-point arrow sits where a click would add a bend, so a click without a drag on it adds a bend and a drag still curves the arrow.
+- **Found, not changed**: dragging the *start* end of an arrow does not move it in the browser test harness, with or without this feature (the end drag works). Not investigated.

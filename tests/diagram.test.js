@@ -450,3 +450,18 @@ test('an arrow that is not attached at both ends is reported, and a drawn flow h
   assert.equal(found.length, 1);
   assert.match(found[0].where, /end/);
 });
+
+test('an update keeps the bends a person made by hand in an arrow it does not touch (FR-016)', () => {
+  const b = boardOf(FLOW);
+  const arrows = b.els.filter((e) => e.type === 'arrow');
+  const a = arrows[0];
+  /* the person pulls a bend out of the arrow's route */
+  const mid = a.pts[Math.floor(a.pts.length / 2)];
+  a.pts.splice(1, 0, [mid[0] + 7, mid[1] + 33]);
+  a.w = Math.max(...a.pts.map((p) => p[0])) - Math.min(...a.pts.map((p) => p[0]));
+  const bent = JSON.stringify(a.pts);
+  const r = D.update(b, { add: { parts: [{ key: 'cache', label: 'Cache' }], connections: [{ from: 'items', to: 'cache' }] } });
+  assert.equal(r.ok, true, JSON.stringify(r.faults));
+  const after = b.els.find((e) => e.id === a.id);
+  assert.equal(JSON.stringify(after.pts), bent, 'the hand-made bend is still there');
+});

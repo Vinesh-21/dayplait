@@ -3,11 +3,13 @@
 ## Unreleased
 
 ### Added
+- **Sharp bends on arrows and lines.** Click on the line of a selected arrow or line to add a bend. The line then turns sharply at each bend, with straight pieces and no curve. Drag a bend to move it (`Shift` lines it up with its neighbours, `Esc` puts it back), double-click it or press `Del` to remove it. Everything works from the keyboard too (`[` `]` to choose a point, `B` to add, arrow keys to move, `H` and `V` to square a corner) and with **Add bend** and **Remove bend** in the panel. Up to 50 bends per arrow. Bends are kept in backups, exports and copies, work on free and attached ends, and stay put when an attached object moves. Not yet tried on real touch hardware or in the installed Windows app.
 - **Archive.** Set aside tasks, plan entries, doubts, notes, boards and the collections of notes and boards without deleting them. They leave their pages and go to a new **Archive** page, grouped by type, where you can search them, restore them, or delete them for good. Archiving a note takes its sub pages with it, and archiving a collection takes what is in it; restoring one brings the group back together. Items that refer to an archived task show "(archived)" beside its number. Archived items are kept in backups.
 
 - **Spell check.** Misspelled words are marked as you type in notes, doubts and answers, tasks, canvas text and quick capture, using your computer's spell checker. Code, links, names and search boxes are not checked. In a note, Shift + right-click a marked word for suggestions. Turn it off in Settings, **Spelling**. Not yet tried in the desktop app on Mac and Windows.
 
 ### Changed
+- Canvas: adding a bend to a curved arrow replaces the curve with straight pieces (Undo brings it back).
 - **Canvas arrows are stored in a new, richer form.** Each arrow now records, for each end, what it is attached to and where (an edge point, a spot inside an object, or a free position), and an ordered list of bends (up to 50). Boards look and behave exactly as before: arrows follow their objects and bends stay where they were drawn. The older fields are still written, so an older Dayplait still draws every arrow. The stored form is described in the usage guide. This is the base for free arrow ends, bends and auto-arrange. Checked in a browser against the previous version (identical drawing before and after a reload, same drag speed on a board with 2,000 arrows); not yet tried in the desktop app on Mac and Windows.
 
 ### Fixed

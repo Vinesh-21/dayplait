@@ -468,7 +468,12 @@ Only what applies to the selection is shown: **Stroke**, **Background**, **Fill 
 - Near an edge the tip stays on that spot, and snaps to the middle of a side. Further inside, it follows the edge facing the other end.
 - Move or resize the object and the tip follows.
 - Drag a tip away, or drag the whole arrow on its own, to detach it. Hold `Shift`, `Ctrl` or `Cmd` while drawing to avoid attaching.
-- Drag the filled dot in the middle to bend it.
+- Drag the filled dot in the middle of a straight arrow to curve it; drag it back to straighten.
+- **Sharp bends.** Select an arrow or line, then click on its line to add a bend there (a click on the dot in the middle adds one too). The line turns sharply at each bend, with straight pieces between them and no curve. A first click on an arrow only selects it.
+  - **Move a bend:** drag its dot. Hold `Shift` to line it up with the point before or after it, so the piece next to it is exactly horizontal or vertical. `Esc` while dragging puts it back.
+  - **Remove a bend:** double-click it, or select it and press `Del`, or use **Remove bend** in the panel. Removing the last one leaves a straight arrow.
+  - **Without a mouse:** with an arrow selected, `[` and `]` choose the previous or next point (start, bends, end) and say which in a short message; `B` adds a bend (after the chosen point, or in the longest piece); the arrow keys move a chosen bend (`Shift` for bigger steps); `H` and `V` make the piece before a chosen bend horizontal or vertical; `Del` removes it; `Esc` lets go. **Add bend** and **Remove bend** in the panel do the same with a click or a tap. `H` and `V` only work this way while a bend is chosen; otherwise they switch tools as usual.
+  - **Limits:** up to 50 bends on one arrow. Adding a bend to a curved arrow replaces the curve (Undo brings it back). Bends stay where you put them when an object the arrow is tied to moves; only the tied end follows. Free ends work the same as tied ones. Plain lines get bends too, pen strokes do not. Every bend is one step for Undo.
 - Under **Edges**, choose **One end** or **Both ends** for arrowheads.
 
 ### Images

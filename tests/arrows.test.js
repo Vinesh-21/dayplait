@@ -186,3 +186,27 @@ test('text bound to an imported arrow is written on it', () => {
   assert.equal(r.els.length, 1);
   assert.equal(r.els[0].text, 'calls');
 });
+
+test('an arrowhead points along the last piece that has a length, also with bends stacked on the end (spec 012)', () => {
+  const T2 = c.theme({ ink: '#000', cardBg: '#fff' });
+  const head = (pts) => { const e = arrow('h', 0, 0, 200, 0, { pts, ah1: 'arrow' }); const defs = {}; return c.renderEl(e, T2, null, defs); };
+  const plainHead = head([[0, 0], [100, 0], [200, 0]]);
+  const stacked = head([[0, 0], [100, 0], [200, 0], [200, 0], [200, 0]]);
+  assert.ok(!/NaN/.test(stacked), 'no NaN in the drawing');
+  const strip = (h) => h.replace(/<path d="M[^"]*"[^>]*stroke-dasharray[^>]*>/g, '');
+  assert.equal((stacked.match(/<path/g) || []).length, (plainHead.match(/<path/g) || []).length);
+  /* the head's wings sit at the same place as for the plain arrow */
+  const wings = (h) => (h.match(/d="(M[^"]*)"/g) || []).pop();
+  assert.equal(wings(stacked), wings(plainHead));
+});
+
+test('a held end follows its object and the bends stay where they were drawn (spec 012)', () => {
+  const els = [box('a', 0, 0), box('b', 400, 0), arrow('x', 100, 30, 400, 30, { b0: { id: 'a' }, b1: { id: 'b' }, pts: [[0, 0], [100, -60], [300, 0]] })];
+  c.syncArrow(els[2], () => ({ '~a': els[0], '~b': els[1] }));
+  const bend = [els[2].x + els[2].pts[1][0], els[2].y + els[2].pts[1][1]];
+  els[1].y += 120;
+  c.settle(els);
+  const x = els[2];
+  assert.deepEqual([x.x + x.pts[1][0], x.y + x.pts[1][1]], bend);
+  assert.deepEqual(plain(x.bends), plain(x.pts.slice(1, -1)));
+});

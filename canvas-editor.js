@@ -509,6 +509,73 @@
     return e;
   }
 
+  /* ---------- bends: the points between the two ends of a line or arrow ----------
+     A bend is an inner entry of e.pts (the ends are the first and the last), which spec 011 keeps equal to e.bends.
+     Every change below edits e.pts, refreshes the box and lets syncArrow carry it into e.ends, e.bends and e.lf, so the
+     older and the newer form stay in step. At most MAX_BENDS bends. els, when given, lets syncArrow see the objects
+     an end is tied to. */
+  function bendsOf(e) { return e.pts ? Math.max(0, e.pts.length - 2) : 0; }
+  function canBend(e) { return !!e && (e.type === 'line' || e.type === 'arrow') && Array.isArray(e.pts) && e.pts.length >= 2; }
+  function resync(e, els) {
+    var xs = e.pts.map(function (q) { return q[0]; }), ys = e.pts.map(function (q) { return q[1]; });
+    e.w = Math.max.apply(null, xs) - Math.min.apply(null, xs); e.h = Math.max.apply(null, ys) - Math.min.apply(null, ys);
+    var byId = null;
+    syncArrow(e, function () { if (!byId) { byId = {}; (els || []).forEach(function (x) { byId['~' + x.id] = x; }); } return byId; });
+  }
+  /* the point of a segment nearest to x, y */
+  function nearOnSeg(px, py, x1, y1, x2, y2) {
+    var dx = x2 - x1, dy = y2 - y1, l2 = dx * dx + dy * dy, t = l2 ? clamp(((px - x1) * dx + (py - y1) * dy) / l2, 0, 1) : 0;
+    return [x1 + t * dx, y1 + t * dy];
+  }
+  /* The nearest point on what is drawn of the path, as { seg, x, y, d }: seg is the index of the point the piece starts
+     at, so a bend added there goes at seg + 1. A curved arrow (two points and e.cp) counts as one piece. null if the
+     nearest point is farther than tol. */
+  function lineHit(e, x, y, tol) {
+    if (!canBend(e)) return null;
+    var drawn = curvePts(e), abs = e.pts.map(function (q) { return [e.x + q[0], e.y + q[1]]; }), best = null, seg, i;
+    for (i = 0; i < drawn.length - 1; i++) {
+      var q = nearOnSeg(x, y, drawn[i][0], drawn[i][1], drawn[i + 1][0], drawn[i + 1][1]), d = Math.hypot(x - q[0], y - q[1]);
+      if (!best || d < best.d) { best = { x: q[0], y: q[1], d: d }; seg = i; }
+    }
+    if (!best || best.d > tol) return null;
+    best.seg = e.cp && abs.length === 2 ? 0 : seg;
+    return best;
+  }
+  /* index of the inner point within tol of x, y (the last one when several are stacked), or -1 */
+  function bendNear(e, x, y, tol) {
+    if (!canBend(e)) return -1;
+    var at = -1, best = tol + 1e-9;
+    for (var i = 1; i < e.pts.length - 1; i++) { var d = Math.hypot(x - (e.x + e.pts[i][0]), y - (e.y + e.pts[i][1])); if (d <= best) { best = d; at = i; } }
+    return at;
+  }
+  /* add a bend at x, y on the nearest piece; the smooth curve goes. Returns its index, or -1 when there are 50 already */
+  function bendInsert(e, x, y, els) {
+    if (!canBend(e) || bendsOf(e) >= MAX_BENDS) return -1;
+    var hit = lineHit(e, x, y, Infinity); if (!hit) return -1;
+    e.pts.splice(hit.seg + 1, 0, [x - e.x, y - e.y]);
+    delete e.cp; delete e.bow; delete e.smooth;
+    resync(e, els);
+    return hit.seg + 1;
+  }
+  function bendMove(e, i, x, y, els) {
+    if (!canBend(e) || i < 1 || i > e.pts.length - 2) return false;
+    e.pts[i] = [x - e.x, y - e.y]; resync(e, els); return true;
+  }
+  function bendRemove(e, i, els) {
+    if (!canBend(e) || i < 1 || i > e.pts.length - 2) return false;
+    e.pts.splice(i, 1); resync(e, els); return true;
+  }
+  /* where a bend dragged to x, y lands while Shift is held: in line with its neighbours (same x or same y) when near */
+  function bendSnap(e, i, x, y, tol) {
+    if (!canBend(e) || i < 1 || i > e.pts.length - 2) return [x, y];
+    var nb = [e.pts[i - 1], e.pts[i + 1]].map(function (q) { return [e.x + q[0], e.y + q[1]]; }), nx = x, ny = y, bx = tol + 1e-9, by = tol + 1e-9;
+    nb.forEach(function (q) {
+      if (Math.abs(x - q[0]) <= bx) { bx = Math.abs(x - q[0]); nx = q[0]; }
+      if (Math.abs(y - q[1]) <= by) { by = Math.abs(y - q[1]); ny = q[1]; }
+    });
+    return [nx, ny];
+  }
+
   /* ---------- words written on a line or arrow ---------- */
   /* the point half way along */
   function midOf(e) {
@@ -673,7 +740,11 @@
       h += '<path d="' + d + '" fill="none" stroke="' + s.stroke + '" stroke-width="' + s.sw + '" stroke-linecap="round" stroke-linejoin="round"' + dashAttr(s) + '/>';
       if (e.type === 'arrow' && abs.length >= 2) {
         var k1 = e.ah1 === undefined ? 'arrow' : e.ah1, k0 = e.ah0 || '', hs = 12 + s.sw * 2, n = abs.length;
-        var pa = bent ? [e.x + e.cp[0], e.y + e.cp[1]] : abs[n - 2], pb = abs[n - 1], qa = bent ? [e.x + e.cp[0], e.y + e.cp[1]] : abs[1], qb = abs[0];
+        /* a head points along the last piece that has a length: bends stacked on an end do not turn it */
+        var lastApart = abs[n - 2], firstApart = abs[1], j;
+        for (j = n - 2; j >= 0; j--) if (Math.hypot(abs[j][0] - abs[n - 1][0], abs[j][1] - abs[n - 1][1]) > 0.01) { lastApart = abs[j]; break; }
+        for (j = 1; j < n; j++) if (Math.hypot(abs[j][0] - abs[0][0], abs[j][1] - abs[0][1]) > 0.01) { firstApart = abs[j]; break; }
+        var pa = bent ? [e.x + e.cp[0], e.y + e.cp[1]] : lastApart, pb = abs[n - 1], qa = bent ? [e.x + e.cp[0], e.y + e.cp[1]] : firstApart, qb = abs[0];
         if (k1) h += headSvg(k1, pa[0], pa[1], pb[0], pb[1], hs, s.stroke, s.sw);
         if (k0) h += headSvg(k0, qa[0], qa[1], qb[0], qb[1], hs, s.stroke, s.sw);
       }
@@ -1235,6 +1306,8 @@
       if (els.length > 1) h += '<div><h4>Align</h4><div class="cv-row">' + [['l', '⇤', 'Align left'], ['c', '↔', 'Align centres'], ['r', '⇥', 'Align right'], ['t', '⤒', 'Align top'], ['m', '↕', 'Align middles'], ['b', '⤓', 'Align bottom']].map(function (a) { return '<button class="cv-op" data-act="align" data-v="' + a[0] + '" title="' + a[2] + '" aria-label="' + a[2] + '">' + a[1] + '</button>'; }).join('') + '</div></div>';
       var anyG = els.some(function (e) { return e.g; }), sameG = els.length > 1 && els.every(function (e) { return e.g && e.g === els[0].g; });
       h += '<div><h4>Group</h4><div class="cv-row">' + (els.length > 1 && !sameG ? '<button class="cv-op" data-act="group" title="Group (Ctrl G)">Group</button>' : '') + (anyG ? '<button class="cv-op" data-act="ungroup" title="Ungroup (Ctrl Shift G)">Ungroup</button>' : '') + (els.length < 2 && !anyG ? '<span class="cv-muted">Select two or more elements to group them.</span>' : '') + '</div></div>';
+      var bx = els.length === 1 && canBend(els[0]) ? els[0] : null;
+      if (bx) { var pi = this.pickIndex(bx), canRm = pi > 0 && pi < bx.pts.length - 1; h += '<div><h4>Bends' + (bendsOf(bx) ? ' (' + bendsOf(bx) + ')' : '') + '</h4><div class="cv-row"><button class="cv-op" data-act="addbend" aria-label="Add a bend to this arrow" title="Add a bend (B)">Add bend</button><button class="cv-op" data-act="rmbend" aria-label="Remove the chosen bend" title="Remove the chosen bend (Delete)"' + (canRm ? '' : ' disabled') + '>Remove bend</button></div></div>'; }
       h += '<div><h4>Actions</h4><div class="cv-row"><button class="cv-op" data-act="dup" title="Duplicate (Ctrl D)">Duplicate</button><button class="cv-op danger" data-act="del" title="Delete (Del)">Delete</button></div></div>';
     }
     this.panel.innerHTML = h; this.panel.hidden = false; this.fixBg(this.panel);
@@ -1315,7 +1388,8 @@
     sels.forEach(function (e) { if (e.g) { var all = this.board.els.filter(function (x) { return x.g === e.g; }); if (all.every(function (x) { return this.sel.indexOf(x.id) >= 0; }, this)) { inGroup[e.id] = 1; if (!gdone[e.g]) { gdone[e.g] = 1; var gb = union(all); ov += '<rect x="' + f(gb.x - 7) + '" y="' + f(gb.y - 7) + '" width="' + f(gb.w + 14) + '" height="' + f(gb.h + 14) + '" rx="' + f(4 / z) + '" fill="none" stroke="' + ACCENT + '" stroke-width="' + f(1.4 / z) + '" stroke-dasharray="' + (all[0].gs === 'library' ? f(2 / z) + ' ' + f(3 / z) : f(7 / z) + ' ' + f(4 / z)) + '"/>'; } } } }, this);
     sels.forEach(function (e) { if (inGroup[e.id]) return; var b = bb(e); ov += '<rect x="' + f(b.x - 4) + '" y="' + f(b.y - 4) + '" width="' + f(b.w + 8) + '" height="' + f(b.h + 8) + '" fill="none" stroke="' + ACCENT + '" stroke-width="' + f(1 / z) + '" stroke-dasharray="' + f(4 / z) + ' ' + f(3 / z) + '"/>'; });
     var hs = this.handles();
-    hs.forEach(function (hd) { ov += hd.round ? '<circle cx="' + f(hd.x) + '" cy="' + f(hd.y) + '" r="' + f(5 / z) + '" fill="' + (hd.bend ? ACCENT : '#fff') + '" stroke="' + ACCENT + '" stroke-width="' + f(1.5 / z) + '"/>' : '<rect x="' + f(hd.x - 4 / z) + '" y="' + f(hd.y - 4 / z) + '" width="' + f(8 / z) + '" height="' + f(8 / z) + '" rx="' + f(1.5 / z) + '" fill="#fff" stroke="' + ACCENT + '" stroke-width="' + f(1.5 / z) + '"/>'; });
+    hs.forEach(function (hd) { if (hd.chosen) ov += '<circle class="cv-chosen" cx="' + f(hd.x) + '" cy="' + f(hd.y) + '" r="' + f(9 / z) + '" fill="none" stroke="' + ACCENT + '" stroke-width="' + f(2 / z) + '"/>'; ov += hd.round ? '<circle cx="' + f(hd.x) + '" cy="' + f(hd.y) + '" r="' + f(5 / z) + '" fill="' + (hd.bend ? ACCENT : '#fff') + '" stroke="' + ACCENT + '" stroke-width="' + f(1.5 / z) + '"/>' : '<rect x="' + f(hd.x - 4 / z) + '" y="' + f(hd.y - 4 / z) + '" width="' + f(8 / z) + '" height="' + f(8 / z) + '" rx="' + f(1.5 / z) + '" fill="#fff" stroke="' + ACCENT + '" stroke-width="' + f(1.5 / z) + '"/>'; });
+    if (this.bendHint && this.tool === 'select' && !this.drag && this.bendEl()) ov += '<circle class="cv-bendhint" cx="' + f(this.bendHint.x) + '" cy="' + f(this.bendHint.y) + '" r="' + f(4 / z) + '" fill="' + ACCENT + '" fill-opacity="0.45" stroke="none"/>';
     var d = this.drag;
     /* what the tip being drawn or dragged will hold */
     if (d && d.hover) d.hover.forEach(function (hold) {
@@ -1327,7 +1401,7 @@
     if (d && d.kind === 'marquee' && d.moved) { ov += '<rect x="' + f(Math.min(d.x0, d.x1)) + '" y="' + f(Math.min(d.y0, d.y1)) + '" width="' + f(Math.abs(d.x1 - d.x0)) + '" height="' + f(Math.abs(d.y1 - d.y0)) + '" fill="' + ACCENT + '" fill-opacity="0.08" stroke="' + ACCENT + '" stroke-width="' + f(1 / z) + '"/>'; }
     if (d && d.kind === 'zoomrect' && d.moved) { ov += '<rect x="' + f(Math.min(d.x0, d.x1)) + '" y="' + f(Math.min(d.y0, d.y1)) + '" width="' + f(Math.abs(d.x1 - d.x0)) + '" height="' + f(Math.abs(d.y1 - d.y0)) + '" fill="' + ACCENT + '" fill-opacity="0.10" stroke="' + ACCENT + '" stroke-width="' + f(1.5 / z) + '" stroke-dasharray="' + f(6 / z) + ' ' + f(4 / z) + '"/>'; }
     this.svg.innerHTML = sc.defs + '<g transform="translate(' + f(this.px) + ' ' + f(this.py) + ') scale(' + z + ')">' + sc.body + ov + '</g>';
-    var cur = this.space || this.tool === 'hand' ? (d && d.kind === 'pan' ? 'grabbing' : 'grab') : this.tool === 'select' ? 'default' : this.tool === 'eraser' ? 'cell' : this.tool === 'zoomin' ? (this.altDown ? 'zoom-out' : 'zoom-in') : this.tool === 'zoomout' ? (this.altDown ? 'zoom-in' : 'zoom-out') : 'crosshair';
+    var cur = this.space || this.tool === 'hand' ? (d && d.kind === 'pan' ? 'grabbing' : 'grab') : this.tool === 'select' ? (this.hoverCur || 'default') : this.tool === 'eraser' ? 'cell' : this.tool === 'zoomin' ? (this.altDown ? 'zoom-out' : 'zoom-in') : this.tool === 'zoomout' ? (this.altDown ? 'zoom-in' : 'zoom-out') : 'crosshair';
     this.svg.style.cursor = cur;
     this.updateOverlays();
     this.renderLayers();
@@ -1335,8 +1409,12 @@
   P.handles = function () {
     var els = this.selEls(); if (!els.length || (this.drag && this.drag.kind === 'move') || this.editing) return [];
     if (els.length === 1 && (els[0].type === 'line' || els[0].type === 'arrow') && els[0].pts.length >= 2) {
-      var e = els[0], p0 = e.pts[0], p1 = e.pts[e.pts.length - 1], mid = e.cp ? qpt([0, 0], e.cp, p1, 0.5) : [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2];
-      return [{ id: 'p0', x: e.x + p0[0], y: e.y + p0[1], round: true }, { id: 'p1', x: e.x + p1[0], y: e.y + p1[1], round: true }, { id: 'cp', x: e.x + mid[0], y: e.y + mid[1], round: true, bend: true }];
+      var e = els[0], n = e.pts.length, p0 = e.pts[0], p1 = e.pts[n - 1], mid = e.cp ? qpt([0, 0], e.cp, p1, 0.5) : [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2], pk = this.pickIndex(e), out = [];
+      /* bends first, so one dropped on an end can still be picked up; the curve handle only while there are no bends */
+      for (var bi = n - 2; bi >= 1; bi--) out.push({ id: 'b' + bi, i: bi, x: e.x + e.pts[bi][0], y: e.y + e.pts[bi][1], round: true, bend: true, bendpt: true, chosen: pk === bi });
+      out.push({ id: 'p0', x: e.x + p0[0], y: e.y + p0[1], round: true, chosen: pk === 0 }, { id: 'p1', x: e.x + p1[0], y: e.y + p1[1], round: true, chosen: pk === n - 1 });
+      if (n === 2) out.push({ id: 'cp', x: e.x + mid[0], y: e.y + mid[1], round: true, bend: true });
+      return out;
     }
     if (els.length === 1 && els[0].type === 'pen') return [];
     var u = union(els), m = 4 / this.zoom * 2; u = { x: u.x - m / 2, y: u.y - m / 2, w: u.w + m, h: u.h + m };
@@ -1652,6 +1730,74 @@
   };
   /* what a line’s tip at p would hold; Shift, Ctrl or Cmd draws without attaching */
   P.holdAt = function (ev, x, y, ox, oy) { return ev.shiftKey || ev.ctrlKey || ev.metaKey ? null : bindingAt(this.board.els, x, y, ox, oy, 12 / this.zoom); };
+  /* ----- bends: choosing, adding, moving and removing the points between the ends of a line or arrow ----- */
+  P.bendEl = function () { var els = this.selEls(); return els.length === 1 && canBend(els[0]) ? els[0] : null; };
+  /* index of the chosen point (0 is the start, the last is the end), or -1 */
+  P.pickIndex = function (e) { return this.pick && e && this.pick.id === e.id && this.pick.i >= 0 && this.pick.i < e.pts.length ? this.pick.i : -1; };
+  P.pickedBend = function () { var e = this.bendEl(), i = e ? this.pickIndex(e) : -1; return e && i > 0 && i < e.pts.length - 1 ? { el: e, i: i } : null; };
+  P.setPick = function (e, i) {
+    this.pick = i === null ? null : { id: e.id, i: i };
+    if (this.pick) { var n = e.pts.length; this.toast(i === 0 ? 'Start' : i === n - 1 ? 'End' : 'Bend ' + i + ' of ' + (n - 2)); }
+    this.renderPanel(); this.draw();
+  };
+  /* add a bend at x, y on the selected line; false at the limit */
+  P.addBendAt = function (x, y) {
+    var e = this.bendEl(); if (!e) return false;
+    var before = JSON.stringify([e.pts, e.cp, e.bow, e.smooth]);
+    this.snap();
+    var i = bendInsert(e, x, y, this.board.els);
+    if (i < 0) { this.hist().past.pop(); this.refreshBars(); this.toast('An arrow can have up to ' + MAX_BENDS + ' bends.'); return false; }
+    settle(this.board.els);
+    this.justBent = { id: e.id, before: before, t: Date.now() };
+    this.pick = { id: e.id, i: i };
+    this.changed(); this.renderPanel(); this.toast('Bend ' + i + ' of ' + (e.pts.length - 2));
+    return true;
+  };
+  /* the bend the first click of a double-click added is taken back, so the second can edit the words */
+  P.undoJustBent = function () {
+    var jb = this.justBent; this.justBent = null;
+    if (!jb || Date.now() - jb.t > 600) return false;
+    var e = this.board.els.filter(function (x) { return x.id === jb.id; })[0]; if (!e) return false;
+    var old = JSON.parse(jb.before); e.pts = old[0]; ['cp', 'bow', 'smooth'].forEach(function (k, n) { if (old[n + 1] === undefined || old[n + 1] === null) delete e[k]; else e[k] = old[n + 1]; });
+    resync(e, this.board.els); settle(this.board.els); this.hist().past.pop(); this.pick = null; this.changed(); this.renderPanel();
+    return true;
+  };
+  P.removeBend = function (e, i) {
+    if (!(i > 0 && i < e.pts.length - 1)) return false;
+    this.snap(); bendRemove(e, i, this.board.els); settle(this.board.els);
+    this.pick = null; this.changed(); this.renderPanel(); this.toast('Bend removed');
+    return true;
+  };
+  /* B: a bend in the middle of the piece after the chosen point, or of the longest piece when none is chosen */
+  P.addBendKey = function () {
+    var e = this.bendEl(); if (!e) return;
+    var n = e.pts.length, k = this.pickIndex(e), a, best = -1;
+    if (k >= 0) a = k >= n - 1 ? n - 2 : k;
+    else for (var j = 0; j < n - 1; j++) { var l = Math.hypot(e.pts[j + 1][0] - e.pts[j][0], e.pts[j + 1][1] - e.pts[j][1]); if (l > best) { best = l; a = j; } }
+    var mid = e.cp && n === 2 ? qpt([0, 0], e.cp, e.pts[1], 0.5) : [(e.pts[a][0] + e.pts[a + 1][0]) / 2, (e.pts[a][1] + e.pts[a + 1][1]) / 2];
+    this.justBent = null; this.addBendAt(e.x + mid[0], e.y + mid[1]);
+  };
+  /* what the pointer is over, for the cursor and the dot that shows where a click would add a bend */
+  P.hover = function (ev) {
+    if (this.tool !== 'select') return;
+    var e = this.bendEl(), hint = null, cur = '';
+    if (e) {
+      var p = this.world(ev), hd = this.handleAt(p);
+      if (hd && hd.bendpt) cur = 'grab';
+      else if (!hd) { var ht = this.bendClickHit(e, p); if (ht) { hint = ht; cur = 'copy'; } }
+    }
+    var moved = !!hint !== !!this.bendHint || (hint && this.bendHint && (Math.abs(hint.x - this.bendHint.x) > 0.5 || Math.abs(hint.y - this.bendHint.y) > 0.5));
+    this.bendHint = hint;
+    if (cur !== (this.hoverCur || '')) { this.hoverCur = cur; this.svg.style.cursor = cur || 'default'; }
+    if (moved) this.draw();
+  };
+  /* where on the line of e a click at p would add a bend; null near an end or a bend, or off the line */
+  P.bendClickHit = function (e, p) {
+    var ht = lineHit(e, p.x, p.y, 4 / this.zoom + (e.sw || 2) / 2 + 2); if (!ht) return null;
+    var far = 14 / this.zoom;
+    for (var i = 0; i < e.pts.length; i++) if (Math.hypot(ht.x - (e.x + e.pts[i][0]), ht.y - (e.y + e.pts[i][1])) < far) return null;
+    return ht;
+  };
   P.handleAt = function (p) {
     var hs = this.handles(), r = 9 / this.zoom;
     for (var i = 0; i < hs.length; i++) if (Math.abs(p.x - hs[i].x) <= r && Math.abs(p.y - hs[i].y) <= r) return hs[i];
@@ -1667,7 +1813,7 @@
     this.closeMenus();
     var now = Date.now(), ld = this.lastDown;
     this.lastDown = { t: now, x: ev.clientX, y: ev.clientY };
-    if (ev.button === 0 && tool === 'select' && ld && now - ld.t < 350 && Math.hypot(ev.clientX - ld.x, ev.clientY - ld.y) < 6) { this.lastDown = null; this.onDbl(ev); return; }
+    if (ev.button === 0 && tool === 'select' && ld && now - ld.t < 350 && Math.hypot(ev.clientX - ld.x, ev.clientY - ld.y) < 6) { this.lastDown = null; this.undoJustBent(); this.onDbl(ev); return; }
     if (ev.button === 1 || this.space || tool === 'hand') { this.drag = { kind: 'pan', sx: ev.clientX, sy: ev.clientY, ox: this.px, oy: this.py }; this.draw(); return; }
     if (tool === 'zoomin' || tool === 'zoomout') {
       if (ev.button !== 0) return;
@@ -1676,9 +1822,13 @@
     }
     if (tool === 'select') {
       var hd = this.handleAt(p);
+      this.pendingAdd = null; this.justBent = null;
+      if (!hd) { var be0 = this.bendEl(); if (be0 && !ev.shiftKey && ev.button === 0) { var bh = this.bendClickHit(be0, p); if (bh) this.pendingAdd = { id: be0.id, x: bh.x, y: bh.y }; } }
       if (hd) {
         var els = this.selEls();
-        if (hd.id === 'cp') { this.snap(); this.drag = { kind: 'bend', el: els[0], moved: true }; return; }
+        if (hd.bendpt) { this.pick = { id: els[0].id, i: hd.i }; this.drag = { kind: 'bendpt', el: els[0], i: hd.i, orig: JSON.stringify(els[0].pts), moved: false, snapped: false }; this.renderPanel(); this.draw(); return; }
+        if (hd.id === 'p0' || hd.id === 'p1') { this.pick = { id: els[0].id, i: hd.id === 'p0' ? 0 : els[0].pts.length - 1 }; this.renderPanel(); }
+        if (hd.id === 'cp') { this.snap(); this.drag = { kind: 'bend', el: els[0], moved: true, cx: ev.clientX, cy: ev.clientY, hx: hd.x, hy: hd.y, still: true }; return; }
         if (hd.round) { this.snap(); this.drag = { kind: 'ep', which: hd.id, el: els[0], moved: true }; return; }
         this.snap();
         this.drag = { kind: 'resize', h: hd.id, box: union(els), orig: els.map(function (e) { return { el: e, x: e.x, y: e.y, w: e.w, h: e.h, fs: e.type === 'text' ? styleOf(e, self.T).fsz : 0, pts: e.pts ? JSON.parse(JSON.stringify(e.pts)) : null, cp: e.cp ? e.cp.slice() : null }; }), moved: true };
@@ -1727,8 +1877,18 @@
     this.draw();
   };
   P.onMove = function (ev) {
-    var d = this.drag; if (!d) return;
+    var d = this.drag; if (!d) { this.hover(ev); return; }
     var p = this.world(ev);
+    if (d.kind === 'bendpt') {
+      var e0 = d.el, tx = this.sn(p.x), ty = this.sn(p.y);
+      if (!d.moved && Math.abs(p.x - (e0.x + e0.pts[d.i][0])) + Math.abs(p.y - (e0.y + e0.pts[d.i][1])) < 2 / this.zoom) return;
+      if (!d.snapped) { this.snap(); d.snapped = true; }
+      if (ev.shiftKey) { var q0 = bendSnap(e0, d.i, p.x, p.y, 8 / this.zoom); tx = q0[0]; ty = q0[1]; }
+      d.moved = true;
+      bendMove(e0, d.i, tx, ty, this.board.els); settle(this.board.els);
+      this.draw(); return;
+    }
+    if (this.pendingAdd && d.kind === 'move' && Math.hypot(ev.clientX - (this.lastDown ? this.lastDown.x : ev.clientX), ev.clientY - (this.lastDown ? this.lastDown.y : ev.clientY)) > 4) this.pendingAdd = null;
     if (d.kind === 'pan') { this.px = d.ox + ev.clientX - d.sx; this.py = d.oy + ev.clientY - d.sy; this.updateBg(); this.draw(); return; }
     if (d.kind === 'zoomrect') { d.x1 = p.x; d.y1 = p.y; if (Math.hypot(ev.clientX - d.sx, ev.clientY - d.sy) > 5) d.moved = true; if (d.moved) this.draw(); return; }
     if (d.kind === 'erase') { this.eraseAt(p); return; }
@@ -1846,12 +2006,16 @@
       return;
     }
     if (d.kind === 'marquee') { this.renderPanel(); this.draw(); return; }
+    if (d.kind === 'bendpt') { if (d.moved) this.changed(); this.renderPanel(); this.draw(); return; }
     if (d.kind === 'move') {
       if (d.moved) { this.changed(); }
-      else if (ev.detail >= 2 || false) { /* handled by dblclick */ }
+      else if (this.pendingAdd && d.hit && this.pendingAdd.id === d.hit.id && ev.button === 0) { var pa = this.pendingAdd; this.pendingAdd = null; this.addBendAt(pa.x, pa.y); return; }
+      this.pendingAdd = null;
       this.draw(); return;
     }
     if (d.kind === 'erase') { if (!Object.keys(d.gone).length) this.hist().past.pop(); this.changed(); return; }
+    /* a click on the curve handle, without a drag, adds a bend where the handle is (the middle of the line) */
+    if (d.kind === 'bend' && d.still && Math.hypot(ev.clientX - d.cx, ev.clientY - d.cy) < 4) { this.hist().past.pop(); this.refreshBars(); this.justBent = null; this.addBendAt(d.hx, d.hy); return; }
     if (d.kind === 'resize' || d.kind === 'ep' || d.kind === 'bend') { this.changed(); return; }
     if (d.kind === 'pen') {
       var e = d.el; if (e.pts.length < 2) e.pts.push([0.1, 0.1]);
@@ -1890,7 +2054,10 @@
   };
   P.onDbl = function (ev) {
     if (this.tool !== 'select') return;
-    var p = this.world(ev), tol = 4 / this.zoom, hit = this.writeTarget(p, tol);
+    var p = this.world(ev), tol = 4 / this.zoom;
+    var bh = this.handleAt(p);
+    if (bh && bh.bendpt) { var be = this.bendEl(); if (be) { this.removeBend(be, bh.i); return; } }
+    var hit = this.writeTarget(p, tol);
     if (!hit) { var li = this.linkHit(p, tol); if (li >= 0) hit = this.adopt(li); }
     if (hit) {
       if (hit.type === 'pen' || hit.type === 'image') return;
@@ -1945,13 +2112,29 @@
       if (k === "'") { ev.preventDefault(); this.grid = !this.grid; this.updateBg(); this.refreshBars(); return; }
       return;
     }
+    if (k === 'Escape' && this.drag && this.drag.kind === 'bendpt') { var bd = this.drag; this.drag = null; if (bd.moved) { bd.el.pts = JSON.parse(bd.orig); resync(bd.el, this.board.els); settle(this.board.els); } if (bd.snapped) this.hist().past.pop(); this.refreshBars(); this.draw(); return; }
+    if (k === 'Escape' && this.pick && this.bendEl() && this.pickIndex(this.bendEl()) >= 0) { this.pick = null; this.renderPanel(); this.draw(); return; }
     if (k === 'Escape') { if (this.drag) { var dr = this.drag; this.drag = null; if (dr.moved && dr.kind !== 'pan' && dr.kind !== 'marquee' && dr.kind !== 'zoomrect') this.changed(); } if (this.tool !== 'select') this.setTool('select'); else { this.select([]); } this.closeMenus(); return; }
+    var pb = this.pickedBend();
+    if ((k === 'Delete' || k === 'Backspace') && pb) { ev.preventDefault(); this.removeBend(pb.el, pb.i); return; }
+    var bel = this.bendEl();
+    if (bel) {
+      if (k === '[' || k === ']') { ev.preventDefault(); var cur0 = this.pickIndex(bel), nn = bel.pts.length; this.setPick(bel, cur0 < 0 ? (k === ']' ? 0 : nn - 1) : (cur0 + (k === ']' ? 1 : -1) + nn) % nn); return; }
+      if (lk === 'b') { ev.preventDefault(); this.addBendKey(); return; }
+      if ((lk === 'h' || lk === 'v') && pb) {
+        ev.preventDefault();
+        var pv = pb.el.pts[pb.i - 1], at = pb.el.pts[pb.i];
+        this.snap(); bendMove(pb.el, pb.i, pb.el.x + (lk === 'v' ? pv[0] : at[0]), pb.el.y + (lk === 'h' ? pv[1] : at[1]), this.board.els); settle(this.board.els); this.changed(); return;
+      }
+    }
     if (k === 'Delete' || k === 'Backspace') { if (this.sel.length) { ev.preventDefault(); this.deleteSel(); } return; }
     if (k === 'Enter') { var one = this.selEls(); if (one.length === 1 && one[0].type !== 'pen') { ev.preventDefault(); this.startEdit(one[0]); } return; }
     if (k.indexOf('Arrow') === 0 && this.sel.length) {
       ev.preventDefault(); var st = ev.shiftKey ? 20 : 2; var dx = k === 'ArrowLeft' ? -st : k === 'ArrowRight' ? st : 0, dy = k === 'ArrowUp' ? -st : k === 'ArrowDown' ? st : 0;
       if (!this.nudged) { this.snap(); this.nudged = true; var self = this; clearTimeout(this.nudgeT); }
       clearTimeout(this.nudgeT); var me = this; this.nudgeT = setTimeout(function () { me.nudged = false; }, 600);
+      var nb = this.pickedBend();
+      if (nb) { bendMove(nb.el, nb.i, nb.el.x + nb.el.pts[nb.i][0] + dx, nb.el.y + nb.el.pts[nb.i][1] + dy, this.board.els); settle(this.board.els); this.changed(); return; }
       loosen(this.board.els, this.sel);
       this.selEls().forEach(function (e) { if (ev.altKey && !isLinear(e)) { e.w = Math.max(8, e.w + dx); e.h = Math.max(8, e.h + dy); } else { e.x += dx; e.y += dy; } });
       this.changed(); return;
@@ -2529,7 +2712,7 @@
   };
   P.showHelp = function () {
     var rows = [['Tools', 'H hand · V select · R rectangle · D diamond · O ellipse · A arrow · L line · P draw · T text · S sticky note · E eraser (or the numbers 0–9)'],
-      ['Draw', 'Drag on the canvas. Hold <kbd>Shift</kbd> for a square, a circle or a straight angle'], ['Bend', 'Select an arrow or line and drag the filled dot in its middle to curve it; drag it back to straighten'],
+      ['Draw', 'Drag on the canvas. Hold <kbd>Shift</kbd> for a square, a circle or a straight angle'], ['Curve', 'Select an arrow or line and drag the filled dot in its middle to curve it; drag it back to straighten'], ['Bends', 'Select an arrow or line and click its line to add a sharp bend; drag a bend to move it (<kbd>Shift</kbd> lines it up), double-click or <kbd>Del</kbd> to remove it. By keyboard: <kbd>[</kbd> <kbd>]</kbd> choose a point, <kbd>B</kbd> add, arrow keys move, <kbd>H</kbd> <kbd>V</kbd> square the corner while one is chosen'],
       ['Edit text', 'Double-click a shape, line, arrow or empty space, or select one and press <kbd>Enter</kbd>'], ['Connect', 'Draw or drag the tip of a line or arrow onto an object. Near its edge the tip stays on that spot; further inside it faces the other end. Attached tips follow when the object moves. Hold <kbd>Shift</kbd>, <kbd>Ctrl</kbd> or <kbd>Cmd</kbd> not to attach; drag the line itself to detach it'], ['Arrowheads', 'Under Edges, choose one end or both'], ['Code block', 'Press <kbd>C</kbd> and drag. Double-click to edit. If the code is longer than the block, use <b>More…</b> to read all of it in a popup'], ['Move', 'Drag. <kbd>Alt</kbd>+drag duplicates. Arrow keys nudge, <kbd>Shift</kbd> nudges more'],
       ['Pan', 'Hold <kbd>Space</kbd> and drag, use the hand tool, or scroll'], ['Zoom', '<kbd>Z</kbd> magnifier (press again to switch between + and −): drag a box to zoom to it, <kbd>Alt</kbd> flips · <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + scroll or pinch · <kbd>Ctrl +</kbd> <kbd>Ctrl -</kbd> <kbd>Ctrl 0</kbd>'],
       ['Fit', '<kbd>Shift 1</kbd> everything · <kbd>Shift 2</kbd> selection'], ['Select', 'Click, <kbd>Shift</kbd>-click, drag a box, <kbd>Ctrl A</kbd> for all'],
@@ -2897,6 +3080,8 @@
         case 'layer': self.layer(v); break;
         case 'align': self.align(v); break;
         case 'dup': if (self.sel.length) { self.snap(); self.dupSel(); self.changed(); } break;
+        case 'addbend': self.addBendKey(); break;
+        case 'rmbend': { var rb = self.pickedBend(); if (rb) self.removeBend(rb.el, rb.i); break; }
         case 'del': self.deleteSel(); break;
       }
       if (closeAfter && self.menuKind && ['reset', 'exportmenu'].indexOf(a) < 0 && a !== 'deltpl') self.closeMenus();
@@ -2945,6 +3130,6 @@
 
   window.WDCanvas = {
     create: function (host, opts) { return new Editor(host, opts); },
-    _t: { bindingAt: bindingAt, pinPoint: pinPoint, settle: settle, syncArrow: syncArrow, syncArrows: syncArrows, endsFromOld: endsFromOld, fingerprint: fingerprint, loosen: loosen, rebind: rebind, adoptLink: adoptLink, linkGeom: linkGeom, renderEl: renderEl, textSize: textSize, exportScale: exportScale, arrange: arrange, stepLayers: stepLayers, moveLayers: moveLayers, cleanEl: cleanEl, cleanBoard: cleanBoard, newDk: newDk, SAFE_DK: SAFE_DK, layoutText: layoutText, curvePts: curvePts, copyEls: function (els) { return P.cloneEls.call({ board: { links: [] } }, els, 10, 10).els; }, drawnBounds: drawnBounds, CODE_THEMES: CODE_THEMES, codeLayout: codeLayout, tokenize: tokenize, codeMoreHit: codeMoreHit, fromExcalidraw: fromExcalidraw, bb: bb, union: union, inside: inside, hitTest: hitTest, edgePoint: edgePoint, polyPath: polyPath, wrapText: wrapText, styleOf: styleOf, penPath: penPath, cleanPath: cleanPath, theme: theme }
+    _t: { lineHit: lineHit, bendNear: bendNear, bendInsert: bendInsert, bendMove: bendMove, bendRemove: bendRemove, bendSnap: bendSnap, canBend: canBend, bindingAt: bindingAt, pinPoint: pinPoint, settle: settle, syncArrow: syncArrow, syncArrows: syncArrows, endsFromOld: endsFromOld, fingerprint: fingerprint, loosen: loosen, rebind: rebind, adoptLink: adoptLink, linkGeom: linkGeom, renderEl: renderEl, textSize: textSize, exportScale: exportScale, arrange: arrange, stepLayers: stepLayers, moveLayers: moveLayers, cleanEl: cleanEl, cleanBoard: cleanBoard, newDk: newDk, SAFE_DK: SAFE_DK, layoutText: layoutText, curvePts: curvePts, copyEls: function (els) { return P.cloneEls.call({ board: { links: [] } }, els, 10, 10).els; }, drawnBounds: drawnBounds, CODE_THEMES: CODE_THEMES, codeLayout: codeLayout, tokenize: tokenize, codeMoreHit: codeMoreHit, fromExcalidraw: fromExcalidraw, bb: bb, union: union, inside: inside, hitTest: hitTest, edgePoint: edgePoint, polyPath: polyPath, wrapText: wrapText, styleOf: styleOf, penPath: penPath, cleanPath: cleanPath, theme: theme }
   };
 })();
