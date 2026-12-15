@@ -1,6 +1,6 @@
 # Feature Specification: Sharp-Bend Arrows
 
-**Feature Branch**: `008-sharp-bend-arrows` (spec only; no branch created)
+**Feature Branch**: `012-sharp-bend-arrows` (spec only; no branch created)
 
 **Created**: 2026-12-15
 
@@ -156,6 +156,6 @@ Words written on the arrow, arrowheads, line style and thickness, selecting and 
 - "Free endpoints" means arrow ends not tied to an object. Bends are equally supported on tied ends, as story 3 says.
 - Existing keys for undo, redo, copy, paste, duplicate and delete are reused. Delete removes a chosen bend point when one is chosen, and the whole arrow otherwise.
 - The arrow router that agent access uses to draw diagrams is not changed. It keeps its own routing and does not use these bends.
-- Bends need no change to the board file: an arrow already keeps its whole path, so earlier files open as they are and older versions of the app still draw bent arrows.
+- Bends need no change to the board file beyond spec 011 (arrow data model), which this feature builds on: it already stores each arrow's bends (at most 50) and keeps the older fields in step, so earlier files open as they are and older versions of the app still draw bent arrows. This spec is the editing on top of it.
 - Touch is supported for adding, dragging and removing bends (a long press or a button for removal), since the app is tested with touch.
 - Working without a network and not sending data anywhere is unchanged: this feature adds neither.

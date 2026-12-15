@@ -1,12 +1,14 @@
 # Implementation Plan: Sharp-Bend Arrows
 
-**Branch**: `008-sharp-bend-arrows` (spec directory only; work stays on the current branch until you say otherwise) | **Date**: 2026-12-15 | **Spec**: [spec.md](spec.md)
+**Branch**: `012-sharp-bend-arrows` (spec directory only; work stays on the current branch until you say otherwise) | **Date**: 2026-12-15 | **Spec**: [spec.md](spec.md)
 
-**Input**: Feature specification from `/specs/008-sharp-bend-arrows/spec.md`
+**Input**: Feature specification from `/specs/012-sharp-bend-arrows/spec.md`
 
 ## Summary
 
-A line or arrow on the Canvas already keeps its path as a list of points (`pts`, relative to the element's `x`, `y`), and every part of the editor that draws, hits, exports, copies and imports it already walks that whole list. Agent-drawn arrows already use more than two points. So a **bend point is an inner point of that list** (every point except the first and the last). No new stored field, no migration, and an older copy of the app already draws the same bent path.
+**This feature builds on spec 011 (arrow data model), which is already merged on this branch.** 011 stores an arrow's ends (`ends`) and its ordered bend points (`bends`, at most 50, relative to the arrow's `x`, `y`) and keeps the older fields (`pts`, `b0`, `b1`) in step so older versions still draw every arrow; `syncArrow` and `settle` do the syncing, and a fingerprint (`lf`) decides which side was edited. 011 deliberately gave people nothing new to see. This spec is the editing on top of it.
+
+A line or arrow on the Canvas already walks its whole point list when it is drawn, hit, exported, copied and imported, so a bend is simply an entry in `bends` (which is also `pts[1..n-2]`). No new stored field and no migration are needed beyond 011's.
 
 The work is the editing around it, all in `canvas-editor.js`: show a handle for each bend; add one by clicking the selected line; drag, remove and keyboard-move a bend; snap on Shift; clear the old smooth curve when a bend is added; hold the 50-bend editing limit and a ceiling on points read from files. A small **Add bend** and **Remove bend** pair in the properties panel gives touch and keyboard users a non-drag path. Plain lines get the same code as arrows (one element kind check). Docs, changelog and tests ship with it.
 
@@ -16,7 +18,7 @@ The work is the editing around it, all in `canvas-editor.js`: show a handle for 
 
 **Primary Dependencies**: none added
 
-**Storage**: `dayplait-data.json` through the existing board save. No new field. `pts` already holds the path; `cp` (smooth curve), `bow` and `smooth` are the only fields that can conflict and are cleared when a bend is added
+**Storage**: `dayplait-data.json` through the existing board save. No new field beyond 011's `ends`, `bends` and `lf`. Editing helpers change `bends` and then call `syncArrow` (so `pts` and `lf` follow); `cp`, `bow` and `smooth` are the only fields that can conflict and are cleared when a bend is added
 
 **Testing**: `node --test` (new `tests/bends.test.js` driving the pure helpers through `WDCanvas._t`, next to `tests/arrows.test.js`), Playwright in chromium and webkit plus the touch projects (new `tests/browser/canvas-bends.spec.js`), existing `tests/diagram.test.js` (its timing test must pass in CI first, task T003) and `tests/browser/agent-diagram.spec.js` re-run, `npm run build`, `cargo test` unchanged
 
@@ -36,7 +38,7 @@ The work is the editing around it, all in `canvas-editor.js`: show a handle for 
 
 | Principle | Result | How |
 |---|---|---|
-| I. Data never lost | Pass | No format change and no migration: `pts` already stores the path and old files already open. Removing a bend asks nothing because it is one undoable step (single item, undoable). The 50-bend limit is an editing limit only: a stored arrow with more points is never cut down. A test covers an arrow with bends through save, backup and restore, export and import, and an arrow with more than 50 points staying intact |
+| I. Data never lost | Pass | No format change of its own: 011 already stores bends and keeps old files and older versions working. Removing a bend asks nothing because it is one undoable step (single item, undoable). The 50-bend limit is the same one 011 applies on load (extra bends dropped from the end). A test covers an arrow with bends through save, backup and restore, export and import, and through `syncArrow` |
 | II. Local and private | Pass | No network, script, font or telemetry |
 | III. Imported content untrusted | Pass | Points from files and backups already pass `cleanEl` (`isPair` keeps only pairs of numbers). The plan adds a ceiling on point count; the path is drawn from numbers only, never from text |
 | IV. Verified before shipped | Plan | Unit and browser tests as listed, then a try-out in the running app on a throwaway data folder, in a narrow window, with side panels open, with touch emulation. Anything not tried (real touch hardware, Windows) is stated in the pull request |
@@ -52,7 +54,7 @@ No violations; Complexity Tracking is empty.
 ### Documentation (this feature)
 
 ```text
-specs/008-sharp-bend-arrows/
+specs/012-sharp-bend-arrows/
 ├── plan.md
 ├── research.md
 ├── data-model.md

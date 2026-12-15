@@ -1,15 +1,19 @@
 # Research: Sharp-Bend Arrows
 
+## R0. Relationship to spec 011
+
+Spec 011 (arrow data model) was written on another branch in parallel and is now merged here. It already decides three things this spec asked about: bends are a stored ordered list `bends` (R4: relative to `x`, `y`), at most 50 with extras dropped from the end on load, and bends stay where they were when an attached object moves. This spec therefore adds **editing only** and reuses those decisions. Where R1 to R9 below say "inner points of `pts`", read "`bends`, which `syncArrow` keeps equal to `pts[1..n-2]`".
+
 ## R1. What already exists
 
-- **Decision**: a bend point is an inner entry of `pts`. No new field.
+- **Decision**: a bend point is an entry of `bends` (equal to an inner entry of `pts`). 011 adds the field; this spec adds no other.
 - **Evidence**: `canvas-editor.js` stores a line or arrow as `pts` (relative to `e.x`, `e.y`). `renderEl` draws `polyPath(abs)` through every point when no curve is set; `hitTest`, `bb`, `labelBox` (label placed half way along the whole path), arrowheads (`abs[n-2]` to `abs[n-1]`), resize (scales every point), `settle` (a held end floats toward `abs(1)` or `abs(last-1)`), `cleanEl` (keeps every pair of numbers) and the Excalidraw import all already work on more than two points. `diagram.js` already routes agent arrows as multi-point paths.
 - **Consequence**: persistence, export, copy and paste, grouping and the "end follows its object, bends stay" rule (FR-006 to FR-011) need no new code, only tests. The gaps are in editing (`handles`, `onDown`, `onMove`, `onUp`, `onKey`, panel) and in the three fields that fight a polyline.
 - **Correction to the spec**: the spec assumed an older app shows a bent arrow as straight. It does not: it already draws the polyline. The assumption and edge case were updated.
 
 ## R2. The smooth curve, `bow` and `smooth`
 
-- **Decision**: adding a bend deletes `cp`, `bow` and `smooth` on that element (not on load: existing files are untouched, so they look as before). The existing curve handle (`cp`) is offered only when the arrow has exactly two points.
+- **Decision**: adding a bend (through `bendInsert`) deletes `cp`, `bow` and `smooth` on that element (not on load: existing files are untouched, so they look as before). The existing curve handle (`cp`) is offered only when the arrow has exactly two points.
 - **Rationale**: with `cp` set, `renderEl` takes the curved branch and ignores inner points; `curvePts` does the same, so hit testing and labels would disagree with what a bend implies. `smooth` (set by imports) turns more than two points into a rounded path, which would break "sharp corners".
 - **Alternatives**: keep both and draw a curve through the bends (rejected: spec says sharp, no curves); refuse to bend a curved arrow (rejected: surprising).
 - **Cost**: deleting `cp` is a visible change, but the same click did nothing before. It is one undo step.
@@ -36,8 +40,8 @@
 
 ## R6. Limits (FR-018, FR-015)
 
-- **Decision**: editing limit 50 bends (52 points). At the limit a click or **Add bend** adds nothing and `toast('An arrow can have up to 50 bends.')` is shown. Stored arrows with more points are never trimmed (Principle I): lines drawn from Excalidraw polygons can legitimately have many points.
-- **File ceiling**: `cleanEl` drops points beyond 5000 per line, arrow or pen element and any pair containing a non-finite number (already filtered by `isPair`). 5000 is above any real drawing and bounds hostile files.
+- **Decision**: editing limit 50 bends, the same as 011's `MAX_BENDS`. At the limit a click or **Add bend** adds nothing and `toast('An arrow can have up to 50 bends.')` is shown. On load 011 already drops bends beyond 50 from the end and keeps the arrow; this spec does not change that.
+- **Superseded**: the earlier plan to cap points at 5000 in `cleanEl` and to never trim long stored arrows is dropped; 011's repair on load covers hostile or oversized `bends` (`filter(isPair).slice(0, MAX_BENDS)`).
 
 ## R7. Shift snapping while dragging (FR-019)
 

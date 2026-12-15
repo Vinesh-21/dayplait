@@ -1,6 +1,6 @@
 # Data Model: Sharp-Bend Arrows
 
-No stored field is added.
+No stored field is added by this feature. It uses the fields spec 011 introduced (`specs/011-arrow-data-model/data-model.md`): `ends`, `bends` (at most 50, `[x, y]` relative to the arrow's `x`, `y`) and `lf`, kept in step with `pts`, `b0`, `b1` by `syncArrow`. Every editing operation below changes `bends`, then calls `syncArrow` so `pts`, `w`, `h` and `lf` follow.
 
 ## Arrow path (existing, now editable as bends)
 
@@ -17,13 +17,13 @@ A line or arrow element (`type` `line` or `arrow`) already holds:
 
 ## Bend point (derived)
 
-`bend i` is `pts[i]` for `1 <= i <= pts.length - 2`. It has a position only. It has no id; it is identified by its place in the list, which is stable for as long as the person edits, and a chosen bend is held in memory as `{ el id, index }` on the editor, never saved.
+`bend i` is `bends[i - 1]`, which equals `pts[i]` for `1 <= i <= pts.length - 2`. It has a position only. It has no id; it is identified by its place in the list, which is stable for as long as the person edits, and a chosen bend is held in memory as `{ el id, index }` on the editor, never saved.
 
 ## Rules
 
 1. `pts.length >= 2` always. Removing the last bend leaves two points.
 2. Editing limit: at most 50 bends (`pts.length <= 52`) when adding. Stored paths longer than that are kept as they are.
-3. File ceiling: `cleanEl` keeps at most 5000 points per linear element and drops anything that is not a pair of finite numbers.
+3. On load, 011's repair keeps at most 50 bends (extras dropped from the end) and only pairs of finite numbers. This feature adds no ceiling of its own.
 4. Adding a bend clears `cp`, `bow` and `smooth` on that element, so the path is drawn sharp. Files are not rewritten on load: an older file that already holds `cp` or `smooth` with several points looks exactly as it did.
 5. Ends tied to objects (`b0`, `b1`) are recomputed by `settle` toward their neighbouring point (`pts[1]` or `pts[last-1]`); bends are never moved by `settle`.
 6. Moving the start end shifts `x`, `y` and every other point by the opposite amount, so bends stay put on the board (existing `ep` behaviour).

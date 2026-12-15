@@ -4,13 +4,15 @@ description: "Task list for Sharp-Bend Arrows"
 
 # Tasks: Sharp-Bend Arrows
 
-**Input**: Design documents from `/specs/008-sharp-bend-arrows/` (plan.md, spec.md, research.md, data-model.md, contracts/ui-behaviour.md, contracts/data-format.md, quickstart.md)
+**Input**: Design documents from `/specs/012-sharp-bend-arrows/` (plan.md, spec.md, research.md, data-model.md, contracts/ui-behaviour.md, contracts/data-format.md, quickstart.md)
 
 **Tests**: Required. Constitution IV: a change to saving or import comes with a test, and every visible change is tried in a running app on a throwaway data folder, in the smallest window, with side panels open, and with touch emulation.
 
 **Format**: `[ID] [P?] [Story] Description` (`[P]` = different files and no unfinished dependency).
 
 **Data fields**: constrained fields are cited as `data-model.md` and `Entity.field`; the rule lives only in `data-model.md`. Here: `data-model.md` `Arrow path.pts`, `Arrow path.cp`, `Arrow path.bow`, `Arrow path.smooth`.
+
+**Foundation**: spec 011 is merged on this branch. Helpers below change an arrow's `bends` and then call `syncArrow` (in `canvas-editor.js`), so `pts`, `w`, `h` and `lf` follow; read `specs/011-arrow-data-model/data-model.md` first.
 
 **Code**: all editing code is in `canvas-editor.js` (one file, so tasks that edit it are not marked `[P]` against each other). New pure helpers are exposed on `WDCanvas._t` so `node --test` can reach them, as `bindingAt` and `settle` are.
 
@@ -25,14 +27,14 @@ description: "Task list for Sharp-Bend Arrows"
 
 ## Phase 2: Foundational (blocks every story)
 
-- [ ] T003 Clear the known blocker first (analysis C1): the test "300 parts and 600 connections are routed in under four seconds" in `tests/diagram.test.js` fails on the GitHub runners (4.75 s) and broke the `v0.6.0` release build. Either make the route search in `diagram.js` fast enough to pass there, or agree the limit with the maintainer and record it in `research.md`; do not skip or weaken it silently. `npm test` must pass in CI before T040 can
+- [ ] T003 Confirm the known blocker is cleared (analysis C1): `main` now carries "Release 0.6.0: … a speed test that allows for a slow Windows runner (#6)", merged into this branch. Run `npm test` here and on the GitHub runners; if the "300 parts and 600 connections" timing test in `tests/diagram.test.js` still fails there, fix it (do not skip or weaken it silently) and record the decision in `research.md`. `npm test` must pass in CI before T040
 - [ ] T004 Test for FR-016 (research R8): in `tests/agent-abilities.test.js` draw a diagram, bend one arrow by hand (extra point in `pts`), run `diagram_update` without touching that arrow's parts and check its points are unchanged; record the result in `research.md` R8
 - [ ] T005 Keep a hand-made bend through an agent update: if T004 fails, change the update path in `diagram.js` so an arrow whose two parts did not move keeps its `pts` (data-model.md `Arrow path.pts`) and re-run T004; if T004 already passes, mark this task done with a note that no change was needed
-- [ ] T006 [P] Add pure helper `lineHit(e, x, y, tol)` to `canvas-editor.js`: the nearest point on the path of a line or arrow (`{ seg, x, y }`) or null, using `distSeg`; export on `WDCanvas._t`
+- [ ] T006 [P] Add pure helper `lineHit(e, x, y, tol)` to `canvas-editor.js`: the nearest point on the path of a line or arrow (the path is `pts`, which 011 keeps equal to the ends and `bends`) (`{ seg, x, y }`) or null, using `distSeg`; export on `WDCanvas._t`
 - [ ] T007 [P] Add pure helpers `bendNear(e, x, y, tol)` and `bendRemove(e, i)` to `canvas-editor.js` per `data-model.md` Operations; `bendRemove` refuses the first and last point and recalculates `w`, `h` from `data-model.md` `Arrow path.pts`; export on `WDCanvas._t`
-- [ ] T008 Add pure helpers `bendInsert(e, x, y)` and `bendMove(e, i, x, y)` (sets `pts[i]` and recalculates `w`, `h`) to `canvas-editor.js`; `bendInsert`: inserts after the nearest piece, clears `cp`, `bow` and `smooth` (`data-model.md` `Arrow path.cp`, `Arrow path.bow`, `Arrow path.smooth`), recalculates `w`, `h`, returns the new index or -1 at 50 bends (`data-model.md` `Arrow path.pts` editing limit); export on `WDCanvas._t`
+- [ ] T008 Add pure helpers `bendInsert(e, x, y)` and `bendMove(e, i, x, y)` (set `bends[i-1]` then call `syncArrow` so `pts`, `w`, `h` and `lf` follow) to `canvas-editor.js`; `bendInsert`: inserts after the nearest piece, clears `cp`, `bow` and `smooth` (`data-model.md` `Arrow path.cp`, `Arrow path.bow`, `Arrow path.smooth`), recalculates `w`, `h`, returns the new index or -1 at 50 bends (`data-model.md` `Arrow path.pts` editing limit); export on `WDCanvas._t`
 - [ ] T009 [P] In `tests/bends.test.js` test T006 to T008: nearest piece chosen, point inserted in order, `cp`/`bow`/`smooth` cleared, limit returns -1 at 52 points, ends never removed, last bend removal leaves 2 points
-- [ ] T010 In `cleanEl` in `canvas-editor.js` keep at most 5000 points per line, arrow or pen element (`data-model.md` `Arrow path.pts`); leave `cp`, `bow` and `smooth` untouched on load; add a test to `tests/bends.test.js` (60 points kept, 6000 points cut to 5000, a non-pair dropped, an old file with `cp` and several points unchanged)
+- [ ] T010 Add a test in `tests/bends.test.js` that 011's repair on load holds for editing: `tests/fixtures/bent-boards.json` through `cleanBoard` keeps a board's bends (at most 50, extras dropped from the end), leaves `cp`, `bow` and `smooth` untouched, and `syncArrow` keeps `pts` and `bends` equal after each helper from T006 to T008; no change to `cleanEl` is expected (`data-model.md` `Arrow path.pts`)
 
 **Checkpoint**: helpers and tests pass; nothing visible yet.
 
