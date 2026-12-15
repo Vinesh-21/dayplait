@@ -13,6 +13,7 @@
 ### Session 2026-12-15
 
 - Q: When a task is archived, what happens to its day plan entries and doubts? → A: They stay where they are and show the task as "archived"; nothing cascades.
+- Q: When an archived item is restored but its collection or parent is gone, where does it go? → A: To the top level (or Unsorted), and the person is told where.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -57,7 +58,7 @@ A person restores an archived item and it returns to the active view where it wa
 **Acceptance Scenarios**:
 
 1. **Given** an archived item, **When** the person restores it, **Then** it returns to the active view with its content unchanged.
-2. **Given** an item whose collection or parent is archived or gone, **When** restored, **Then** it returns to a sensible place (unsorted or top level) and the person is told.
+2. **Given** an item whose collection or parent is archived or gone, **When** restored, **Then** it returns to the top level (or Unsorted) and the person is told where it went.
 3. **Given** an archived collection, **When** it is restored, **Then** the items that were in it are in it again.
 
 ---
@@ -121,7 +122,7 @@ A person may choose to have completed tasks archived automatically after a set n
 - **FR-004**: An Archive page MUST list archived items grouped by type with counts.
 - **FR-005**: Each archived item MUST show a recognisable title and the date it was archived.
 - **FR-006**: The person MUST be able to restore any archived item to the active view.
-- **FR-007**: Restoring MUST put an item back where it was, or in a sensible fallback place with a message when that place is gone.
+- **FR-007**: Restoring MUST put an item back where it was. When its collection or parent is archived or gone, it MUST go to the top level (or Unsorted) and the person MUST be told where it went.
 - **FR-008**: The Archive MUST be searchable by text.
 - **FR-009**: Archiving a collection or a note with sub pages MUST carry its contents, and restoring MUST bring them back together.
 - **FR-010**: Archived items MUST survive closing and reopening the app, and be kept in backups.
