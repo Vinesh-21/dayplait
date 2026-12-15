@@ -14,6 +14,7 @@
 
 - Q: Should plain straight lines (the Line tool) get bend points too, or only arrows? → A: Arrows and plain lines, with the same behaviour. Pen strokes stay as they are.
 - Q: What is the most bend points one arrow may have? → A: 50. At the limit no more are added and the person is told why.
+- Q: When an object an arrow end is tied to moves, do the bends stay or move? → A: They stay in place. Only the pieces next to the moved end are redrawn.
 
 ## User Scenarios & Testing *(mandatory)*
 
