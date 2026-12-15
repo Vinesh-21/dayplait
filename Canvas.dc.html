@@ -95,7 +95,7 @@ a{color:inherit;text-decoration:none}
 class Component extends DCLogic {
 constructor(props) {
 super(props);
-this.state = { boardId: '', headerMenu: false, hint: '' };
+this.state = { boardId: WD.pref('dayplait-cv-board', ''), headerMenu: false, hint: '' };
 this.cv = null;
 }
 componentDidMount() {
@@ -159,6 +159,7 @@ if (!d.boards.length) d.boards.push({ id: WD.uid('b'), name: 'Untitled board', t
 const dark = WD.isDark(d, this.props);
 const t = WD.theme(dark);
 const board = d.boards.find((b) => b.id === this.state.boardId) || d.boards[0];
+if (board && WD.pref('dayplait-cv-board', '') !== board.id) WD.setPref('dayplait-cv-board', board.id);
 this.curT = t;
 this.curBoard = board;
 setTimeout(() => this.syncEditor(), 0);

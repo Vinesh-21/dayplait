@@ -80,7 +80,7 @@ test('every page has the same sidebar and head script', () => {
 function canvasPage(ids) {
   const d = { tasks: [], boards: ids.map((id) => ({ id, name: id, els: [], links: [] })) };
   let made = 0;
-  const WD = { load: () => d, save() {}, isDark: () => false, theme: () => ({}), nav: () => [], captureVals: () => ({}), uid: (p) => p + '-new' + (++made), takeFocus: () => null, onChange() {} };
+  const WD = { load: () => d, save() {}, isDark: () => false, theme: () => ({}), nav: () => [], captureVals: () => ({}), uid: (p) => p + '-new' + (++made), takeFocus: () => null, onChange() {}, pref: (k, f) => f, setPref() {} };
   const context = vm.createContext({
     WD, window: {}, setTimeout() {},
     DCLogic: class { constructor(props) { this.props = props; } setState(s) { Object.assign(this.state, s); } forceUpdate() {} }

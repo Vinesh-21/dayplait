@@ -253,7 +253,7 @@ a{color:inherit;text-decoration:none}
 class Component extends DCLogic {
 constructor(props) {
 super(props);
-this.state = { selId: '', q: '', side: true, shut: {}, collShut: {}, renaming: '', dragId: '', over: '', locked: '', dlg: null, sideW: WD.pref('wd-notes-side-w', 288, 220, 520), gripOn: false };
+this.state = { selId: '', q: '', side: true, shut: {}, collShut: WD.pref('wd-notes-coll-shut', {}), renaming: '', dragId: '', over: '', locked: '', dlg: null, sideW: WD.pref('wd-notes-side-w', 288, 220, 520), gripOn: false };
 this.onWindowResize = () => this.forceUpdate();
 }
 componentDidMount() {
@@ -417,6 +417,9 @@ this.commit();
 }
 renderVals() {
 const self = this;
+/* remember which collections are closed */
+const shutNow = JSON.stringify(this.state.collShut);
+if (shutNow !== this.shutSaved) { this.shutSaved = shutNow; WD.setPref('wd-notes-coll-shut', this.state.collShut); }
 const d = WD.load();
 const dark = WD.isDark(d, this.props);
 const t = WD.theme(dark);

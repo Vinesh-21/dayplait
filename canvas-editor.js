@@ -851,7 +851,7 @@
     var q = function (c) { return root.querySelector(c); };
     this.svg = q('svg'); this.menuBtn = q('.cv-menu-btn'); this.topBar = q('.cv-top'); this.tr = q('.cv-tr'); this.panel = q('.cv-panel');
     this.bl = q('.cv-bl'); this.br = q('.cv-br'); this.backBar = q('.cv-back'); this.hint = q('.cv-hint'); this.boardsBtn = q('.cv-boards-btn');
-    this.boardsOpen = false; this.boardsEl = null; this.collClosed = {}; this.renaming = null; this.dragging = null; this.holding = false;
+    this.boardsOpen = false; this.boardsEl = null; this.collClosed = (window.WD && window.WD.pref) ? window.WD.pref('wd-cv-coll-closed', {}) : {}; this.renaming = null; this.dragging = null; this.holding = false;
     this.layersOpen = false; this.layersEl = null; this.lyClosed = {}; this.thumbs = {}; this.lyAnchor = ''; this.groupRename = ''; this.lyLabels = {};
     this.assets = {}; this.crop = null; this.cropEl = null;
     var me = this; this.href = function (name) { var a = me.asset(name); return a.state === 'missing' ? false : a.url; };
@@ -956,7 +956,15 @@
     var last = ed ? ed.before : this.cur();
     cleanBoard(b);
     var same = stateOf(b, unsaved) === stateOf(JSON.parse(last), unsaved);
+    /* a board arriving while an item is being dragged must not drop the drag or put the item back: carry the moved items over */
+    this.lastDrag = this.drag;
+    var mv = this.drag && this.drag.kind === 'move' && this.drag.moved && this.drag.items ? this.drag.items.map(function (it) { return { id: it.el.id, ox: it.ox, oy: it.oy, x: it.el.x, y: it.el.y }; }) : null;
     this.board = b; this.drag = null; this.nudged = false;
+    if (mv) {
+      var self2 = this, keep = this.lastDrag;
+      keep.items = mv.map(function (m) { var e = self2.find(m.id); if (!e) return null; e.x = m.x; e.y = m.y; return { el: e, ox: m.ox, oy: m.oy }; }).filter(Boolean);
+      this.drag = keep;
+    }
     if (!same) delete this.hists[b.id];
     var ids = {}; b.els.forEach(function (e) { ids[e.id] = 1; }); this.sel = this.sel.filter(function (i) { return ids[i]; });
     if (ed) this.followEdit(ed, same);
@@ -1743,7 +1751,14 @@
   P.onWheel = function (ev) {
     ev.preventDefault();
     var r = this.svg.getBoundingClientRect();
-    if (ev.ctrlKey || ev.metaKey) { this.setZoom(this.zoom * Math.exp(-ev.deltaY * 0.01 * this.zoomSens()), ev.clientX - r.left, ev.clientY - r.top); }
+    if (ev.ctrlKey || ev.metaKey) {
+      /* a pinch arrives as Ctrl + wheel. Windows reports it in lines or in tiny steps, a mouse wheel in big ones: normalise to pixels and keep each step sane */
+      var dy = ev.deltaY * (ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? 100 : 1);
+      if (!dy) dy = ev.deltaX;
+      var pinch = Math.abs(dy) < 40;
+      dy = clamp(dy, -60, 60);
+      this.setZoom(this.zoom * Math.exp(-dy * (pinch ? 0.02 : 0.01) * this.zoomSens()), ev.clientX - r.left, ev.clientY - r.top);
+    }
     else { this.px -= ev.shiftKey && !ev.deltaX ? ev.deltaY : ev.deltaX; this.py -= ev.shiftKey && !ev.deltaX ? 0 : ev.deltaY; this.updateBg(); this.draw(); }
   };
 
@@ -2004,12 +2019,13 @@
   };
 
   /* ----- moving boards between collections ----- */
+  P.saveColl = function () { if (window.WD && window.WD.setPref) window.WD.setPref('wd-cv-coll-closed', this.collClosed); };
   P.moveBoardTo = function (id, collection) {
     var a = this.api || {}, board = (a.boards || []).filter(function (b) { return b.id === id; })[0];
     if (!board || (board.collection || '') === collection) return;
     var target = (a.collections || []).filter(function (c) { return c.id === collection; })[0];
     if (collection && !target) return;
-    board.collection = collection; delete this.collClosed[collection];
+    board.collection = collection; delete this.collClosed[collection]; this.saveColl();
     if (a.moveBoard) a.moveBoard(id, collection);
     this.renderBoards();
     this.toast(target ? 'Moved to ' + target.name : 'Taken out of its collection');
@@ -2635,6 +2651,12 @@
     this.svg.addEventListener('pointerup', function (e) { self.onUp(e); });
     this.svg.addEventListener('pointercancel', function (e) { self.onUp(e); });
     this.svg.addEventListener('wheel', function (e) { self.onWheel(e); }, { passive: false });
+    /* WebView2 can zoom the whole page on a pinch before the wheel event reaches us: stop that anywhere over the board */
+    this.root.addEventListener('wheel', function (e) { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+    /* Safari-style pinch events (macOS WebKit) */
+    var gz = 1;
+    this.svg.addEventListener('gesturestart', function (e) { e.preventDefault(); gz = self.zoom / (e.scale || 1); });
+    this.svg.addEventListener('gesturechange', function (e) { e.preventDefault(); var r = self.svg.getBoundingClientRect(); self.setZoom(gz * (e.scale || 1), e.clientX - r.left, e.clientY - r.top); });
     /* the zoom buttons must not take focus from a text box being typed in: that would finish the edit */
     this.root.addEventListener('mousedown', function (ev) { if (self.editing && ev.target.closest && ev.target.closest('[data-act="zoomin"],[data-act="zoomout"],[data-act="zoomreset"],[data-act="tzoomin"],[data-act="tzoomout"]')) ev.preventDefault(); });
     this.root.addEventListener('input', function (ev) {
@@ -2671,7 +2693,7 @@
         case 'newboard': if (api.newBoard) api.newBoard(); self.boardChosen(); break;
         case 'newcoll': self.startRename('newcoll', ''); break;
         case 'renamecoll': self.startRename('coll', id); break;
-        case 'togglecoll': self.collClosed[id] = !self.collClosed[id]; self.renderBoards(); break;
+        case 'togglecoll': self.collClosed[id] = !self.collClosed[id]; self.saveColl(); self.renderBoards(); break;
         case 'delcoll': { var dc = (api.collections || []).filter(function (x) { return x.id === id; })[0]; self.ask('Delete this collection?', ((dc && dc.name) || 'Untitled') + '. ' + collectionKept(api.collectionUse && api.collectionUse(id)), function () { if (self.api && self.api.deleteCollection) self.api.deleteCollection(id); }); break; }
         case 'layers': self.toggleLayers(); break;
         case 'layerpick': if (!self.dragged) self.pickLayers([id], ev); break;
