@@ -2,7 +2,7 @@
 
 Prerequisites: `npm install`; use a throwaway storage folder for the desktop app (constitution IV).
 
-1. `npm test`: `tests/archive.test.js` covers archive, restore, groups, fallback, search, migration of old data, import clean-up and agent skipping.
+1. `npm test`: `tests/archive.test.js` covers archive, restore, groups, fallback, search, old data, load clean-up, task labels, delete and Undo, and 100 cycles.
 2. `npm run dev`, open the app:
    - Archive a task with a plan entry and a doubt: the task leaves Tasks; the plan entry and doubt stay and show "archived".
    - Archive a collection of notes: the notes leave with it; Restore brings them back together.

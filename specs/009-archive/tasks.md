@@ -11,9 +11,9 @@ description: "Task list for the Archive feature"
 
 **Tests**: Included. The constitution requires a test for any change to saving, migration or import, and a check in a running app for anything people see or click.
 
-**Design note**: the implementation moves items into `d.archive` instead of marking them in place; see `research.md` R1 and `data-model.md`. Tasks that mention `archivedAt` and friends now refer to the archive entry. T007 is satisfied by this (nothing to filter).
+**Design**: items are moved into an `archive` list instead of being marked in place (`research.md` R1). Nothing needs filtering, so T007 became a check that no page still shows archived items.
 
-**Fields**: `archivedAt`, `archivedBy` and `archiveGroup` are defined in `data-model.md` under "Archivable item". Tasks cite them as `data-model.md Archivable item.<field>` and do not repeat the rules.
+**Fields**: `archivedAt`, `archivedBy` and `group` are defined in `data-model.md` under "Archive entry". Tasks cite them as `data-model.md Archive entry.<field>` and do not repeat the rules.
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -27,11 +27,11 @@ description: "Task list for the Archive feature"
 
 ## Phase 2: Foundational (blocks all stories)
 
-- [x] T003 Add archive helpers to `store.js` per `contracts/archive-api.md`: `isArchived`, `active`, `archive`, `unarchive`, `archivedItems`, `purgeArchived`, exported on `WD`
-- [x] T004 Validate on load and import in `store.js` (`migrate` and the import clean-up): drop an unreadable `data-model.md Archivable item.archivedAt`, reset an unknown `data-model.md Archivable item.archivedBy` to `user`, keep `data-model.md Archivable item.archiveGroup` as a string; old data without these fields stays valid
+- [x] T003 Add archive helpers to `store.js` per `contracts/archive-api.md`: `archive`, `archiveNow`, `unarchive`, `archivedItems`, `purgeArchived`, `archivedTask`, `taskRef`, exported on `WD`
+- [x] T004 Validate on load and import in `store.js` (`migrate` and the import clean-up): drop an unreadable `data-model.md Archive entry.archivedAt`, reset an unknown `data-model.md Archive entry.archivedBy` to `user`, keep `data-model.md Archive entry.group` as a string; old data without these fields stays valid
 - [x] T005 [P] Tests in `tests/archive.test.js`: old data opens unchanged, bad archive fields are cleaned, 100 archive/restore cycles lose nothing
 - [x] T006 Add an "Archive" link to the sidebar of every page (`Main`, `Day`, `Task`, `Doubts`, `Notes`, `Canvas`, `Settings`, `Assistant`, `Archive` `.dc.html`) and the shared nav list in `store.js`; keep `tests/runtime.test.js` and `tests/workflow-pages.test.js` passing
-- [x] T007 Make every list, count and search in the pages and in `store.js` ignore archived items by using `WD.active`: Main, Day (Today's plan and standup), Task, Doubts, Notes, Canvas, Settings, Assistant, `exportMarkdown`
+- [x] T007 Check that no page, count, search, Today's plan or export shows archived items (they are in the archive list, not the normal ones), and that task numbers of archived tasks are not reused (`store.js`)
 
 **Checkpoint**: archived items are invisible everywhere, and the helpers are tested.
 
@@ -41,7 +41,7 @@ description: "Task list for the Archive feature"
 
 **Independent Test**: archive one item of each type; it leaves its view and is still in the data after reopening.
 
-- [x] T008 [P] [US1] Tests: archiving each kind sets `data-model.md Archivable item.archivedAt` and `data-model.md Archivable item.archivedBy`, leaves content untouched, and leaves linked items in place (`tests/archive.test.js`)
+- [x] T008 [P] [US1] Tests: archiving each kind sets `data-model.md Archive entry.archivedAt` and `data-model.md Archive entry.archivedBy`, leaves content untouched, and leaves linked items in place (`tests/archive.test.js`)
 - [x] T009 [P] [US1] Add an Archive action with an Undo toast on tasks in `Task.dc.html` and on plan entries in `Day.dc.html`
 - [x] T010 [P] [US1] Add an Archive action with Undo on doubts in `Doubts.dc.html`
 - [x] T011 [P] [US1] Add an Archive action with Undo on notes in `Notes.dc.html`
@@ -79,7 +79,7 @@ description: "Task list for the Archive feature"
 
 **Independent Test**: archive a collection with notes and a note with sub pages; all go and all return together.
 
-- [x] T022 [P] [US5] Tests: a collection and its items share `data-model.md Archivable item.archiveGroup`; restoring clears the whole group; an item archived earlier on its own is not pulled back; sub pages follow their parent (`tests/archive.test.js`)
+- [x] T022 [P] [US5] Tests: a collection and its items share `data-model.md Archive entry.group`; restoring clears the whole group; an item archived earlier on its own is not pulled back; sub pages follow their parent (`tests/archive.test.js`)
 - [x] T023 [US5] Archive for note collections in `Notes.dc.html` and board collections in `canvas-editor.js` and `Canvas.dc.html`, using the shared group id from `store.js`
 - [x] T024 [US5] Carry sub pages with their parent note in `note-editor/tree.mjs` and `store.js`, with a test in `tests/note-tree.test.js`
 
@@ -89,12 +89,12 @@ description: "Task list for the Archive feature"
 
 ## Phase 9: Polish and cross-cutting
 
-- [ ] T026 [P] (not done: agents already do not see archived items, because they are moved out of the lists; archive and restore abilities are not added) Make the assistant agent skip archived items in its lists and searches and add archive and restore abilities, update `agent/coverage.json`, `docs/AGENTS.md`, and the tests in `tests/agent-abilities.test.js` and `tests/agent-coverage.test.js`
-- [x] T027 [P] Include archived items in backups and export, marked as archived, and keep them out of the daily views (`store.js` export functions, test)
-- [ ] T028 [P] Keyboard and screen-reader labels for every new control; check narrow windows and open side panels
+- [x] T026 [P] Assistants do not see archived items (done by design) and the usage guide section is noted in `agent/coverage.json` (done). Archive and restore abilities for assistants are left for later
+- [x] T027 [P] Archived items are part of the stored data, so backups and restore keep them; the Markdown export leaves them out (`store.js`, test)
+- [ ] T028 [P] (labels are in; narrow windows, open side panels and keyboard-only use were not checked) Keyboard and screen-reader labels for every new control; check narrow windows and open side panels
 - [x] T029 [P] Update `docs/USAGE.md`, `README.md` and `CHANGELOG.md`
-- [ ] T030 Run `npm test`, `npm run build`, and the quickstart in `quickstart.md` in a running app with a throwaway storage folder; record anything not tried (for example Windows) in the notes
-- [ ] T031 Reproduce each of the six bugs from spec 008 in a running app, add tests where the repository allows, and note what could not be tried (the constitution's verification rule)
+- [ ] T030 (partly done: `npm test` and `npm run build` pass and the main flows were tried in a browser; a throwaway desktop app run and Windows were not tried) Run `npm test`, `npm run build`, and the quickstart in `quickstart.md` in a running app with a throwaway storage folder; record anything not tried (for example Windows) in the notes
+- [ ] T031 (partly done: the doubt answer, last board and collection state fixes were confirmed in a browser; the sub page title, the canvas move snap-back and Windows pinch zoom were not) Reproduce each of the six bugs from spec 008 in a running app, add tests where the repository allows, and note what could not be tried (the constitution's verification rule)
 
 ## Dependencies and order
 

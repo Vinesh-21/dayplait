@@ -126,7 +126,7 @@ A person may choose to have completed tasks archived automatically after a set n
 - **FR-008**: The Archive MUST be searchable by text.
 - **FR-009**: Archiving a collection or a note with sub pages MUST carry its contents, and restoring MUST bring them back together.
 - **FR-010**: Archived items MUST survive closing and reopening the app, and be kept in backups.
-- **FR-011**: The person MUST be able to permanently delete an archived item, after a confirmation.
+- **FR-011**: The person MUST be able to permanently delete an archived item, after a confirmation, and be offered Undo straight after.
 - **FR-012**: Archiving and restoring MUST be undoable straight away.
 - **FR-013**: The design MUST allow a later setting that archives completed tasks after a chosen number of days, off by default.
 
@@ -150,9 +150,9 @@ A person may choose to have completed tasks archived automatically after a set n
 ## Assumptions
 
 - Archived items are kept in the same stored data and backups as active ones.
-- Reminders can be archived only after they have fired.
+- Reminders can be archived only after they have fired. The app has no reminders yet, so the Reminders group is reserved: it is listed and kept when present, and nothing creates reminders in this release.
 - Search covers titles and text of items, case-insensitive.
-- Permanent deletion from the Archive is allowed and goes through the existing trash and recovery behaviour.
+- Permanent deletion from the Archive asks first and offers Undo straight after; it does not go into the assistant's "Recently deleted" list, which is for items an assistant deleted.
 - Auto-archive is later work; only the room for it is in the first release.
-- The assistant agent follows the same archived or active rule as the app.
+- Assistants do not see archived items. They cannot archive or restore in this release; that is left for later.
 - The earlier bug fixes (spec 008) stay in place.

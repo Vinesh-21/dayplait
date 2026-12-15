@@ -6,7 +6,7 @@
 
 ## Summary
 
-Add an `archived` marker to items instead of moving them, a new Archive page that lists marked items by type with search, restore and permanent delete, and an "Archive" action on each active view. Active views, counts, Today's plan, search, exports and the assistant agent skip archived items. Auto-archive of completed tasks is left for later, but the marker records `archivedAt` and `archivedBy` so a rule can set it.
+Move an archived item, whole, into a separate `archive` list in the stored data, with when and by whom it was archived. A new Archive page lists the entries by type with search, restore and permanent delete, and each active view gets an "Archive" action with Undo. Because archived items are no longer in the normal lists, every view, count, Today's plan, search, export and assistant skips them without change. Auto-archive of completed tasks is left for later; entries already record `archivedBy` (`user`, `auto` or `agent`) so a rule can use it.
 
 ## Technical Context
 
@@ -26,15 +26,15 @@ Add an `archived` marker to items instead of moving them, a new Archive page tha
 
 **Constraints**: offline, no telemetry, no new dependency, old data files must open (migration), CSP unchanged
 
-**Scale/Scope**: one new page, seven item kinds, edits to six existing pages, the store, and the agent abilities
+**Scale/Scope**: one new page, seven item kinds, edits to five existing pages, the store and the canvas editor
 
 ## Constitution Check
 
 | Principle | Result |
 |-----------|--------|
-| I. User data never lost | Pass: archiving only sets a marker; nothing is removed. Permanent delete asks first, goes through existing trash/snapshot behaviour. Data format change (`archived` fields, optional) needs a migration test: planned. |
+| I. User data never lost | Pass: archiving moves an item whole into the archive list and nothing is removed; restore puts it back unchanged. Permanent delete asks first and offers Undo. The new optional `archive` list is cleaned on load and import and has tests (old data opens unchanged, bad entries dropped). |
 | II. Local and private | Pass: no network, no telemetry. |
-| III. Imported content untrusted | Pass: `archived` fields are validated in the import/migrate path (booleans and ISO dates only). Backups with unknown values are cleaned. |
+| III. Imported content untrusted | Pass: archive entries are validated in the load and import path (known kind, readable date, known `archivedBy`); bad entries are dropped. |
 | IV. Verified before shipped | Gate for implementation: tests for store rules, plus trying each page in a running app with a throwaway storage folder. The earlier bug fixes (spec 008) were not reproduced first or tried in a running app: this must be done before release and stated plainly in the notes. |
 | V. Free and shareable | Pass: no dependency added. |
 | VI. Small and usable | Pass: labels and keyboard use for every new control; narrow windows tried. |
@@ -60,14 +60,13 @@ specs/009-archive/
 ### Source Code (repository root)
 
 ```text
-store.js                    # archive helpers, migration, filters used by every page
+store.js                    # archive list, helpers, clean-up on load, sidebar entry
 Archive.dc.html             # new page (grouped list, search, restore, delete)
-Main.dc.html Day.dc.html Task.dc.html Doubts.dc.html Notes.dc.html Canvas.dc.html
-Settings.dc.html Assistant.dc.html   # sidebar link; Archive action; skip archived
-canvas-editor.js            # board and collection archive action
-note-editor/tree.mjs        # sub pages travel with their parent
-agent/abilities/*.js        # list/search skip archived; new archive abilities
-tests/archive.test.js       # new; runtime.test.js and workflow-pages.test.js updated for the sidebar
+Main.dc.html Task.dc.html Doubts.dc.html Notes.dc.html Canvas.dc.html   # Archive actions; "(archived)" labels
+canvas-editor.js            # board and board collection archive buttons
+agent/coverage.json         # usage guide section noted (assistants do not see archived items)
+tests/archive.test.js       # new; runtime.test.js page counts updated
+CHANGELOG.md docs/USAGE.md
 ```
 
 **Structure Decision**: Single project. One new page file in the same style as the others; all rules in `store.js` so pages stay thin.

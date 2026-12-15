@@ -28,3 +28,7 @@
 - [x] User scenarios cover primary flows
 - [x] Feature meets measurable outcomes
 - [x] No implementation details leak into specification
+
+## Notes
+
+- Re-checked on 2026-12-15 after the design changed to a separate archive list and after clarifications 1 and 2: all items still pass. The spec stays free of implementation detail; the design change is recorded in `research.md` R1 and `data-model.md`.
