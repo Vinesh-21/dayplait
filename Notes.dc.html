@@ -83,6 +83,7 @@ a{color:inherit;text-decoration:none}
 <sc-if value="{{g.isColl}}" hint-placeholder-val="{{ true }}"><span class="acts" style="flex: none; display: flex; align-items: center; color: {{t.muted}}">
 <button type="button" class="gbtn" aria-label="Add a note to {{g.name}}" data-tip="Add a note here" onClick="{{g.addNote}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
 <button type="button" class="gbtn" aria-label="Rename {{g.name}}" data-tip="Rename" onClick="{{g.startRename}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"></path></svg></button>
+<button type="button" class="gbtn" aria-label="Archive {{g.name}}" data-tip="Archive collection" onClick="{{g.archive}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM6 9v10h12V9M10 13h4"></path></svg></button>
 <button type="button" class="gbtn" aria-label="Delete {{g.name}}" data-tip="Delete collection" onClick="{{g.askDelete}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"></path></svg></button>
 </span></sc-if>
 </div>
@@ -537,6 +538,7 @@ endRename: finish,
 startRename: () => self.setState({ renaming: c.id }),
 addNote: () => newNoteIn(c.id),
 askDelete: () => self.deleteColl(c),
+archive: () => WD.archiveNow('noteCollection', c.id, () => { const cur = WD.load().notes.find((n) => n.id === self.state.selId); if (!cur) self.setState({ selId: '' }); self.forceUpdate(); }),
 showHint: open && rows.length === 0 && !ql,
 hint: 'This collection is empty. Drag a note here, or add one with +.',
 boxStyle: boxStyle(c.id), dragOver: groupOver(c.id), drop: groupDrop(c.id)
@@ -548,7 +550,7 @@ isColl: false, groupLabel: 'Unsorted', name: 'Unsorted', count: notes.filter((n)
 chev: '', toggleLabel: '', toggle: () => {},
 renaming: false, notRenaming: true, yes: true,
 nameStyle: nameBase + 'font-size: 12px; font-weight: 600; letter-spacing: 0.96px; text-transform: uppercase; color: ' + t.muted + '; padding-left: 6px;',
-onRename: () => {}, renameKey: () => {}, endRename: () => {}, startRename: () => {}, addNote: () => {}, askDelete: () => {},
+onRename: () => {}, renameKey: () => {}, endRename: () => {}, startRename: () => {}, addNote: () => {}, askDelete: () => {}, archive: () => {},
 showHint: loose.length === 0 && !ql && notes.length > 0, hint: 'Nothing here. Drop a note to take it out of a collection.',
 boxStyle: boxStyle(''), dragOver: groupOver(''), drop: groupDrop('')
 });

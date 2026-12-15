@@ -1981,7 +1981,7 @@
       var open = !self.collClosed[c.id], inside = inColl['~' + c.id];
       h += '<div class="cv-bd-group" data-drop="' + esc(c.id) + '"><div class="cv-r cv-collhead"><button class="cv-x" data-act="togglecoll" data-id="' + esc(c.id) + '" aria-expanded="' + open + '" title="' + (open ? 'Collapse ' : 'Expand ') + esc(c.name) + '" aria-label="' + (open ? 'Collapse ' : 'Expand ') + 'collection ' + esc(c.name) + '">' + ic(open ? 'folderopen' : 'folder', 17) + '</button>' +
         (editing('coll', c.id) ? nameBox('coll', c.id, c.name, 'Collection name')
-          : '<button class="cv-mi" data-act="renamecoll" data-id="' + esc(c.id) + '" title="Click to rename"><span class="cv-grow">' + esc(c.name) + '</span><span class="cv-key">' + inside.length + '</span></button>' + iconButton('delcoll', 'x', 'Delete collection ' + c.name, c.id)) + '</div>';
+          : '<button class="cv-mi" data-act="renamecoll" data-id="' + esc(c.id) + '" title="Click to rename"><span class="cv-grow">' + esc(c.name) + '</span><span class="cv-key">' + inside.length + '</span></button>' + (a.archiveCollection ? iconButton('archcoll', 'archive', 'Archive collection ' + c.name, c.id) : '') + iconButton('delcoll', 'x', 'Delete collection ' + c.name, c.id)) + '</div>';
       if (open) { inside.forEach(function (b) { h += boardRow(b, true); }); if (!inside.length) h += '<p class="cv-muted cv-indent">Empty. Drag a board here.</p>'; }
       h += '</div>';
     });
@@ -2690,6 +2690,7 @@
           if (open && open.current) self.startRename('board', id); else { if (api.switchBoard) api.switchBoard(id); self.boardChosen(); }
           break;
         }
+        case 'archcoll': { if (self.api && self.api.archiveCollection) self.api.archiveCollection(id); break; }
         case 'archboard': { if (self.api && self.api.archiveBoard) self.api.archiveBoard(id); break; }
         case 'delboard': { var db = (api.boards || []).filter(function (x) { return x.id === id; })[0]; self.ask('Delete this board?', (db && db.name) || 'Untitled', function () { if (self.api && self.api.deleteBoard) self.api.deleteBoard(id); }); break; }
         case 'newboard': if (api.newBoard) api.newBoard(); self.boardChosen(); break;

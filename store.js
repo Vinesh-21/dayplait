@@ -298,8 +298,8 @@
   }
   /* ---------- Archive: items taken out of view but kept (specs/009-archive) ----------
      An archived item is moved, whole, into d.archive, so no page has to learn to skip it. Restore puts it back. */
-  var ARCHIVE_KINDS = { task: 'tasks', plan: 'plan', doubt: 'doubts', note: 'notes', board: 'boards' };
-  var ARCHIVE_GROUPS = [['task', 'Tasks'], ['plan', 'Plan entries'], ['doubt', 'Doubts'], ['note', 'Notes'], ['board', 'Boards'], ['reminder', 'Reminders']];
+  var ARCHIVE_KINDS = { task: 'tasks', plan: 'plan', doubt: 'doubts', note: 'notes', board: 'boards', noteCollection: 'collections', boardCollection: 'boardCollections' };
+  var ARCHIVE_GROUPS = [['task', 'Tasks'], ['plan', 'Plan entries'], ['doubt', 'Doubts'], ['note', 'Notes'], ['noteCollection', 'Note collections'], ['board', 'Boards'], ['boardCollection', 'Board collections'], ['reminder', 'Reminders']];
   function cleanArchive(d) {
     var seen = {};
     d.archive = objs(d.archive).filter(function (a) {
@@ -314,7 +314,7 @@
   }
   function archiveTitle(a) {
     var i = a.item || {};
-    var t = a.kind === 'task' ? (i.id ? i.id + ' ' : '') + (i.title || '') : a.kind === 'doubt' ? i.text : a.kind === 'board' ? i.name : a.kind === 'note' ? i.title : i.title || i.text || i.name;
+    var t = a.kind === 'task' ? (i.id ? i.id + ' ' : '') + (i.title || '') : a.kind === 'doubt' ? i.text : a.kind === 'board' || a.kind === 'noteCollection' || a.kind === 'boardCollection' ? i.name : a.kind === 'note' ? i.title : i.title || i.text || i.name;
     return String(t || '').trim() || 'Untitled';
   }
   /* what is archived together with a note: every page inside it */
@@ -329,14 +329,19 @@
     cleanArchive(d);
     var item = d[list].filter(function (x) { return x.id === id; })[0];
     if (!item) return { ok: false, count: 0 };
-    var ids = kind === 'note' ? noteBranch(d, id) : [id], group = ids.length > 1 ? uid('g') : '', now = new Date().toISOString();
-    ids.forEach(function (x) {
-      var at = -1; d[list].forEach(function (y, i) { if (y.id === x) at = i; });
+    /* what goes: the item; a note's sub pages; a collection and everything in it, together */
+    var parts = [{ kind: kind, id: id }];
+    if (kind === 'note') parts = noteBranch(d, id).map(function (x) { return { kind: 'note', id: x }; });
+    if (kind === 'noteCollection') d.notes.forEach(function (n) { if (n.collection === id) parts.push({ kind: 'note', id: n.id }); });
+    if (kind === 'boardCollection') d.boards.forEach(function (b) { if (b.collection === id) parts.push({ kind: 'board', id: b.id }); });
+    var group = parts.length > 1 ? uid('g') : '', now = new Date().toISOString(), moved = 0;
+    parts.forEach(function (x) {
+      var l = ARCHIVE_KINDS[x.kind], at = -1; d[l].forEach(function (y, i) { if (y.id === x.id) at = i; });
       if (at < 0) return;
-      d.archive.push({ id: uid('a'), kind: kind, item: clone(d[list][at]), archivedAt: now, archivedBy: by === 'auto' || by === 'agent' ? by : 'user', group: group });
-      d[list].splice(at, 1);
+      d.archive.push({ id: uid('a'), kind: x.kind, item: clone(d[l][at]), archivedAt: now, archivedBy: by === 'auto' || by === 'agent' ? by : 'user', group: group });
+      d[l].splice(at, 1); moved++;
     });
-    return { ok: true, count: ids.length, group: group };
+    return { ok: true, count: moved, group: group };
   }
   /* put an archived item (and what went with it) back; returns what the person should be told ('' if nothing), or null if it is not archived */
   function unarchiveItem(d, id) {
@@ -344,13 +349,15 @@
     var first = d.archive.filter(function (a) { return a.id === id; })[0];
     if (!first) return null;
     var batch = first.group ? d.archive.filter(function (a) { return a.group === first.group; }) : [first], told = [];
+    /* a collection goes back before what was in it */
+    batch = batch.filter(function (a) { return a.kind === 'noteCollection' || a.kind === 'boardCollection'; }).concat(batch.filter(function (a) { return a.kind !== 'noteCollection' && a.kind !== 'boardCollection'; }));
     var restored = {};
     batch.forEach(function (a) { restored[a.item.id] = 1; });
     batch.forEach(function (a) {
       var list = d[ARCHIVE_KINDS[a.kind]], item = clone(a.item);
       if (!list) return;
       if (list.some(function (x) { return x.id === item.id; })) {
-        item.id = a.kind === 'task' ? 'TASK-' + nextTaskNumber(d) : uid(a.kind === 'board' ? 'b' : a.kind === 'plan' ? 'p' : a.kind === 'note' ? 'n' : 'q');
+        item.id = a.kind === 'task' ? 'TASK-' + nextTaskNumber(d) : uid(a.kind === 'board' || a.kind === 'boardCollection' ? 'b' : a.kind === 'plan' ? 'p' : a.kind === 'note' ? 'n' : a.kind === 'noteCollection' ? 'c' : 'q');
         told.push('its id was taken, so it has a new one (' + item.id + ')');
       }
       if (a.kind === 'note') {
@@ -362,6 +369,12 @@
     });
     d.archive = d.archive.filter(function (a) { return batch.indexOf(a) < 0; });
     return told.length ? 'Restored. ' + told.filter(function (x, i) { return told.indexOf(x) === i; }).join('; ') + '.' : '';
+  }
+  /* delete an archived item for good; returns the entry (so the caller can offer Undo), or null */
+  function purgeArchived(d, id) {
+    cleanArchive(d);
+    var at = -1; d.archive.forEach(function (a, i) { if (a.id === id) at = i; });
+    return at < 0 ? null : d.archive.splice(at, 1)[0];
   }
   /* what is archived, by type; `query` keeps only items whose words are in the title or the text */
   function archivedItems(d, query) {
@@ -378,6 +391,8 @@
       return { kind: g[0], label: g[1], items: items };
     }).filter(function (g) { return g.items.length; });
   }
+  /* how to write a task id where the task may be archived: the id, with "(archived)" after it when so */
+  function taskRef(d, id) { return id && !objs(d && d.tasks).some(function (t) { return t.id === id; }) && archivedTask(d, id) ? id + ' (archived)' : id; }
   /* the archived task with this id, if any: lets a page say "archived" where it names a task that is not active */
   function archivedTask(d, id) {
     return objs(d && d.archive).filter(function (a) { return a.kind === 'task' && a.item && a.item.id === id; })[0] || null;
@@ -1730,7 +1745,7 @@
     save();
     var again = function () { if (after) after(); };
     again();
-    toast(r.count > 1 ? 'Archived ' + r.count + ' pages. Find them in Archive.' : 'Archived. Find it in Archive.', { label: 'Undo', run: function () {
+    toast(r.count > 1 ? 'Archived ' + r.count + ' items together. Find them in Archive.' : 'Archived. Find it in Archive.', { label: 'Undo', run: function () {
       var d2 = load(); if (entry) unarchiveItem(d2, entry.id); save(); again();
     } });
     return true;
@@ -1768,7 +1783,7 @@
     setFocus: setFocus, takeFocus: takeFocus, navCollapsed: navCollapsed, setNavCollapsed: setNavCollapsed, people: people, setTaskStatus: setTaskStatus, logStatus: logStatus, lastAsk: lastAsk, carriedFrom: carriedFrom, keepAnswerAsNote: keepAnswerAsNote, keepAnswerInLog: keepAnswerInLog, removeTask: removeTask, weekStats: weekStats,
     migrate: migrate,
     doubtStale: doubtStale, doubtBucket: doubtBucket, nudgeText: nudgeText,
-    trashItem: trashItem, restoreItem: restoreItem, archive: archiveItem, archiveNow: archiveNow, unarchive: unarchiveItem, archivedItems: archivedItems, archivedTask: archivedTask, purgeTrash: purgeTrash, taskRefs: taskRefs, agentCollection: agentCollection,
+    trashItem: trashItem, restoreItem: restoreItem, archive: archiveItem, archiveNow: archiveNow, unarchive: unarchiveItem, archivedItems: archivedItems, archivedTask: archivedTask, taskRef: taskRef, purgeArchived: purgeArchived, purgeTrash: purgeTrash, taskRefs: taskRefs, agentCollection: agentCollection,
     isBackup: isBackup, images: images, confirm: confirmDialog, flush: flush, status: status, recover: recover, snapshot: snapshot, noteEditorReady: noteEditorReady, collectionUse: collectionUse, deleteCollection: deleteCollection, pref: pref, setPref: setPref, olderTasks: olderTasks, noteText: noteText, noteVars: noteVars, openLink: openLink, segs: segs, standup: standup, standupParts: standupParts,
     exportMarkdown: exportMarkdown, exportMarkdownFile: exportMarkdownFile, download: download, taskDates: taskDates, TAG_BG: TAG_BG, askReason: askReason, libs: libs, toast: toast, reloadFromStorage: reloadFromStorage, resetAll: resetAll, copyText: copyText, captureVals: captureVals, replaceAll: replaceAll,
     exportNotesToFolder: function () {

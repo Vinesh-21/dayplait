@@ -251,7 +251,7 @@ else if (task) { pillLabel = WD.STATUS_LABEL[task.status]; pillBg = WD.PILL[task
 return {
 title: p.title,
 done: p.done,
-tag: (p.task || p.reason || '') + (task && WD.taskDates(task).text ? ' · ' + WD.taskDates(task).text + (WD.taskDates(task).label ? ' (' + WD.taskDates(task).label.toLowerCase() + ')' : '') : '') + (p.carried && WD.carriedFrom(d.plan, p) ? ' · from ' + WD.fmtDay(WD.carriedFrom(d.plan, p)) : ''),
+tag: (WD.taskRef(d, p.task) || p.reason || '') + (task && WD.taskDates(task).text ? ' · ' + WD.taskDates(task).text + (WD.taskDates(task).label ? ' (' + WD.taskDates(task).label.toLowerCase() + ')' : '') : '') + (p.carried && WD.carriedFrom(d.plan, p) ? ' · from ' + WD.fmtDay(WD.carriedFrom(d.plan, p)) : ''),
 pillLabel,
 pillBg,
 titleStyle: p.done ? 'color: ' + t.muted + '; text-decoration: line-through;' : 'font-weight: 500;',

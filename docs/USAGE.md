@@ -203,6 +203,14 @@ A card also shows its date and whether it is **overdue**, how many subtasks are 
 | **Open in library** | Shows the note on [Notes](#notes). |
 | **Delete** | Removes the note after asking. |
 
+## Archive
+
+Archive sets things aside without deleting them. Use **Archive** on a task, a plan entry, a doubt, a note, a board, or a collection of notes or boards. It leaves its page, and a message offers **Undo**.
+
+The **Archive** page (in the sidebar) lists what you have set aside, grouped by type. Type in the search box to find something. **Restore** puts it back where it was; if its collection or parent page is gone, it goes to the top level or Unsorted and you are told. **Delete permanently** asks first, and offers Undo.
+
+A note is archived with the pages inside it, and a collection with the notes or boards in it. Restoring any one of them brings the whole group back.
+
 ## Doubts
 
 **Use case:** questions you are waiting on, so none is forgotten and you know whom to chase.

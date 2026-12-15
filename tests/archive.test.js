@@ -117,3 +117,82 @@ test('every page shows the Archive in the sidebar, and the page exists', () => {
   const { WD } = open({});
   assert.ok(WD.nav('Archive.dc.html', WD.theme(false)).some((n) => n.href === 'Archive.dc.html' && n.label === 'Archive'));
 });
+
+test('an archived task is named "(archived)" where it is still referred to', () => {
+  const { WD, d } = open({ tasks: [task(101), task(102)] });
+  WD.archive(d, 'task', 'TASK-101');
+  assert.equal(WD.taskRef(d, 'TASK-101'), 'TASK-101 (archived)');
+  assert.equal(WD.taskRef(d, 'TASK-102'), 'TASK-102');
+  assert.equal(WD.taskRef(d, 'TASK-999'), 'TASK-999');
+  assert.equal(WD.taskRef(d, ''), '');
+});
+
+test('an archived item can be deleted for good, and the entry given back for Undo', () => {
+  const { WD, d } = open({ doubts: [doubt('q1')] });
+  WD.archive(d, 'doubt', 'q1');
+  const entry = WD.purgeArchived(d, d.archive[0].id);
+  assert.equal(entry.item.id, 'q1');
+  assert.equal(d.archive.length, 0);
+  assert.equal(WD.purgeArchived(d, 'nope'), null);
+  d.archive.push(entry);
+  assert.equal(WD.unarchive(d, entry.id), '');
+  assert.equal(d.doubts.length, 1);
+});
+
+test('reminders are reserved: they are listed and kept when present', () => {
+  const { WD, d } = open({ archive: [{ id: 'a1', kind: 'reminder', item: { id: 'r1', title: 'Call Ravi' }, archivedAt: '2026-01-01T00:00:00.000Z' }] });
+  assert.equal(d.archive.length, 1);
+  const g = WD.archivedItems(d);
+  assert.equal(g[0].label, 'Reminders');
+  assert.equal(g[0].items[0].title, 'Call Ravi');
+});
+
+test('searching 1,000 archived items is fast', () => {
+  const notes = Array.from({ length: 1000 }, (_, i) => note('n' + i, { title: 'Note ' + i, body: 'body text ' + i }));
+  const { WD, d } = open({ notes });
+  notes.forEach((n) => WD.archive(d, 'note', n.id));
+  const t0 = Date.now();
+  assert.equal(WD.archivedItems(d, 'body text 999')[0].items.length, 1);
+  assert.ok(Date.now() - t0 < 1000);
+});
+
+test('an item archived by auto or an assistant is recorded and restores like any other', () => {
+  const { WD, d } = open({ tasks: [task(101, { status: 'done' })] });
+  WD.archive(d, 'task', 'TASK-101', 'auto');
+  assert.equal(d.archive[0].archivedBy, 'auto');
+  WD.unarchive(d, d.archive[0].id);
+  assert.equal(d.tasks[0].status, 'done');
+});
+
+test('a collection is archived with what is in it and comes back with it', () => {
+  const { WD, d } = open({ collections: [{ id: 'c1', name: 'Work' }, { id: 'c2', name: 'Home' }], notes: [note('n1', { collection: 'c1' }), note('n2', { collection: 'c1' }), note('n3', { collection: 'c2' })] });
+  const r = WD.archive(d, 'noteCollection', 'c1');
+  assert.equal(r.count, 3);
+  assert.deepEqual(plain(d.collections.map((c) => c.id)), ['c2']);
+  assert.deepEqual(plain(d.notes.map((n) => n.id)), ['n3']);
+  const g = WD.archivedItems(d);
+  assert.deepEqual(plain(g.map((x) => x.kind)), ['note', 'noteCollection']);
+  WD.unarchive(d, d.archive.find((a) => a.kind === 'noteCollection').id);
+  assert.deepEqual(plain(d.collections.map((c) => c.id).sort()), ['c1', 'c2']);
+  assert.equal(d.notes.find((n) => n.id === 'n1').collection, 'c1');
+  assert.equal(d.archive.length, 0);
+});
+
+test('an item archived earlier on its own is not pulled back with its collection', () => {
+  const { WD, d } = open({ boardCollections: [{ id: 'c1', name: 'Sprint' }], boards: [board('b1', { collection: 'c1' }), board('b2', { collection: 'c1' })] });
+  WD.archive(d, 'board', 'b1');
+  WD.archive(d, 'boardCollection', 'c1');
+  WD.unarchive(d, d.archive.find((a) => a.kind === 'boardCollection').id);
+  assert.deepEqual(plain(d.boards.map((b) => b.id)), ['b2']);
+  assert.equal(d.archive.length, 1);
+  assert.equal(WD.unarchive(d, d.archive[0].id), '');
+  assert.equal(d.boards.find((b) => b.id === 'b1').collection, 'c1');
+});
+
+test('restoring one item of an archived collection brings back the whole group', () => {
+  const { WD, d } = open({ collections: [{ id: 'c1', name: 'Work' }], notes: [note('n1', { collection: 'c1' })] });
+  WD.archive(d, 'noteCollection', 'c1');
+  WD.unarchive(d, d.archive.find((a) => a.kind === 'note').id);
+  assert.equal(d.collections.length, 1);
+  assert.equal(d.notes[0].collection, 'c1');
+});

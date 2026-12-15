@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Added
+- **Archive.** Set aside tasks, plan entries, doubts, notes, boards and the collections of notes and boards without deleting them. They leave their pages and go to a new **Archive** page, grouped by type, where you can search them, restore them, or delete them for good. Archiving a note takes its sub pages with it, and archiving a collection takes what is in it; restoring one brings the group back together. Items that refer to an archived task show "(archived)" beside its number. Archived items are kept in backups.
+
+### Fixed
+- Doubts: answering or reopening a doubt now shows the saved answer instead of an empty box.
+- Canvas: pinch and two-finger zoom is handled in more cases (not yet checked on a Windows trackpad).
+- Notes and Canvas: collections stay open or closed after the app is restarted.
+- Canvas: coming back to the page opens the board you last had open.
+- Notes: a sub page's title shows in its parent page after it is named or renamed.
+- Canvas: a board change arriving while an item is being dragged no longer puts the item back (the cause is a best guess and was not reproduced).
+
 ## 0.6.0 - 2026-12-10
 
 The first stable release since 0.5.1. It brings together everything from the two 0.6.0 betas (listed below) and adds the Action Priority Matrix and workspace polish. **Back up your data folder before updating**: newer data fields are added when you open the app, so go back to 0.5.1 only from that backup.
