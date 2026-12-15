@@ -8,6 +8,12 @@
 
 **Input**: User description: "Archive (feature): Anything in Dayplait can be archived: tasks, day plan entries, doubts, notes, canvases (boards), their collections, and fired reminders. Archived items leave the active view but are not deleted. They go to an Archive page, grouped by type, where they can be searched and restored. A later option could auto-archive completed tasks after a set number of days."
 
+## Clarifications
+
+### Session 2026-12-15
+
+- Q: When a task is archived, what happens to its day plan entries and doubts? → A: They stay where they are and show the task as "archived"; nothing cascades.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Archive an item and keep it safe (Priority: P1)
@@ -22,7 +28,7 @@ A person tidies their workspace by archiving a task, plan entry, doubt, note, bo
 
 1. **Given** an active item of any supported type, **When** the person archives it, **Then** it no longer appears in its normal view or counts.
 2. **Given** an archived item, **When** the app is closed and reopened, **Then** it is still archived and nothing is lost.
-3. **Given** an item that links to or from other items, **When** it is archived, **Then** those other items are not broken or removed.
+3. **Given** an item that links to or from other items (for example a task with plan entries and doubts), **When** it is archived, **Then** those other items stay where they are, are not removed, and show the archived item as "archived".
 
 ---
 
@@ -111,7 +117,7 @@ A person may choose to have completed tasks archived automatically after a set n
 
 - **FR-001**: The person MUST be able to archive tasks, day plan entries, doubts, notes, boards, collections and fired reminders.
 - **FR-002**: Archived items MUST leave the active views, counts and summaries.
-- **FR-003**: Archiving MUST NOT delete or alter an item's content.
+- **FR-003**: Archiving MUST NOT delete or alter an item's content, and MUST NOT archive other items that refer to it (except a collection's contents and a note's sub pages, FR-009). Items that refer to an archived item MUST show it as "archived".
 - **FR-004**: An Archive page MUST list archived items grouped by type with counts.
 - **FR-005**: Each archived item MUST show a recognisable title and the date it was archived.
 - **FR-006**: The person MUST be able to restore any archived item to the active view.
