@@ -64,6 +64,8 @@ store.js                      # the setting, the rule applied to every field, wa
 *.dc.html                     # technical fields marked; Settings gets the switch
 note-editor/schema.mjs        # inline code marked as not checked
 note-editor/blocks.mjs        # code block (already off)
+note-editor/index.mjs         # marks the editing area as prose, re-applies when a note opens
+agent/coverage.json           # "Spell check" usage guide entry (screen-only feature)
 canvas-editor.js              # canvas text box checked; code and diagram boxes not
 tests/spellcheck.test.js      # new
 CHANGELOG.md docs/USAGE.md

@@ -37,7 +37,7 @@ description: "Task list for the Spell check feature"
 
 **Independent Test**: type a misspelled word in a note: the editing area says check; in a code block and inline code it does not.
 
-- [ ] T006 [P] [US1] Test: the note editing area is checked, code blocks are not, inline code is not (`tests/spellcheck.test.js`, using the editor's output)
+- [ ] T006 [P] [US1] Test: the note editing area is checked, code blocks are not, inline code is not (`tests/spellcheck.test.js`, using the editor's output); also assert the notes block menu handler still returns early on Shift + right-click, so the system menu with suggestions shows
 - [ ] T007 [US1] Give the inline code element `spellcheck="false"` through the code mark in `note-editor/schema.mjs` (research R6); keep the code block setting in `note-editor/blocks.mjs`
 - [ ] T008 [US1] Make sure the notes editing area gets the rule: `note-editor/index.mjs` marks its root as prose and re-applies when a note is opened; the note title box in `Notes.dc.html` is prose, the filter notes box and collection name boxes are technical
 - [ ] T009 [US1] Document the Shift + right-click tip (research R3, `contracts/settings-control.md`): add it to `docs/USAGE.md` under Notes; do not change the block menu in `note-editor/index.mjs`
@@ -92,7 +92,7 @@ description: "Task list for the Spell check feature"
 
 - Phase 1, then Phase 2 (blocks everything).
 - US1 (notes) and US2 (doubts) are P1 and independent of each other. US3 and US4 are P2 and independent. US5 is reserved.
-- Phase 8 needs Phase 2. T017 belongs in the first release: a field is prose unless marked, so the shared quick capture and search boxes must be marked before anything ships.
+- Phase 8 needs Phase 2. A field is prose unless marked, so nothing ships until every technical field is marked. T017 (shared boxes) is part of the build milestone; T011, T013, T015 (technical fields on Doubts, Task, Canvas) and T020 (the guard test) must also be done before release.
 - Polish last. T025 needs a Mac and a Windows machine and cannot be done in this cloud session.
 
 ## Parallel examples
@@ -102,6 +102,6 @@ description: "Task list for the Spell check feature"
 
 ## Implementation strategy
 
-1. MVP: Phases 1 to 3 plus T017 and T018: the setting, notes marked correctly with code skipped, and the shared boxes marked so no search or name box is checked.
+1. Build milestone (not a release): Phases 1 to 3 plus T017 and T018: the setting, notes marked correctly with code skipped, and the shared boxes marked. Do not ship yet: technical fields on Doubts, Task and Canvas would still be checked.
 2. Add doubts (US2), then tasks (US3), then canvas (US4).
-3. Finish with the tests that guard new fields (T020), docs, and the desktop check (T025).
+3. Release gate: T011, T013, T015 and T020 done, then docs and the desktop check (T025). Ship only after these.
