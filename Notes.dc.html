@@ -123,6 +123,7 @@ a{color:inherit;text-decoration:none}
 </sc-for>
 </nav>
 <sc-if value="{{hasNote}}" hint-placeholder-val="{{ true }}">
+<button type="button" class="ghost" onClick="{{archiveNote}}" style="height: 34px; padding: 0 12px; border-radius: 8px; font-size: 14px; font-weight: 500; color: {{t.ink}}">Archive</button>
 <button type="button" class="ghost" onClick="{{removeNote}}" style="height: 34px; padding: 0 12px; border-radius: 8px; font-size: 14px; font-weight: 500; color: {{t.ink}}">Delete</button>
 </sc-if>
 </div>
@@ -641,6 +642,7 @@ noteId: (this.noteId = cur ? cur.id : ''),
 noteVars: WD.noteVars(t),
 locked: this.state.locked,
 onTitle: (e) => { if (!cur) return; cur.title = e.target.value; touch(); self.commit(); },
+archiveNote: () => { if (!cur) return; const id = cur.id; WD.archiveNow('note', id, () => { self.setState({ selId: '' }); }); },
 removeNote: () => {
 if (!cur || !T) return;
 const id = cur.id;

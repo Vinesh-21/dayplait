@@ -132,7 +132,7 @@
     list.forEach(function (x) { x.id = str(x.id); if (!x.id || seen['~' + x.id]) x.id = make(); seen['~' + x.id] = 1; });
   }
   function taskNumber(id) { var m = /^TASK-(\d{1,9})$/.exec(id); return m ? +m[1] : 0; }
-  function maxTaskNumber(d) { return d.tasks.reduce(function (m, x) { return Math.max(m, taskNumber(x.id)); }, Math.max(100, +d.taskSeq || 0)); }
+  function maxTaskNumber(d) { var m = d.tasks.reduce(function (m, x) { return Math.max(m, taskNumber(x.id)); }, Math.max(100, +d.taskSeq || 0)); objs(d.archive).forEach(function (a) { if (a.kind === 'task' && isObj(a.item)) m = Math.max(m, taskNumber(a.item.id)); }); return m; }
 
   /* true for something that is recognisably Dayplait data */
   function isBackup(o) {
@@ -296,6 +296,93 @@
     d.trash = d.trash.filter(function (t) { return Date.parse(t.deletedAt) >= limit; });
     return before - d.trash.length;
   }
+  /* ---------- Archive: items taken out of view but kept (specs/009-archive) ----------
+     An archived item is moved, whole, into d.archive, so no page has to learn to skip it. Restore puts it back. */
+  var ARCHIVE_KINDS = { task: 'tasks', plan: 'plan', doubt: 'doubts', note: 'notes', board: 'boards' };
+  var ARCHIVE_GROUPS = [['task', 'Tasks'], ['plan', 'Plan entries'], ['doubt', 'Doubts'], ['note', 'Notes'], ['board', 'Boards'], ['reminder', 'Reminders']];
+  function cleanArchive(d) {
+    var seen = {};
+    d.archive = objs(d.archive).filter(function (a) {
+      a.id = str(a.id);
+      var known = ARCHIVE_KINDS[a.kind] || a.kind === 'reminder';
+      if (!a.id || seen[a.id] || !known || !isObj(a.item) || typeof a.archivedAt !== 'string' || isNaN(Date.parse(a.archivedAt))) return false;
+      seen[a.id] = 1;
+      a.archivedBy = a.archivedBy === 'auto' || a.archivedBy === 'agent' ? a.archivedBy : 'user';
+      a.group = str(a.group);
+      return true;
+    });
+  }
+  function archiveTitle(a) {
+    var i = a.item || {};
+    var t = a.kind === 'task' ? (i.id ? i.id + ' ' : '') + (i.title || '') : a.kind === 'doubt' ? i.text : a.kind === 'board' ? i.name : a.kind === 'note' ? i.title : i.title || i.text || i.name;
+    return String(t || '').trim() || 'Untitled';
+  }
+  /* what is archived together with a note: every page inside it */
+  function noteBranch(d, id) {
+    var out = [id], i = 0;
+    while (i < out.length) { d.notes.forEach(function (n) { if (n.parent === out[i] && out.indexOf(n.id) < 0) out.push(n.id); }); i++; }
+    return out;
+  }
+  function archiveItem(d, kind, id, by) {
+    var list = ARCHIVE_KINDS[kind];
+    if (!list) throw new Error('This cannot be archived.');
+    cleanArchive(d);
+    var item = d[list].filter(function (x) { return x.id === id; })[0];
+    if (!item) return { ok: false, count: 0 };
+    var ids = kind === 'note' ? noteBranch(d, id) : [id], group = ids.length > 1 ? uid('g') : '', now = new Date().toISOString();
+    ids.forEach(function (x) {
+      var at = -1; d[list].forEach(function (y, i) { if (y.id === x) at = i; });
+      if (at < 0) return;
+      d.archive.push({ id: uid('a'), kind: kind, item: clone(d[list][at]), archivedAt: now, archivedBy: by === 'auto' || by === 'agent' ? by : 'user', group: group });
+      d[list].splice(at, 1);
+    });
+    return { ok: true, count: ids.length, group: group };
+  }
+  /* put an archived item (and what went with it) back; returns what the person should be told ('' if nothing), or null if it is not archived */
+  function unarchiveItem(d, id) {
+    cleanArchive(d);
+    var first = d.archive.filter(function (a) { return a.id === id; })[0];
+    if (!first) return null;
+    var batch = first.group ? d.archive.filter(function (a) { return a.group === first.group; }) : [first], told = [];
+    var restored = {};
+    batch.forEach(function (a) { restored[a.item.id] = 1; });
+    batch.forEach(function (a) {
+      var list = d[ARCHIVE_KINDS[a.kind]], item = clone(a.item);
+      if (!list) return;
+      if (list.some(function (x) { return x.id === item.id; })) {
+        item.id = a.kind === 'task' ? 'TASK-' + nextTaskNumber(d) : uid(a.kind === 'board' ? 'b' : a.kind === 'plan' ? 'p' : a.kind === 'note' ? 'n' : 'q');
+        told.push('its id was taken, so it has a new one (' + item.id + ')');
+      }
+      if (a.kind === 'note') {
+        if (item.parent && !restored[item.parent] && !d.notes.some(function (n) { return n.id === item.parent; })) { item.parent = ''; told.push('the page it was inside is gone, so it is now a main page'); }
+        if (item.collection && !d.collections.some(function (c) { return c.id === item.collection; })) { item.collection = ''; told.push('its collection is gone, so it is in Unsorted'); }
+      }
+      if (a.kind === 'board' && item.collection && !d.boardCollections.some(function (c) { return c.id === item.collection; })) { item.collection = ''; told.push('its collection is gone, so it is outside any collection'); }
+      list.push(item);
+    });
+    d.archive = d.archive.filter(function (a) { return batch.indexOf(a) < 0; });
+    return told.length ? 'Restored. ' + told.filter(function (x, i) { return told.indexOf(x) === i; }).join('; ') + '.' : '';
+  }
+  /* what is archived, by type; `query` keeps only items whose words are in the title or the text */
+  function archivedItems(d, query) {
+    cleanArchive(d);
+    var q = String(query || '').trim().toLowerCase();
+    return ARCHIVE_GROUPS.map(function (g) {
+      var items = d.archive.filter(function (a) {
+        if (a.kind !== g[0]) return false;
+        if (!q) return true;
+        var i = a.item;
+        return (archiveTitle(a) + ' ' + String(i.body || '') + ' ' + String(i.text || '') + ' ' + String(i.answer || '')).toLowerCase().indexOf(q) >= 0;
+      }).sort(function (a, b) { return Date.parse(b.archivedAt) - Date.parse(a.archivedAt); })
+        .map(function (a) { return { id: a.id, kind: a.kind, title: archiveTitle(a), archivedAt: a.archivedAt, archivedBy: a.archivedBy, group: a.group }; });
+      return { kind: g[0], label: g[1], items: items };
+    }).filter(function (g) { return g.items.length; });
+  }
+  /* the archived task with this id, if any: lets a page say "archived" where it names a task that is not active */
+  function archivedTask(d, id) {
+    return objs(d && d.archive).filter(function (a) { return a.kind === 'task' && a.item && a.item.id === id; })[0] || null;
+  }
+
   /* the collection that holds diagrams an agent draws; its id never changes, so it is made once */
   var AGENT_COLLECTION = 'agent-diagrams';
   function agentCollection(d) {
@@ -376,6 +463,7 @@
     repair(d);
     d.boards.forEach(function (b) { if (typeof b.collection !== 'string') b.collection = ''; if (typeof b.task !== 'string') b.task = ''; b.origin = b.origin === 'agent' ? 'agent' : ''; });
     cleanTrash(d);
+    cleanArchive(d);
     splitCollections(d);
     var cids = {}, bids = {};
     d.collections = d.collections.filter(function (c) { if (c.id) cids[c.id] = 1; return c.id; });
@@ -856,6 +944,7 @@
     notes: 'M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5',
     canvas: 'M5.5 4h4A1.5 1.5 0 0111 5.5v4A1.5 1.5 0 019.5 11h-4A1.5 1.5 0 014 9.5v-4A1.5 1.5 0 015.5 4zM16.5 13a3.5 3.5 0 100 7 3.5 3.5 0 000-7zM5 19l5-5',
     review: 'M5 19V9M12 19V5M19 19v-7',
+    archive: 'M4 5h16v4H4zM6 9v10h12V9M10 13h4',
     assistant: 'M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM6 11a6 6 0 0012 0M12 17v4M9 21h6',
     moon: 'M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z',
     settings: 'M12 9a3 3 0 100 6 3 3 0 000-6zM19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 01-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 010-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 014 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 010 4h-.1a1.7 1.7 0 00-1.5 1z'
@@ -870,6 +959,7 @@
       ['Canvas.dc.html', 'Canvas', ICONS.canvas],
       ['Assistant.dc.html', 'Assistant', ICONS.assistant],
       ['Day.dc.html', 'Review', ICONS.review],
+      ['Archive.dc.html', 'Archive', ICONS.archive],
       ['Settings.dc.html', 'Settings', ICONS.settings]
     ];
     return items.map(function (i) {
@@ -1479,9 +1569,9 @@
     /* the names used anywhere in the data */
     names: function (d) {
       var seen = {};
-      var trashed = objs(d && d.trash).filter(function (t) { return t.kind === 'board' && isObj(t.item); }).map(function (t) { return t.item; });
+      var trashed = objs(d && d.trash).filter(function (t) { return t.kind === 'board' && isObj(t.item); }).map(function (t) { return t.item; }).concat(objs(d && d.archive).filter(function (t) { return t.kind === 'board' && isObj(t.item); }).map(function (t) { return t.item; }));
       objs(d && d.boards).concat(objs(d && d.templates), trashed).forEach(function (b) { objs(b.els).forEach(function (e) { if (e.type === 'image' && IMG_NAME.test(e.asset)) seen[e.asset] = 1; }); });
-      objs(d && d.notes).forEach(function (n) {
+      objs(d && d.notes).concat(objs(d && d.archive).filter(function (t) { return t.kind === 'note' && isObj(t.item); }).map(function (t) { return t.item; })).forEach(function (n) {
         String(n.body || '').replace(/\]\(Images\/([a-f0-9]{32,64}\.(?:png|jpg|gif|webp|svg|bmp))/g, function (all, name) { seen[name] = 1; return all; });
       });
       return Object.keys(seen);
@@ -1632,6 +1722,19 @@
       document.body.appendChild(t); setTimeout(function () { if (t.parentNode) t.remove(); }, action ? 10000 : 4000);
     } catch (e) {}
   }
+  /* archive from a page: moves the item, saves, and offers Undo. `after` redraws the page. */
+  function archiveNow(kind, id, after) {
+    var d = load(), r = archiveItem(d, kind, id);
+    if (!r.ok) return false;
+    var entry = d.archive.filter(function (a) { return a.kind === kind && a.item && a.item.id === id; }).pop();
+    save();
+    var again = function () { if (after) after(); };
+    again();
+    toast(r.count > 1 ? 'Archived ' + r.count + ' pages. Find them in Archive.' : 'Archived. Find it in Archive.', { label: 'Undo', run: function () {
+      var d2 = load(); if (entry) unarchiveItem(d2, entry.id); save(); again();
+    } });
+    return true;
+  }
   function hasFiles(e) { return !!(e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0); }
   /* a web address dropped anywhere but into something being typed in would open it in place of the app */
   function strayAddress(e) {
@@ -1665,7 +1768,7 @@
     setFocus: setFocus, takeFocus: takeFocus, navCollapsed: navCollapsed, setNavCollapsed: setNavCollapsed, people: people, setTaskStatus: setTaskStatus, logStatus: logStatus, lastAsk: lastAsk, carriedFrom: carriedFrom, keepAnswerAsNote: keepAnswerAsNote, keepAnswerInLog: keepAnswerInLog, removeTask: removeTask, weekStats: weekStats,
     migrate: migrate,
     doubtStale: doubtStale, doubtBucket: doubtBucket, nudgeText: nudgeText,
-    trashItem: trashItem, restoreItem: restoreItem, purgeTrash: purgeTrash, taskRefs: taskRefs, agentCollection: agentCollection,
+    trashItem: trashItem, restoreItem: restoreItem, archive: archiveItem, archiveNow: archiveNow, unarchive: unarchiveItem, archivedItems: archivedItems, archivedTask: archivedTask, purgeTrash: purgeTrash, taskRefs: taskRefs, agentCollection: agentCollection,
     isBackup: isBackup, images: images, confirm: confirmDialog, flush: flush, status: status, recover: recover, snapshot: snapshot, noteEditorReady: noteEditorReady, collectionUse: collectionUse, deleteCollection: deleteCollection, pref: pref, setPref: setPref, olderTasks: olderTasks, noteText: noteText, noteVars: noteVars, openLink: openLink, segs: segs, standup: standup, standupParts: standupParts,
     exportMarkdown: exportMarkdown, exportMarkdownFile: exportMarkdownFile, download: download, taskDates: taskDates, TAG_BG: TAG_BG, askReason: askReason, libs: libs, toast: toast, reloadFromStorage: reloadFromStorage, resetAll: resetAll, copyText: copyText, captureVals: captureVals, replaceAll: replaceAll,
     exportNotesToFolder: function () {

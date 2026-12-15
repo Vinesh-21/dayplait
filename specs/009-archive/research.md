@@ -1,9 +1,9 @@
 # Research: Archive
 
 ## R1. Mark in place or move to a separate list
-- **Decision**: Mark in place (`archivedAt` on the item). Active views filter it out.
-- **Rationale**: Links (task numbers, note links, board references) keep working; restore needs no re-linking; no second copy to keep in step. A separate list would need id clash handling like the trash has.
-- **Alternatives**: Move to a `d.archive` list (like `trash`): rejected because every link by id would break while archived.
+- **Decision (changed during implementation)**: Move the whole item into a separate `d.archive` list. Each entry holds `kind`, `item`, `archivedAt`, `archivedBy`, `group`.
+- **Rationale**: Pages read and delete from `d.tasks`, `d.notes` and the like in about 100 places, some of which rewrite the list. Marking in place would need every one changed and risks an archived item being kept or dropped by mistake. Moving means no page has to learn to skip anything, and ids stay the same, so links keep working and restore needs no re-linking. Task numbers are never reused, because the archive counts toward the highest number.
+- **Alternatives**: Mark in place (`archivedAt` on the item): the first plan; rejected for the reason above.
 
 ## R2. Relation to the existing "Recently deleted"
 - **Decision**: Keep them separate. Trash is for deleted items kept for recovery; Archive is for kept items taken out of view. Permanent delete from the Archive moves the item into the existing trash flow, so it can still be recovered.

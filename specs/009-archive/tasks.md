@@ -11,6 +11,8 @@ description: "Task list for the Archive feature"
 
 **Tests**: Included. The constitution requires a test for any change to saving, migration or import, and a check in a running app for anything people see or click.
 
+**Design note**: the implementation moves items into `d.archive` instead of marking them in place; see `research.md` R1 and `data-model.md`. Tasks that mention `archivedAt` and friends now refer to the archive entry. T007 is satisfied by this (nothing to filter).
+
 **Fields**: `archivedAt`, `archivedBy` and `archiveGroup` are defined in `data-model.md` under "Archivable item". Tasks cite them as `data-model.md Archivable item.<field>` and do not repeat the rules.
 
 ## Format: `[ID] [P?] [Story] Description`
@@ -20,16 +22,16 @@ description: "Task list for the Archive feature"
 
 ## Phase 1: Setup
 
-- [ ] T001 Create `tests/archive.test.js` with a fake data helper (tasks, plan entries, doubts, notes with sub pages, boards, both collection kinds) and add the file to the `test` script in `package.json`
-- [ ] T002 [P] Create `Archive.dc.html` as an empty page copied from the shell of `Doubts.dc.html` (same head script and sidebar)
+- [x] T001 Create `tests/archive.test.js` with a fake data helper (tasks, plan entries, doubts, notes with sub pages, boards, both collection kinds) and add the file to the `test` script in `package.json`
+- [x] T002 [P] Create `Archive.dc.html` as an empty page copied from the shell of `Doubts.dc.html` (same head script and sidebar)
 
 ## Phase 2: Foundational (blocks all stories)
 
-- [ ] T003 Add archive helpers to `store.js` per `contracts/archive-api.md`: `isArchived`, `active`, `archive`, `unarchive`, `archivedItems`, `purgeArchived`, exported on `WD`
-- [ ] T004 Validate on load and import in `store.js` (`migrate` and the import clean-up): drop an unreadable `data-model.md Archivable item.archivedAt`, reset an unknown `data-model.md Archivable item.archivedBy` to `user`, keep `data-model.md Archivable item.archiveGroup` as a string; old data without these fields stays valid
-- [ ] T005 [P] Tests in `tests/archive.test.js`: old data opens unchanged, bad archive fields are cleaned, 100 archive/restore cycles lose nothing
-- [ ] T006 Add an "Archive" link to the sidebar of every page (`Main`, `Day`, `Task`, `Doubts`, `Notes`, `Canvas`, `Settings`, `Assistant`, `Archive` `.dc.html`) and the shared nav list in `store.js`; keep `tests/runtime.test.js` and `tests/workflow-pages.test.js` passing
-- [ ] T007 Make every list, count and search in the pages and in `store.js` ignore archived items by using `WD.active`: Main, Day (Today's plan and standup), Task, Doubts, Notes, Canvas, Settings, Assistant, `exportMarkdown`
+- [x] T003 Add archive helpers to `store.js` per `contracts/archive-api.md`: `isArchived`, `active`, `archive`, `unarchive`, `archivedItems`, `purgeArchived`, exported on `WD`
+- [x] T004 Validate on load and import in `store.js` (`migrate` and the import clean-up): drop an unreadable `data-model.md Archivable item.archivedAt`, reset an unknown `data-model.md Archivable item.archivedBy` to `user`, keep `data-model.md Archivable item.archiveGroup` as a string; old data without these fields stays valid
+- [x] T005 [P] Tests in `tests/archive.test.js`: old data opens unchanged, bad archive fields are cleaned, 100 archive/restore cycles lose nothing
+- [x] T006 Add an "Archive" link to the sidebar of every page (`Main`, `Day`, `Task`, `Doubts`, `Notes`, `Canvas`, `Settings`, `Assistant`, `Archive` `.dc.html`) and the shared nav list in `store.js`; keep `tests/runtime.test.js` and `tests/workflow-pages.test.js` passing
+- [x] T007 Make every list, count and search in the pages and in `store.js` ignore archived items by using `WD.active`: Main, Day (Today's plan and standup), Task, Doubts, Notes, Canvas, Settings, Assistant, `exportMarkdown`
 
 **Checkpoint**: archived items are invisible everywhere, and the helpers are tested.
 
@@ -39,11 +41,11 @@ description: "Task list for the Archive feature"
 
 **Independent Test**: archive one item of each type; it leaves its view and is still in the data after reopening.
 
-- [ ] T008 [P] [US1] Tests: archiving each kind sets `data-model.md Archivable item.archivedAt` and `data-model.md Archivable item.archivedBy`, leaves content untouched, and leaves linked items in place (`tests/archive.test.js`)
-- [ ] T009 [P] [US1] Add an Archive action with an Undo toast on tasks in `Task.dc.html` and on plan entries in `Day.dc.html`
-- [ ] T010 [P] [US1] Add an Archive action with Undo on doubts in `Doubts.dc.html`
-- [ ] T011 [P] [US1] Add an Archive action with Undo on notes in `Notes.dc.html`
-- [ ] T012 [P] [US1] Add an Archive action with Undo on boards in `Canvas.dc.html` and `canvas-editor.js`
+- [x] T008 [P] [US1] Tests: archiving each kind sets `data-model.md Archivable item.archivedAt` and `data-model.md Archivable item.archivedBy`, leaves content untouched, and leaves linked items in place (`tests/archive.test.js`)
+- [x] T009 [P] [US1] Add an Archive action with an Undo toast on tasks in `Task.dc.html` and on plan entries in `Day.dc.html`
+- [x] T010 [P] [US1] Add an Archive action with Undo on doubts in `Doubts.dc.html`
+- [x] T011 [P] [US1] Add an Archive action with Undo on notes in `Notes.dc.html`
+- [x] T012 [P] [US1] Add an Archive action with Undo on boards in `Canvas.dc.html` and `canvas-editor.js`
 - [ ] T013 [US1] Show "archived" beside a reference to an archived task in plan entries, doubts, boards and notes (`Day.dc.html`, `Doubts.dc.html`, `Canvas.dc.html`, `Notes.dc.html`, `Task.dc.html`), and keep the link to it working
 
 ## Phase 4: User Story 2 - Browse the Archive grouped by type (P1)
@@ -52,8 +54,8 @@ description: "Task list for the Archive feature"
 
 **Independent Test**: archive one of each type; each shows in its own group with a count; empty state when none.
 
-- [ ] T014 [US2] Build the Archive page in `Archive.dc.html` per `contracts/archive-page.md`: groups with counts, title, type, "Archived <age>", empty message, theme and narrow-window layout
-- [ ] T015 [P] [US2] Tests for `WD.archivedItems` grouping and ordering (`tests/archive.test.js`)
+- [x] T014 [US2] Build the Archive page in `Archive.dc.html` per `contracts/archive-page.md`: groups with counts, title, type, "Archived <age>", empty message, theme and narrow-window layout
+- [x] T015 [P] [US2] Tests for `WD.archivedItems` grouping and ordering (`tests/archive.test.js`)
 - [ ] T016 [US2] Reserve the reminder group: listed only when reminders have items; rules and a test with a fake reminder only, no reminder feature (`store.js`, `tests/archive.test.js`)
 
 ## Phase 5: User Story 3 - Restore (P1)

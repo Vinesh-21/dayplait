@@ -70,6 +70,7 @@ a{color:inherit;text-decoration:none}
 <div style="display: flex; flex-wrap: nowrap; justify-content: flex-end; align-items: center; gap: 4px; margin-left: auto; flex: 0 0 auto">
 <span style="{{t.pill}}background: {{p.pillBg}}; white-space: nowrap; margin-right: 4px;">{{p.pillLabel}}</span>
 <button type="button" aria-haspopup="menu" aria-expanded="{{p.menuOpen}}" aria-label="{{p.moveLabel}}" onClick="{{p.toggleMenu}}" style="min-width: 44px; height: 44px; padding: 0 10px; border: 0; border-radius: 9999px; background: transparent; color: {{t.body}}; cursor: pointer; font-family: Inter, sans-serif; font-size: 14px">Move…</button>
+<button type="button" aria-label="{{p.archiveLabel}}" title="{{p.archiveLabel}}" onClick="{{p.archive}}" style="width: 44px; height: 44px; border: 0; border-radius: 9999px; background: transparent; color: {{t.muted}}; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM6 9v10h12V9M10 13h4"></path></svg></button>
 <button type="button" aria-label="{{p.removeLabel}}" title="{{p.removeLabel}}" onClick="{{p.remove}}" style="width: 44px; height: 44px; border: 0; border-radius: 9999px; background: transparent; color: {{t.muted}}; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
 </div>
 <sc-if value="{{p.menuOpen}}" hint-placeholder-val="{{ false }}">
@@ -277,6 +278,8 @@ over: (ev) => { if (!self.dragId) return; ev.preventDefault(); if (self.state.dr
 drop: (ev) => { ev.preventDefault(); const from = today.find((x) => x.id === self.dragId); self.dragId = ''; self.setState({ dragOver: '' }); if (from && from !== p) place(from, today.indexOf(p)); },
 dragEnd: () => { self.dragId = ''; if (self.state.dragOver) self.setState({ dragOver: '' }); },
 dropStyle: self.state.dragOver === p.id ? 'box-shadow: inset 0 2px 0 ' + t.btn + ';' : '',
+archiveLabel: 'Archive ' + p.title,
+archive: () => WD.archiveNow('plan', p.id, () => self.forceUpdate()),
 remove: () => {
 if (!p.task || !task) { WD.confirm({ title: 'Remove from today’s plan?', message: p.title, confirmLabel: 'Remove' }).then((yes) => { if (!yes) return; const now = WD.load(); now.plan = now.plan.filter((x) => x.id !== p.id); self.commit(); }); return; }
 WD.askReason({ title: 'Move out of today’s plan', message: task.id + ' ' + task.title, confirmLabel: 'Move out', placeholder: 'Why is this not getting done today?', suggestions: ['Blocked by someone else', 'Higher priority came up', 'Not enough time'] }).then((reason) => {

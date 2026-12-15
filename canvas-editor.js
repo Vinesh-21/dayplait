@@ -813,7 +813,7 @@
     undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3', redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 000 12h3',
     menu: 'M4 7h16M4 12h16M4 17h16', more: 'M12 5.5v.01M12 12v.01M12 18.5v.01', library: 'M5 4h4v16H5zM11 4h4v16h-4zM17 6l3 .8-3.6 13.2-3-.8z',
     open: 'M4 7h6l2 2h8v10H4z', save: 'M12 4v10M8 10l4 4 4-4M5 19h14', image: 'M5 5h14v14H5zM8 15l3-4 3 3 2-2 3 3', help: 'M9.5 9.5a2.5 2.5 0 115 0c0 1.7-2.5 2-2.5 4M12 17.5v.01M12 3a9 9 0 100 18 9 9 0 000-18z',
-    trash: 'M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13', code: 'M9 7l-5 5 5 5M15 7l5 5-5 5M13.5 5l-3 14', plus: 'M12 5v14M5 12h14', zin: 'M10.5 4a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM15.5 15.5L20 20M7.5 10.5h6M10.5 7.5v6', zout: 'M10.5 4a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM15.5 15.5L20 20M7.5 10.5h6', grid: 'M4 4h16v16H4zM4 12h16M12 4v16', snap: 'M4 4h6v6H4zM14 14h6v6h-6zM10 10l4 4', fit: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', x: 'M6 6l12 12M18 6L6 18', check: 'M5 12l5 5 9-10', chev: 'M9 6l6 6-6 6', folder: 'M4 6h6l2 2h8v10H4z', folderopen: 'M4 18V6h6l2 2h8M4 18l3-8h14l-3 8z', edit: 'M4 20l4-1 11-11a2 2 0 00-3-3L5 16zM14 7l3 3', back: 'M15 5l-7 7 7 7', copy: 'M8 8h11v12H8zM5 16V4h11', file: 'M7 3h7l4 4v14H7z'
+    trash: 'M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13', code: 'M9 7l-5 5 5 5M15 7l5 5-5 5M13.5 5l-3 14', plus: 'M12 5v14M5 12h14', zin: 'M10.5 4a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM15.5 15.5L20 20M7.5 10.5h6M10.5 7.5v6', zout: 'M10.5 4a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM15.5 15.5L20 20M7.5 10.5h6', grid: 'M4 4h16v16H4zM4 12h16M12 4v16', snap: 'M4 4h6v6H4zM14 14h6v6h-6zM10 10l4 4', fit: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', x: 'M6 6l12 12M18 6L6 18', archive: 'M4 5h16v4H4zM6 9v10h12V9M10 13h4', check: 'M5 12l5 5 9-10', chev: 'M9 6l6 6-6 6', folder: 'M4 6h6l2 2h8v10H4z', folderopen: 'M4 18V6h6l2 2h8M4 18l3-8h14l-3 8z', edit: 'M4 20l4-1 11-11a2 2 0 00-3-3L5 16zM14 7l3 3', back: 'M15 5l-7 7 7 7', copy: 'M8 8h11v12H8zM5 16V4h11', file: 'M7 3h7l4 4v14H7z'
   };
   var TOOLS = [
     ['hand', 'Hand: move the canvas', 'h', 0, 'H'], ['select', 'Selection', 'v', 1, 'V'], ['rect', 'Rectangle', 'r', 2, 'R'], ['diamond', 'Diamond', 'd', 3, 'D'], ['ellipse', 'Ellipse', 'o', 4, 'O'],
@@ -1969,6 +1969,7 @@
       return '<div class="cv-r cv-bd-row' + (indent ? ' cv-indent' : '') + '" data-board="' + esc(b.id) + '">' +
         (editing('board', b.id) ? nameBox('board', b.id, b.name || '', 'Board name')
           : '<button class="cv-mi' + (b.current ? ' on' : '') + '" data-act="board" data-id="' + esc(b.id) + '" title="' + hint + '"' + (b.current ? ' aria-current="true"' : '') + '><span class="cv-grow">' + esc(label) + '</span>' + (b.origin === 'agent' ? '<span class="cv-agent" title="Drawn by an agent">Agent</span>' : '') + (b.current ? '<span class="cv-pencil">' + ic('edit', 14) + '</span>' : '') + '</button>' +
+            (a.archiveBoard ? iconButton('archboard', 'archive', 'Archive board ' + label, b.id) : '') +
             (boards.length > 1 ? iconButton('delboard', 'x', 'Delete board ' + label, b.id) : '')) + '</div>';
     }
     var inColl = {}, loose = ''; colls.forEach(function (c) { inColl['~' + c.id] = []; });
@@ -2689,6 +2690,7 @@
           if (open && open.current) self.startRename('board', id); else { if (api.switchBoard) api.switchBoard(id); self.boardChosen(); }
           break;
         }
+        case 'archboard': { if (self.api && self.api.archiveBoard) self.api.archiveBoard(id); break; }
         case 'delboard': { var db = (api.boards || []).filter(function (x) { return x.id === id; })[0]; self.ask('Delete this board?', (db && db.name) || 'Untitled', function () { if (self.api && self.api.deleteBoard) self.api.deleteBoard(id); }); break; }
         case 'newboard': if (api.newBoard) api.newBoard(); self.boardChosen(); break;
         case 'newcoll': self.startRename('newcoll', ''); break;
