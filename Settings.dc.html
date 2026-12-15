@@ -146,6 +146,14 @@ a{color:inherit;text-decoration:none}
 </sc-if>
 
 <section style="{{t.card}}display: flex; flex-direction: column; gap: 12px; max-width: 820px">
+<h2 style="{{t.h3}}">Spelling</h2>
+<label style="display: flex; gap: 10px; align-items: center; font-size: 15px; color: {{t.ink}}; min-height: 44px"><input id="spellon" type="checkbox" checked="{{spellOn}}" onChange="{{onSpell}}" aria-describedby="spellhelp" style="width: 20px; height: 20px; margin: 0; accent-color: {{t.btn}}">Check spelling while typing</label>
+<p id="spellhelp" style="margin: 0; font-size: 15px; line-height: 1.5; color: {{t.body}}">Uses your computer's spell checker. Nothing you type is sent anywhere. Code, links, names and search boxes are not checked.</p>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: {{t.body}}">In a note, hold Shift and right-click a marked word to see suggestions.</p>
+<p role="status" aria-live="polite" style="margin: 0; font-size: 15px; color: {{t.muted}}">{{spellMsg}}</p>
+</section>
+
+<section style="{{t.card}}display: flex; flex-direction: column; gap: 12px; max-width: 820px">
 <h2 style="{{t.h3}}">Your data</h2>
 <p style="margin: 0; font-size: 15px; line-height: 1.5; color: {{t.body}}">Delete every task, plan item, doubt, note and board and start with an empty workspace. Your theme and storage folder are kept. On the desktop a copy is first saved to the Backups folder. In a browser, export a backup from Review first if you might want it back.</p>
 <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
@@ -172,7 +180,7 @@ a{color:inherit;text-decoration:none}
 </div>
 <label for="captext" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Text</label>
 <input id="captext" type="text" autoFocus="{{capYes}}" value="{{capText}}" onChange="{{onCapText}}" placeholder="{{capPlaceholder}}" style="{{t.input}}width: 100%;">
-<sc-if value="{{showTo}}" hint-placeholder-val="{{ true }}"><input type="text" aria-label="{{capToLabel}}" value="{{capTo}}" onChange="{{onCapTo}}" placeholder="{{capToPlaceholder}}" style="{{t.input}}width: 100%;"></sc-if>
+<sc-if value="{{showTo}}" hint-placeholder-val="{{ true }}"><input data-nospell type="text" aria-label="{{capToLabel}}" value="{{capTo}}" onChange="{{onCapTo}}" placeholder="{{capToPlaceholder}}" style="{{t.input}}width: 100%;"></sc-if>
 <sc-if value="{{showTask}}" hint-placeholder-val="{{ true }}">
 <select aria-label="Task" value="{{capTask}}" onChange="{{onCapTask}}" style="{{t.input}}width: 100%;">
 <option value="">No task</option>
@@ -185,7 +193,7 @@ a{color:inherit;text-decoration:none}
 </sc-if>
 <sc-if value="{{isSearch}}" hint-placeholder-val="{{ false }}">
 <div style="display: flex; flex-direction: column; gap: 8px">
-<input type="text" aria-label="Search" autoFocus="{{capYes}}" value="{{searchQ}}" onChange="{{onSearchQ}}" placeholder="Search tasks, logs, doubts, notes and boards" style="{{t.input}}width: 100%;">
+<input data-nospell type="text" aria-label="Search" autoFocus="{{capYes}}" value="{{searchQ}}" onChange="{{onSearchQ}}" placeholder="Search tasks, logs, doubts, notes and boards" style="{{t.input}}width: 100%;">
 <div style="display: flex; flex-direction: column; max-height: 320px; overflow-y: auto">
 <sc-for list="{{results}}" as="r" hint-placeholder-count="3">
 <a href="{{r.href}}" onClick="{{r.go}}" style="display: flex; gap: 12px; align-items: center; padding: 12px 0; color: {{t.ink}}; {{t.row}}"><span style="{{t.pill}}background: {{t.chip}}; color: {{t.ink}};">{{r.kind}}</span><span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 500">{{r.title}}</span><span style="font-size: 13px; color: {{t.muted}}">{{r.sub}}</span></span></a>
@@ -325,6 +333,9 @@ self.setState({ clearStep: 0, clearMsg: 'Deleting…' });
 WD.resetAll().then((path) => { self.setState({ clearMsg: 'All data deleted. You now have an empty workspace.' + (path ? ' A copy was saved to ' + path : '') }); if (self.state.backups) self.listBackups(); }).catch((err) => self.setState({ clearMsg: 'Nothing was deleted: ' + (err && err.message || err) }));
 },
 showBackups: () => self.listBackups(),
+spellOn: WD.spellcheckOn(),
+spellMsg: this.state.spellMsg || '',
+onSpell: (e) => { WD.setSpellcheck(!!e.target.checked); self.setState({ spellMsg: e.target.checked ? 'Spell check is on.' : 'Spell check is off.' }); },
 backups: (this.state.backups || []).slice(0, 40).map((x) => ({ name: /^agent-\d{4}-\d{2}-\d{2}-\d{6}\.json$/.test(x.name) ? 'Before agent changes, ' + x.name.slice(17, 19) + ':' + x.name.slice(19, 21) + ' (' + x.name.slice(6, 16) + ')' : x.name, when: new Date(x.modified * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }), restore: () => self.restore(x.name) })),
 noBackups: !!this.state.backups && !this.state.backups.length,
 backupMsg: this.state.backupMsg,

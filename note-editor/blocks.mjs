@@ -77,6 +77,7 @@ export function openSource(s, index) {
   const text = document.createElement('textarea');
   text.value = opened.text;
   text.spellcheck = false;
+  text.setAttribute('data-nospell', '');
   text.setAttribute('aria-label', 'Markdown of this block');
   text.rows = 1;
   /* as tall as its text, wrapped lines included; set on the element itself, which the policy allows */

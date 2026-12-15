@@ -1695,6 +1695,42 @@
     } catch (e) { return fallback; }
   }
   function setPref(key, value) { try { window.localStorage.setItem(key, JSON.stringify(value)); } catch (e) {} }
+  /* Spell check. One rule for every page: a text field is prose (checked) unless it, or something around it, carries
+     data-nospell. With the setting off nothing is checked. The browser or desktop web view does the checking. */
+  function spellcheckOn() { return pref('wd-spellcheck', true) !== false; }
+  var FIELDS = 'input, textarea, [contenteditable]';
+  var PLAIN_INPUT = /^(text|search|)$/;
+  function spellField(f) {
+    if (f.tagName === 'INPUT' && !PLAIN_INPUT.test((f.getAttribute('type') || '').toLowerCase())) return false;
+    if (f.hasAttribute('contenteditable') && /^false$/i.test(f.getAttribute('contenteditable'))) return false;
+    return true;
+  }
+  function applySpellcheck(root) {
+    try {
+      if (!root || !root.querySelectorAll) return;
+      var on = spellcheckOn(), list = Array.prototype.slice.call(root.querySelectorAll(FIELDS));
+      if (root.matches && root.matches(FIELDS)) list.unshift(root);
+      list.forEach(function (f) {
+        if (!spellField(f)) return;
+        var prose = on && !(f.closest && f.closest('[data-nospell]'));
+        var v = prose ? 'true' : 'false';
+        if (f.getAttribute('spellcheck') !== v) f.setAttribute('spellcheck', v);
+      });
+    } catch (e) {}
+  }
+  function setSpellcheck(on) { setPref('wd-spellcheck', !!on); if (typeof document !== 'undefined') applySpellcheck(document.body); }
+  try {
+    if (typeof document !== 'undefined' && typeof MutationObserver === 'function') {
+      var watchSpell = function () {
+        applySpellcheck(document.body);
+        new MutationObserver(function (list) {
+          list.forEach(function (m) { if (m.type === 'childList') Array.prototype.forEach.call(m.addedNodes, function (n) { if (n.nodeType === 1) applySpellcheck(n); }); });
+          list.forEach(function (m) { if (m.type === 'attributes' && m.target.nodeType === 1) applySpellcheck(m.target); });
+        }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['contenteditable'] });
+      };
+      if (document.body) watchSpell(); else document.addEventListener('DOMContentLoaded', watchSpell);
+    }
+  } catch (e) {}
   /* The tasks the Tasks page tucks into "Older tasks": every finished task, and the open ones beyond the `keep`
      most recent by latest activity (the newest log entry, otherwise when it was made). Nothing is stored. */
   function lastActivity(t) { var m = Date.parse(t.createdAt) || 0; (t.logs || []).forEach(function (g) { var a = Date.parse(g.at) || 0; if (a > m) m = a; }); return m; }
@@ -1784,7 +1820,7 @@
     migrate: migrate,
     doubtStale: doubtStale, doubtBucket: doubtBucket, nudgeText: nudgeText,
     trashItem: trashItem, restoreItem: restoreItem, archive: archiveItem, archiveNow: archiveNow, unarchive: unarchiveItem, archivedItems: archivedItems, archivedTask: archivedTask, taskRef: taskRef, purgeArchived: purgeArchived, purgeTrash: purgeTrash, taskRefs: taskRefs, agentCollection: agentCollection,
-    isBackup: isBackup, images: images, confirm: confirmDialog, flush: flush, status: status, recover: recover, snapshot: snapshot, noteEditorReady: noteEditorReady, collectionUse: collectionUse, deleteCollection: deleteCollection, pref: pref, setPref: setPref, olderTasks: olderTasks, noteText: noteText, noteVars: noteVars, openLink: openLink, segs: segs, standup: standup, standupParts: standupParts,
+    isBackup: isBackup, images: images, confirm: confirmDialog, flush: flush, status: status, recover: recover, snapshot: snapshot, noteEditorReady: noteEditorReady, collectionUse: collectionUse, deleteCollection: deleteCollection, pref: pref, setPref: setPref, spellcheckOn: spellcheckOn, setSpellcheck: setSpellcheck, applySpellcheck: applySpellcheck, olderTasks: olderTasks, noteText: noteText, noteVars: noteVars, openLink: openLink, segs: segs, standup: standup, standupParts: standupParts,
     exportMarkdown: exportMarkdown, exportMarkdownFile: exportMarkdownFile, download: download, taskDates: taskDates, TAG_BG: TAG_BG, askReason: askReason, libs: libs, toast: toast, reloadFromStorage: reloadFromStorage, resetAll: resetAll, copyText: copyText, captureVals: captureVals, replaceAll: replaceAll,
     exportNotesToFolder: function () {
       if (typeof window !== 'undefined' && window.TauriBridge && typeof window.TauriBridge.exportNotesToMarkdownFolder === 'function') {

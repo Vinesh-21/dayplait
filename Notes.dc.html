@@ -71,13 +71,13 @@ a{color:inherit;text-decoration:none}
 <button type="button" class="ghost" aria-label="Collapse notes sidebar" data-tip="Collapse notes sidebar" onClick="{{toggleSide}}" style="width: 34px; height: 34px; border-radius: 8px; color: {{t.body}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 7l-5 5 5 5M18 7l-5 5 5 5"></path></svg></button>
 </div>
 <label for="nq" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Filter notes</label>
-<input id="nq" type="text" value="{{q}}" onChange="{{onQ}}" placeholder="Filter notes" style="{{t.input}}width: 100%; height: 38px; padding: 8px 12px; font-size: 15px;">
+<input data-nospell id="nq" type="text" value="{{q}}" onChange="{{onQ}}" placeholder="Filter notes" style="{{t.input}}width: 100%; height: 38px; padding: 8px 12px; font-size: 15px;">
 <section aria-label="Notes" style="display: flex; flex-direction: column; gap: 10px; min-height: 0">
 <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
 <div class="grp" role="group" aria-label="{{g.groupLabel}}" onDragOver="{{g.dragOver}}" onDrop="{{g.drop}}" style="{{g.boxStyle}}">
 <div style="display: flex; align-items: center; gap: 2px; min-height: 34px">
 <sc-if value="{{g.isColl}}" hint-placeholder-val="{{ true }}"><button type="button" class="ghost" aria-label="{{g.toggleLabel}}" aria-expanded="{{g.open}}" onClick="{{g.toggle}}" style="flex: none; width: 26px; height: 26px; border-radius: 6px; color: {{t.muted}}; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="{{g.chev}}"><path d="M9 6l6 6-6 6"></path></svg></button></sc-if>
-<sc-if value="{{g.renaming}}" hint-placeholder-val="{{ false }}"><input type="text" aria-label="Collection name" autoFocus="{{g.yes}}" value="{{g.name}}" onChange="{{g.onRename}}" onKeyDown="{{g.renameKey}}" onBlur="{{g.endRename}}" style="flex: 1 1 auto; min-width: 0; box-sizing: border-box; height: 30px; padding: 0 8px; border-radius: 6px; border: 1px solid {{t.line}}; background: {{t.cardBg}}; color: {{t.ink}}; font-family: Inter, sans-serif; font-size: 15px; font-weight: 600"></sc-if>
+<sc-if value="{{g.renaming}}" hint-placeholder-val="{{ false }}"><input data-nospell type="text" aria-label="Collection name" autoFocus="{{g.yes}}" value="{{g.name}}" onChange="{{g.onRename}}" onKeyDown="{{g.renameKey}}" onBlur="{{g.endRename}}" style="flex: 1 1 auto; min-width: 0; box-sizing: border-box; height: 30px; padding: 0 8px; border-radius: 6px; border: 1px solid {{t.line}}; background: {{t.cardBg}}; color: {{t.ink}}; font-family: Inter, sans-serif; font-size: 15px; font-weight: 600"></sc-if>
 <sc-if value="{{g.notRenaming}}" hint-placeholder-val="{{ true }}"><span style="{{g.nameStyle}}">{{g.name}}</span></sc-if>
 <span style="flex: none; font-size: 12px; color: {{t.muted}}; padding: 0 4px">{{g.count}}</span>
 <sc-if value="{{g.isColl}}" hint-placeholder-val="{{ true }}"><span class="acts" style="flex: none; display: flex; align-items: center; color: {{t.muted}}">
@@ -184,7 +184,7 @@ a{color:inherit;text-decoration:none}
 <h2 style="{{t.h3}}margin: 0;">{{dTitle}}</h2>
 <sc-if value="{{dIsPick}}" hint-placeholder-val="{{ false }}">
 <div style="display: flex; flex-direction: column; gap: 8px">
-<input type="text" aria-label="Search tasks" autoFocus="{{capYes}}" value="{{dq}}" onChange="{{onDq}}" placeholder="Search tasks" style="{{t.input}}width: 100%;">
+<input data-nospell type="text" aria-label="Search tasks" autoFocus="{{capYes}}" value="{{dq}}" onChange="{{onDq}}" placeholder="Search tasks" style="{{t.input}}width: 100%;">
 <div style="display: flex; flex-direction: column; max-height: 320px; overflow-y: auto">
 <sc-for list="{{dTasks}}" as="x" hint-placeholder-count="3"><button type="button" class="nrow" onClick="{{x.pick}}" style="text-align: left; border: 0; background: transparent; padding: 12px 10px; border-radius: 8px; cursor: pointer; color: {{t.ink}}; font-family: Inter, sans-serif; display: flex; align-items: center; gap: 12px"><span style="flex: none; font-size: 14px; font-weight: 600; width: 74px">{{x.id}}</span><span style="flex: 1 1 auto; min-width: 0; font-size: 15px">{{x.title}}</span><span style="{{t.pill}}flex: none; background: {{x.bg}}; font-size: 11px; letter-spacing: 0.5px; padding: 3px 8px;">{{x.status}}</span></button></sc-for>
 <sc-if value="{{dNoTasks}}" hint-placeholder-val="{{ false }}"><p role="status" style="margin: 0; padding: 8px 10px; font-size: 15px; color: {{t.muted}}">No tasks match.</p></sc-if>
@@ -223,7 +223,7 @@ a{color:inherit;text-decoration:none}
 </div>
 <label for="captext" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Text</label>
 <input id="captext" type="text" autoFocus="{{capYes}}" value="{{capText}}" onChange="{{onCapText}}" placeholder="{{capPlaceholder}}" style="{{t.input}}width: 100%;">
-<sc-if value="{{showTo}}" hint-placeholder-val="{{ true }}"><input type="text" aria-label="{{capToLabel}}" value="{{capTo}}" onChange="{{onCapTo}}" placeholder="{{capToPlaceholder}}" style="{{t.input}}width: 100%;"></sc-if>
+<sc-if value="{{showTo}}" hint-placeholder-val="{{ true }}"><input data-nospell type="text" aria-label="{{capToLabel}}" value="{{capTo}}" onChange="{{onCapTo}}" placeholder="{{capToPlaceholder}}" style="{{t.input}}width: 100%;"></sc-if>
 <sc-if value="{{showTask}}" hint-placeholder-val="{{ true }}">
 <select aria-label="Task" value="{{capTask}}" onChange="{{onCapTask}}" style="{{t.input}}width: 100%;">
 <option value="">No task</option>
@@ -236,7 +236,7 @@ a{color:inherit;text-decoration:none}
 </sc-if>
 <sc-if value="{{isSearch}}" hint-placeholder-val="{{ false }}">
 <div style="display: flex; flex-direction: column; gap: 8px">
-<input type="text" aria-label="Search" autoFocus="{{capYes}}" value="{{searchQ}}" onChange="{{onSearchQ}}" placeholder="Search tasks, logs, doubts, notes and boards" style="{{t.input}}width: 100%;">
+<input data-nospell type="text" aria-label="Search" autoFocus="{{capYes}}" value="{{searchQ}}" onChange="{{onSearchQ}}" placeholder="Search tasks, logs, doubts, notes and boards" style="{{t.input}}width: 100%;">
 <div style="display: flex; flex-direction: column; max-height: 320px; overflow-y: auto">
 <sc-for list="{{results}}" as="r" hint-placeholder-count="3">
 <a href="{{r.href}}" onClick="{{r.go}}" style="display: flex; gap: 12px; align-items: center; padding: 12px 0; color: {{t.ink}}; {{t.row}}"><span style="{{t.pill}}background: {{t.chip}}; color: {{t.ink}};">{{r.kind}}</span><span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 500">{{r.title}}</span><span style="font-size: 13px; color: {{t.muted}}">{{r.sub}}</span></span></a>

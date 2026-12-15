@@ -353,6 +353,9 @@ Tap a line to see **+** and **⋮⋮** beside it. Press **⋮⋮** for the actio
 ### New lines inside a block
 A new line is stored as `<br>`, so a block stays one line of Markdown and other Markdown readers show it. A `<br>` already written in the middle of a line is shown as a new line; inside `code` it shows as written. A new line at the very start or end of a block is not kept.
 
+### Spelling
+Misspelled words are marked with your computer's spell checker, in the note text and title but not in code. To see suggestions for a marked word, hold **Shift** and right-click it (a plain right-click opens the block actions). Turn checking off in [Settings](#settings), **Spelling**.
+
 ### Text shown as written
 Some Markdown the editor cannot format, such as a `####` heading or raw web markup, is shown exactly as written and is never changed unless you edit it.
 
@@ -569,6 +572,9 @@ Inside the folder: `dayplait-data.json`, `Images/`, `Backups/`, `Exports/`, `Not
 Do not edit on two computers at once. Changes are not merged.
 
 ![Settings with the storage folder and backups](images/settings.png)
+
+### Spelling
+Settings has a switch, **Check spelling while typing**, on by default. It uses your computer's spell checker, so words you add to its dictionary are remembered there, and nothing you type is sent anywhere. Words are checked in notes, doubts and answers, task titles, descriptions, sub tasks and logs, canvas text, quick capture and the assistant box. Names, links, search boxes, code and diagram source are not.
 
 ### Other sections
 

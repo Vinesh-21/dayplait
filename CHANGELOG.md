@@ -5,6 +5,8 @@
 ### Added
 - **Archive.** Set aside tasks, plan entries, doubts, notes, boards and the collections of notes and boards without deleting them. They leave their pages and go to a new **Archive** page, grouped by type, where you can search them, restore them, or delete them for good. Archiving a note takes its sub pages with it, and archiving a collection takes what is in it; restoring one brings the group back together. Items that refer to an archived task show "(archived)" beside its number. Archived items are kept in backups.
 
+- **Spell check.** Misspelled words are marked as you type in notes, doubts and answers, tasks, canvas text and quick capture, using your computer's spell checker. Code, links, names and search boxes are not checked. In a note, Shift + right-click a marked word for suggestions. Turn it off in Settings, **Spelling**. Not yet tried in the desktop app on Mac and Windows.
+
 ### Fixed
 - Doubts: answering or reopening a doubt now shows the saved answer instead of an empty box.
 - Canvas: pinch and two-finger zoom is handled in more cases (not yet checked on a Windows trackpad).

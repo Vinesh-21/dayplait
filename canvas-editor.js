@@ -1244,7 +1244,7 @@
       if (m === 'edit') h += '<button class="cv-op" data-m="cancel">Cancel</button><button class="cv-op on" data-m="save" title="Ctrl or Cmd + Enter">Save</button>';
       else h += '<button class="cv-op" data-m="copy">Copy</button><button class="cv-op" data-m="edit">Edit</button><button class="cv-op on" data-m="close">Close</button>';
       h += '</div><div class="cv-modal-body">';
-      h += m === 'edit' ? '<textarea class="cv-code-ta" spellcheck="false" wrap="off" aria-label="Code" placeholder="Paste or type your code here"></textarea>' : '<pre class="cv-code-view" tabindex="0" aria-label="Code, full text"><code>' + (e.text ? codeHtml(e.text, lang) : '<span class="tk-c">Nothing here yet. Choose Edit to add code.</span>') + '</code></pre>';
+      h += m === 'edit' ? '<textarea class="cv-code-ta" data-nospell spellcheck="false" wrap="off" aria-label="Code" placeholder="Paste or type your code here"></textarea>' : '<pre class="cv-code-view" tabindex="0" aria-label="Code, full text"><code>' + (e.text ? codeHtml(e.text, lang) : '<span class="tk-c">Nothing here yet. Choose Edit to add code.</span>') + '</code></pre>';
       wrap.innerHTML = h + '</div></div>';
       self.codeVars(wrap, e);
       var ta = wrap.querySelector('textarea');
@@ -1962,7 +1962,7 @@
     var listSig = JSON.stringify([boards, colls, tpls, this.collClosed, renaming, window.WD && window.WD.pref ? window.WD.pref('wd-cv-tpl-open', false) : false]);
     if (listSig === this.listSig) return;
     this.listSig = listSig;
-    function nameBox(kind, id, value, label) { return '<input type="text" class="cv-rename" data-kind="' + kind + '" data-id="' + esc(id) + '" value="' + esc(value) + '" placeholder="' + label + '" aria-label="' + label + '">'; }
+    function nameBox(kind, id, value, label) { return '<input type="text" data-nospell class="cv-rename" data-kind="' + kind + '" data-id="' + esc(id) + '" value="' + esc(value) + '" placeholder="' + label + '" aria-label="' + label + '">'; }
     function editing(kind, id) { return !!renaming && renaming.kind === kind && renaming.id === id; }
     function boardRow(b, indent) {
       var label = b.name || 'Untitled', hint = (b.current ? 'Click to rename' : 'Open') + '. Drag to move it, or press Alt and the up or down arrow.';
@@ -2272,7 +2272,7 @@
       var number = 'Group ' + (groups - groupNo++), label = groupName(n.items, n.g) || number, open = !self.lyClosed[n.g], on = n.items.every(function (e) { return sel.indexOf(e.id) >= 0; });
       self.lyLabels[n.g] = label;
       return '<div class="cv-ly-row cv-ly-group' + (n.items[0].gs === 'library' ? ' cv-ly-lib' : '') + '" data-group="' + esc(n.g) + '"><button class="cv-x" data-act="layertoggle" data-id="' + esc(n.g) + '" aria-expanded="' + open + '" aria-label="' + (open ? 'Collapse ' : 'Expand ') + esc(label) + '"><span class="cv-chev">' + ic('chev', 14) + '</span></button>' +
-        (renaming === n.g ? '<input type="text" class="cv-rename" data-id="' + esc(n.g) + '" value="' + esc(label) + '" maxlength="80" aria-label="Group name">'
+        (renaming === n.g ? '<input type="text" data-nospell class="cv-rename" data-id="' + esc(n.g) + '" value="' + esc(label) + '" maxlength="80" aria-label="Group name">'
           : '<button class="cv-mi' + (on ? ' on' : '') + '" data-act="layergroup" data-id="' + esc(n.g) + '" aria-pressed="' + on + '" title="' + (only(n.g) ? 'Click to rename' : 'Select the group. Click again to rename') + '">' + ic('folder', 16) + '<span class="cv-grow">' + esc(label) + '</span>' + (n.items[0].gs === 'library' ? '<span class="cv-badge-lib">Library</span>' : '') + (only(n.g) ? '<span class="cv-pencil">' + ic('edit', 14) + '</span>' : '') + '<span class="cv-key">' + n.items.length + '</span></button>') + '</div>' +
         (open ? n.items.map(function (e) { return row(e, true); }).join('') : '');
     }).join('');
