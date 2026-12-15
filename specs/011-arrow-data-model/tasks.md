@@ -51,10 +51,10 @@ description: "Task list for the Arrow Data Model"
 
 **Independent Test**: attach arrows of each kind to a shape and run each operation.
 
-- [ ] T013 [US2] Extend `settle()` in `canvas-editor.js` so an `edge` end with `data-model.md End record.face` keeps turning towards its next point, an `edge` end without it and a `spot` end keep their `u`, `v` on the object's box (also for a rotated object), a `free` end never moves, and bends never move when only an object moves; a deleted object turns its end into a free end where it was, and nothing is re-attached later (FR-005, FR-006)
-- [ ] T014 [US2] Keep `loosen()` and `rebind()` (`canvas-editor.js`) correct for the new fields: moving an arrow alone releases its ends, moving it with its objects keeps them; a copied arrow keeps an end only when its object was copied too, and `ends` point at the copies (FR-007, FR-008)
-- [ ] T015 [P] [US2] Tests: move, resize, rotate and delete an object with each end kind attached; bends unchanged after an object move; move the arrow alone; archive a board and restore it (every arrow unchanged, nothing re-attached, FR-006); copy with and without the object; paste; duplicate; undo and redo of each (at least 20 cases, SC-003)
-- [ ] T016 [P] [US2] Test: a board where an arrow's two ends are on the same object, on an object inside the other, on a group member, and on a resized-to-zero object does not fail and keeps the arrow
+- [x] T013 [US2] Extend `settle()` in `canvas-editor.js` so an `edge` end with `data-model.md End record.face` keeps turning towards its next point, an `edge` end without it and a `spot` end keep their `u`, `v` on the object's box (also for a rotated object), a `free` end never moves, and bends never move when only an object moves; a deleted object turns its end into a free end where it was, and nothing is re-attached later (FR-005, FR-006)
+- [x] T014 [US2] Keep `loosen()` and `rebind()` (`canvas-editor.js`) correct for the new fields: moving an arrow alone releases its ends, moving it with its objects keeps them; a copied arrow keeps an end only when its object was copied too, and `ends` point at the copies (FR-007, FR-008)
+- [x] T015 [P] [US2] Tests: move, resize, rotate and delete an object with each end kind attached; bends unchanged after an object move; move the arrow alone; archive a board and restore it (every arrow unchanged, nothing re-attached, FR-006); copy with and without the object; paste; duplicate; undo and redo of each (at least 20 cases, SC-003)
+- [x] T016 [P] [US2] Test: a board where an arrow's two ends are on the same object, on an object inside the other, on a group member, and on a resized-to-zero object does not fail and keeps the arrow
 
 ## Phase 5: User Story 3 - Free ends, inside spots and bends can be stored (Priority: P2)
 

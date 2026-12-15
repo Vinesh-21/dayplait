@@ -136,3 +136,193 @@ test('an end whose object is deleted becomes free where it was drawn (FR-006)', 
   assert.equal(a.b1, undefined);
   eq([a.x + a.ends[1].x, a.y + a.ends[1].y], tip);
 });
+
+/* ---------- arrows follow their objects (spec 011, user story 2) ---------- */
+const rect = (id, x, y, w, h, extra) => Object.assign({ id, type: 'rect', x, y, w, h, text: '', color: 'sky', stroke: '', fillStyle: 'solid', sw: 2, dash: 'solid' }, extra);
+const arrowWith = (id, x, y, pts, ends, bends, extra) => Object.assign({ id, type: 'arrow', x, y, w: 10, h: 10, pts, text: '', color: 'none', stroke: '', ends, bends }, extra);
+/* a board whose arrow is written in the older form, then given the wanted ends and bends the way a later editor would (the new fields edited) */
+function world(ends, bends, tips, objs) {
+  const els = (objs || [rect('r', 0, 0, 100, 60), rect('q', 300, 0, 100, 60)]).map(copy);
+  const pts = [tips[0]].concat(bends || [], [tips[1]]);
+  const old = arrowWith('a', 0, 0, pts, undefined, undefined);
+  delete old.ends; delete old.bends;
+  ends.forEach((d, n) => { if (d.kind !== 'free') old[n ? 'b1' : 'b0'] = d.face ? { id: d.to } : { id: d.to, u: d.u, v: d.v }; });
+  els.push(old);
+  const b = { els, links: [] };
+  c.cleanBoard(b); c.settle(b.els);
+  const a = get(b, 'a');
+  a.ends = copy(ends); a.bends = copy(bends || []);
+  c.settle(b.els);
+  return b;
+}
+const tip = (a, n) => { const p = a.pts[n ? a.pts.length - 1 : 0]; return [a.x + p[0], a.y + p[1]]; };
+const near = (p, q, m) => assert.ok(Math.abs(p[0] - q[0]) < 0.01 && Math.abs(p[1] - q[1]) < 0.01, (m || '') + ' ' + JSON.stringify(p) + ' vs ' + JSON.stringify(q));
+const E_EDGE = { to: 'r', kind: 'edge', u: 1, v: 0.5 }, E_SPOT = { to: 'r', kind: 'spot', u: 0.25, v: 0.75 }, E_FREE = { to: null, kind: 'free', x: 200, y: 150 };
+
+test('an edge end stays on the same side when the object moves', () => {
+  const b = world([E_EDGE, E_FREE], [], [[100, 30], [200, 150]]), a = get(b, 'a'), r = get(b, 'r');
+  near(tip(a, 0), [100, 30]);
+  r.x = 40; r.y = 20; c.settle(b.els);
+  near(tip(a, 0), [140, 50]);
+  assert.equal(a.ends[0].kind, 'edge');
+  assert.equal(a.ends[0].face, undefined);
+});
+
+test('an edge end stays on the edge when the object is resized', () => {
+  const b = world([E_EDGE, E_FREE], [], [[100, 30], [200, 150]]), a = get(b, 'a'), r = get(b, 'r');
+  r.w = 220; r.h = 100; c.settle(b.els);
+  near(tip(a, 0), [220, 50]);
+  assert.equal(a.ends[0].kind, 'edge');
+});
+
+test('an edge end follows a rotated object', () => {
+  const b = world([E_EDGE, E_FREE], [], [[100, 30], [200, 150]]), a = get(b, 'a'), r = get(b, 'r');
+  r.a = Math.PI / 2; c.settle(b.els);
+  near(tip(a, 0), [50, 80], 'a right edge turned a quarter lands at the bottom');
+  r.a = 0; c.settle(b.els);
+  near(tip(a, 0), [100, 30]);
+});
+
+test('an inside spot keeps its place on the object when it moves, resizes and turns', () => {
+  const b = world([E_SPOT, E_FREE], [], [[25, 45], [200, 150]]), a = get(b, 'a'), r = get(b, 'r');
+  near(tip(a, 0), [25, 45]);
+  r.x = 100; r.y = 100; c.settle(b.els);
+  near(tip(a, 0), [125, 145]);
+  r.w = 200; r.h = 200; c.settle(b.els);
+  near(tip(a, 0), [150, 250]);
+  assert.equal(a.ends[0].kind, 'spot');
+  r.a = Math.PI; c.settle(b.els);
+  near(tip(a, 0), [100 + 200 * 0.75, 100 + 200 * 0.25]);
+});
+
+test('a floating end turns to face the other end as that moves', () => {
+  const FL = { to: 'r', kind: 'edge', u: 1, v: 0.5, face: true }, FQ = { to: 'q', kind: 'edge', u: 0, v: 0.5, face: true };
+  const b = world([FL, FQ], [], [[100, 30], [300, 30]]), a = get(b, 'a'), q = get(b, 'q');
+  near(tip(a, 1), [300, 30]);
+  q.y = 300; c.settle(b.els);
+  assert.ok(tip(a, 1)[1] > 30, 'the end slid down');
+  assert.equal(a.ends[1].face, true);
+  assert.equal(a.ends[1].kind, 'edge');
+});
+
+test('a free end never moves when objects do', () => {
+  const b = world([E_EDGE, E_FREE], [], [[100, 30], [200, 150]]), a = get(b, 'a');
+  const r = get(b, 'r'), q = get(b, 'q');
+  r.x = 500; q.x = 0; q.y = 0; q.w = 999; c.settle(b.els);
+  near(tip(a, 1), [200, 150]);
+  eq(plain(a.ends[1]), plain(E_FREE));
+});
+
+test('bends stay where they were drawn when only an object moves', () => {
+  const bends = [[120, 30], [120, 150]];
+  const b = world([E_EDGE, E_SPOT.to ? { to: 'q', kind: 'spot', u: 0, v: 0.5 } : E_FREE], bends, [[100, 30], [300, 30]]), a = get(b, 'a'), r = get(b, 'r'), q = get(b, 'q');
+  r.x += 50; q.y += 80; q.w = 40; c.settle(b.els);
+  eq(plain(a.bends), bends);
+  eq(plain(a.pts.slice(1, -1)), bends);
+  near(tip(a, 0), [150, 30]);
+  near(tip(a, 1), [300, 110]);
+});
+
+test('deleting the object frees the end where it was, and it is not attached again later (FR-006)', () => {
+  const b = world([E_EDGE, E_SPOT], [], [[100, 30], [25, 45]]);
+  const a = get(b, 'a'), r = copy(get(b, 'r')), where = tip(a, 0);
+  b.els = b.els.filter((e) => e.id !== 'r'); c.settle(b.els);
+  assert.equal(a.ends[0].kind, 'free'); assert.equal(a.ends[1].kind, 'free');
+  near(tip(a, 0), where);
+  assert.equal(a.b0, undefined); assert.equal(a.b1, undefined);
+  b.els.unshift(r); c.settle(b.els);
+  assert.equal(a.ends[0].kind, 'free', 'restoring the object attaches nothing');
+});
+
+test('archiving and restoring a board brings every arrow back unchanged', () => {
+  const b = world([E_EDGE, E_SPOT], [[110, 90]], [[100, 30], [25, 45]]);
+  const kept = JSON.stringify(b);
+  const back = JSON.parse(kept);
+  c.cleanBoard(back); c.settle(back.els);
+  assert.equal(JSON.stringify(back), kept);
+});
+
+test('moving an arrow alone lets its ends go; moving it with its objects keeps them', () => {
+  const b = world([E_EDGE, { to: 'q', kind: 'spot', u: 0, v: 0.5 }], [], [[100, 30], [300, 30]]), a = get(b, 'a');
+  c.loosen(b.els, ['a']); c.settle(b.els);
+  eq(a.ends.map((d) => d.kind), ['free', 'free']);
+  const k = world([E_EDGE, { to: 'q', kind: 'spot', u: 0, v: 0.5 }], [], [[100, 30], [300, 30]]);
+  c.loosen(k.els, ['a', 'r', 'q']); c.settle(k.els);
+  eq(get(k, 'a').ends.map((d) => d.kind), ['edge', 'spot']);
+  const half = world([E_EDGE, { to: 'q', kind: 'spot', u: 0, v: 0.5 }], [], [[100, 30], [300, 30]]);
+  c.loosen(half.els, ['a', 'r']); c.settle(half.els);
+  assert.equal(get(half, 'a').ends[0].kind, 'edge', 'one end held by something moving too stays held');
+});
+
+test('a copy keeps an end attached only when its object was copied too (FR-008)', () => {
+  const b = world([E_EDGE, { to: 'q', kind: 'spot', u: 0, v: 0.5 }], [[110, 20]], [[100, 30], [300, 30]]);
+  const withBoth = copy(b.els.filter((e) => e.id !== 'q')), map = { r: 'r2', a: 'a2' };
+  withBoth.forEach((e) => { e.id = map[e.id]; });
+  c.rebind(withBoth, map);
+  const a2 = withBoth.find((e) => e.id === 'a2');
+  eq(plain(a2.ends[0]), { to: 'r2', kind: 'edge', u: 1, v: 0.5 });
+  assert.equal(a2.ends[1].kind, 'free');
+  eq(plain(a2.bends), [[110, 20]]);
+  const alone = copy([get(b, 'a')]); alone[0].id = 'a3';
+  c.rebind(alone, { a: 'a3' });
+  eq(alone[0].ends.map((d) => d.kind), ['free', 'free']);
+  const board = { els: b.els.concat(withBoth, alone), links: [] };
+  board.els.forEach((e) => { if (e.id === 'r2') { e.x += 500; } });
+  c.cleanBoard(board); c.settle(board.els);
+  assert.equal(board.els.length, 6);
+  near(tip(get(board, 'a2'), 0), [600, 30]);
+  near(tip(get(board, 'a'), 0), [100, 30]);
+});
+
+test('pasting a board with clashing ids keeps arrows pointed at their own objects', () => {
+  const b = world([E_EDGE, E_FREE], [], [[100, 30], [200, 150]]);
+  const dup = copy(b.els.filter((e) => e.id !== 'q'));
+  const board = { els: b.els.concat(dup), links: [] };
+  c.cleanBoard(board); c.settle(board.els);
+  assert.equal(new Set(board.els.map((e) => e.id)).size, board.els.length);
+  board.els.filter((e) => e.type === 'arrow').forEach((a) => assert.ok(board.els.some((o) => o.id === a.ends[0].to)));
+});
+
+test('undo and redo give back the same arrows', () => {
+  const b = world([E_EDGE, E_SPOT], [[110, 90]], [[100, 30], [25, 45]]), before = JSON.stringify(b);
+  get(b, 'r').x = 70; get(b, 'r').w = 150; c.settle(b.els);
+  const moved = JSON.stringify(b);
+  assert.notEqual(moved, before);
+  const undone = JSON.parse(before); c.cleanBoard(undone); c.settle(undone.els);
+  assert.equal(JSON.stringify(undone), before);
+  const redone = JSON.parse(moved); c.cleanBoard(redone); c.settle(redone.els);
+  assert.equal(JSON.stringify(redone), moved);
+});
+
+/* ---------- unusual boards (T016) ---------- */
+test('an arrow with both ends on the same object works and survives', () => {
+  const b = world([E_EDGE, { to: 'r', kind: 'spot', u: 0, v: 0 }], [[150, 90]], [[100, 30], [0, 0]]);
+  const r = get(b, 'r'); r.x = 30; r.w = 140; c.settle(b.els);
+  const a = get(b, 'a');
+  near(tip(a, 0), [170, 30]); near(tip(a, 1), [30, 0]);
+});
+
+test('an arrow to an object inside another keeps both ends', () => {
+  const objs = [rect('r', 0, 0, 400, 300), rect('q', 100, 100, 60, 40)];
+  const b = world([{ to: 'r', kind: 'edge', u: 0, v: 0.5 }, { to: 'q', kind: 'spot', u: 0.5, v: 0.5 }], [], [[0, 150], [130, 120]], objs);
+  get(b, 'r').x = 50; c.settle(b.els);
+  near(tip(get(b, 'a'), 0), [50, 150]);
+  assert.equal(get(b, 'a').ends[1].to, 'q');
+});
+
+test('an arrow on a group member and on a note-like object holds as for any object', () => {
+  const objs = [rect('r', 0, 0, 100, 60, { g: 'grp' }), rect('q', 300, 0, 100, 60, { g: 'grp', type: 'sticky' })];
+  const b = world([E_EDGE, { to: 'q', kind: 'spot', u: 0.5, v: 0.5 }], [], [[100, 30], [350, 30]], objs);
+  objs.forEach((o) => { const e = get(b, o.id); e.x += 25; });
+  c.settle(b.els);
+  near(tip(get(b, 'a'), 0), [125, 30]); near(tip(get(b, 'a'), 1), [375, 30]);
+});
+
+test('an object resized to nothing or sent far away leaves finite numbers', () => {
+  const b = world([E_EDGE, E_SPOT], [[110, 90]], [[100, 30], [25, 45]]), r = get(b, 'r');
+  r.w = 0; r.h = 0; c.settle(b.els);
+  get(b, 'a').pts.forEach((p) => p.forEach((n) => assert.ok(Number.isFinite(n))));
+  r.x = 1e7; r.y = -1e7; r.w = 100; r.h = 60; c.settle(b.els);
+  get(b, 'a').pts.forEach((p) => p.forEach((n) => assert.ok(Number.isFinite(n))));
+  assert.equal(get(b, 'a').bends.length, 1);
+});

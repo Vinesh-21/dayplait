@@ -391,13 +391,18 @@
     if (e.ends.some(function (n) { return !n; })) delete e.ends;
   }
   /* the ends and bends the older fields describe */
-  function endsFromOld(e, byId) {
+  /* prev: the ends it had before, so an edge end that stays put is not mistaken for a spot when the older fields change */
+  function endsFromOld(e, byId, prev) {
     var last = e.pts.length - 1;
     var ends = [0, last].map(function (i, n) {
       var h = e[ENDS[n]], tip = [e.pts[i][0], e.pts[i][1]];
       var t = h && byId['~' + h.id];
       if (!t || !HOLDABLE[t.type] || t === e) return { to: null, kind: 'free', x: tip[0], y: tip[1] };
-      if (h.u !== undefined) return { to: h.id, kind: 'spot', u: h.u, v: h.v };
+      if (h.u !== undefined) {
+        var was = prev && prev[n];
+        if (was && was.kind === 'edge' && !was.face && was.to === h.id && Math.abs(was.u - h.u) < 0.001 && Math.abs(was.v - h.v) < 0.001) return { to: h.id, kind: 'edge', u: h.u, v: h.v };
+        return { to: h.id, kind: 'spot', u: h.u, v: h.v };
+      }
       var b = bb(t), q = unturned(t, [e.x + tip[0], e.y + tip[1]]);
       return { to: h.id, kind: 'edge', u: b.w ? clamp((q[0] - b.x) / b.w, 0, 1) : 0.5, v: b.h ? clamp((q[1] - b.y) / b.h, 0, 1) : 0.5, face: true };
     });
@@ -448,7 +453,7 @@
       /* the older fields place a face end, so it takes the place they gave it */
       e.ends = e.ends.map(function (d, n) { return d.kind === 'edge' && d.face && again.ends[n].kind === 'edge' ? again.ends[n] : d; });
     } else {
-      var built = endsFromOld(e, byId);
+      var built = endsFromOld(e, byId, e.ends);
       e.ends = built.ends; e.bends = built.bends;
     }
     e.lf = view;
@@ -474,6 +479,12 @@
   /* point copied lines at the copies; what was not copied with them is let go */
   function rebind(copies, map) {
     copies.forEach(function (c) {
+      if (c.ends) c.ends = c.ends.map(function (d, n) {
+        if (d.kind === 'free') return d;
+        if (own(map, d.to)) return Object.assign({}, d, { to: map[d.to] });
+        var tip = c.pts && c.pts[n ? c.pts.length - 1 : 0] || [0, 0];
+        return { to: null, kind: 'free', x: tip[0], y: tip[1] };
+      });
       ENDS.forEach(function (k) { if (!c[k]) return; if (own(map, c[k].id)) c[k] = Object.assign({}, c[k], { id: map[c[k].id] }); else delete c[k]; });
     });
   }
@@ -745,7 +756,10 @@
       ids[e.id] = 1; return true;
     });
     function id(v) { return own(renamed, '~' + v) ? renamed['~' + v] : v; }
-    b.els.forEach(function (e) { ENDS.forEach(function (k) { if (!e[k]) return; e[k].id = id(e[k].id); if (!own(ids, e[k].id)) delete e[k]; }); });
+    b.els.forEach(function (e) {
+      ENDS.forEach(function (k) { if (!e[k]) return; e[k].id = id(e[k].id); if (!own(ids, e[k].id)) delete e[k]; });
+      if (e.ends) e.ends.forEach(function (d) { if (d.kind !== 'free') d.to = id(d.to); });
+    });
     syncArrows(b.els);
     b.links = (Array.isArray(b.links) ? b.links : []).filter(Array.isArray).map(function (l) {
       var out = [id(l[0]), id(l[1])]; if (isPair(l[2])) out.push([l[2][0], l[2][1]]); return out;
