@@ -15,6 +15,7 @@
 - Q: Should plain straight lines (the Line tool) get bend points too, or only arrows? → A: Arrows and plain lines, with the same behaviour. Pen strokes stay as they are.
 - Q: What is the most bend points one arrow may have? → A: 50. At the limit no more are added and the person is told why.
 - Q: When an object an arrow end is tied to moves, do the bends stay or move? → A: They stay in place. Only the pieces next to the moved end are redrawn.
+- Q: While dragging a bend, should it snap to line up with its neighbours? → A: Only while Shift is held. A plain drag places the bend freely.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -49,8 +50,9 @@ A person moves a bend point to reshape the arrow, and removes a bend point they 
 2. **Given** an arrow with bend points, **When** the person removes one (by double-clicking it, or selecting it and pressing Delete), **Then** that point disappears and the arrow is drawn straight between its neighbours.
 3. **Given** an arrow with one bend point, **When** the person removes it, **Then** the arrow is a single straight piece between its ends.
 4. **Given** an arrow with bend points selected, **When** the person presses Delete while a bend point is selected, **Then** only that point is removed, not the arrow. With no bend point selected, Delete removes the arrow as before.
-5. **Given** a bend point being dragged, **When** the person presses Escape, **Then** it returns to where it was.
-6. **Given** any change to a bend point, **When** the person uses Undo, **Then** the arrow goes back to how it was before that change.
+5. **Given** a bend point being dragged, **When** the person holds Shift, **Then** the bend lines up with a neighbouring point so the piece next to it is exactly horizontal or vertical; without Shift it is placed freely.
+6. **Given** a bend point being dragged, **When** the person presses Escape, **Then** it returns to where it was.
+7. **Given** any change to a bend point, **When** the person uses Undo, **Then** the arrow goes back to how it was before that change.
 
 ---
 
@@ -124,8 +126,9 @@ Words written on the arrow, arrowheads, line style and thickness, selecting and 
 - **FR-014**: Boards saved before this feature MUST open unchanged, and arrows without bends MUST behave exactly as today, including the curve handle.
 - **FR-015**: Bend data read from a board file, backup or other tool's drawing MUST be checked and cleaned before use: wrong shapes and non-numbers dropped, the number of points limited, and nothing in it able to run code.
 - **FR-016**: A board drawn by an agent (agent access) MUST keep working, and agents MUST NOT lose the bends of an arrow they read and write back. Giving agents a way to create bends is not part of this feature.
-- **FR-018**: An arrow MUST NOT have more than 50 bend points. At that number, clicking the line adds nothing and a short message says the limit is reached.
 - **FR-017**: A person MUST be able to tell by feel when they hit a bend point or the line: the pointer changes over each, and each has a target large enough to hit comfortably at any zoom.
+- **FR-018**: An arrow MUST NOT have more than 50 bend points. At that number, clicking the line adds nothing and a short message says the limit is reached.
+- **FR-019**: While a bend is being dragged with Shift held, it MUST line up with a neighbouring point so the piece next to it is exactly horizontal or vertical. Without Shift it MUST move freely. The same alignment MUST be offered from the keyboard.
 
 ### Key Entities *(include if feature involves data)*
 
