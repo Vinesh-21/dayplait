@@ -8,6 +8,12 @@
 
 **Input**: User description: "Arrow data model (foundation). Problem: Arrows on the canvas currently always attach to an object's edge. Free endpoints and bend points need a different storage model, and auto-arrange needs the same model. Needed: (1) Each arrow end records what it is attached to (an object ID or nothing) and where on it: an edge point, a relative spot inside the object, or an absolute free position. (2) Each arrow has an ordered list of bend points. (3) Existing arrows are migrated to the new format without any visible change. (4) Moving or resizing an object updates the arrows attached to it."
 
+## Clarifications
+
+### Session 2026-12-15
+
+- Q: When an object an arrow is attached to is moved, what do the arrow's bend points do? → A: They stay where they were drawn; only the attached ends follow the object.
+
 ## Overview
 
 This is a foundation. It changes how a board remembers its arrows, so later features can build on it: arrow ends that sit free or inside an object, arrows with several bends, and auto-arrange. On its own, a person sees no change: every existing board looks and behaves the same, and arrows still follow the objects they are attached to.
@@ -33,7 +39,7 @@ A person opens a board they drew before this change. Every arrow is where it was
 
 ### User Story 2 - Arrows follow their objects (Priority: P1)
 
-A person moves or resizes an object. Every arrow attached to it follows: an end on the edge stays on the edge, an end at a spot inside stays at the same relative spot, and bends stay where they were drawn unless the arrow is made to follow.
+A person moves or resizes an object. Every arrow attached to it follows: an end on the edge stays on the edge, an end at a spot inside stays at the same relative spot, and bends stay where they were drawn (only the attached ends follow the object).
 
 **Why this priority**: This is today's behaviour and must survive the new storage; without it, the foundation breaks boards the moment something is dragged.
 
@@ -45,7 +51,7 @@ A person moves or resizes an object. Every arrow attached to it follows: an end 
 2. **Given** an arrow end attached at a relative spot inside a shape, **When** the shape is resized, **Then** the end is at the same relative spot in the new size.
 3. **Given** an arrow end that is free, **When** a nearby shape is moved, **Then** the end does not move.
 4. **Given** an arrow end attached to a shape, **When** the shape is deleted, **Then** the end becomes free and stays where it was.
-5. **Given** a shape moved together with an arrow attached to it, **When** both move, **Then** the arrow keeps its shape and its bends move with it.
+5. **Given** an arrow with bends and a shape it is attached to, **When** both are moved together, **Then** the arrow keeps its shape and its bends move with it, because the arrow moves as a whole.
 6. **Given** an arrow moved by itself, **When** it is dropped, **Then** its attached ends let go, as they do today.
 7. **Given** a copied or pasted selection, **When** an arrow was copied without the object it is attached to, **Then** that end is free in the copy; when both were copied, the copy is attached to the copied object.
 
@@ -63,7 +69,7 @@ The stored arrow can say, for each end, "attached to this object at its edge", "
 
 1. **Given** an arrow with an end attached at the edge, one attached inside, and a free end, **When** the board is saved and reloaded, **Then** each end is the same kind and at the same place.
 2. **Given** an arrow with three bend points in order, **When** the board is saved, reloaded, exported and imported, **Then** the bends are in the same order and the same places.
-3. **Given** an arrow with bends, **When** its attached object is moved, **Then** the arrow's ends follow and its bends keep their order.
+3. **Given** an arrow with bends, **When** an object it is attached to is moved on its own, **Then** the attached ends follow and the bends stay exactly where they were, in the same order.
 4. **Given** the data of a board written by an assistant or an import with arrows in the new form, **When** it is loaded, **Then** invalid values (an unknown kind, a spot outside the allowed range, a missing object, a bend that is not a point) are repaired or dropped, and the board still opens.
 
 ---
@@ -88,7 +94,7 @@ The stored arrow can say, for each end, "attached to this object at its edge", "
 - **FR-002**: An end attached to an object MUST record where on it: a point on its edge, a relative spot inside it (kept as a share of the object's width and height), or, for an end attached to nothing, an absolute position on the board.
 - **FR-003**: An arrow MUST hold an ordered list of bend points, possibly empty. Order MUST be kept through save, load, export, import, copy, paste and undo.
 - **FR-004**: Every board, backup, export and import saved before this change MUST open and look the same after it: ends, curves, arrowheads, text, colours and layer order unchanged. The conversion MUST be safe to run more than once (a second run changes nothing).
-- **FR-005**: Moving, resizing or rotating an object MUST update every arrow end attached to it: an edge end stays on the edge, an inside end keeps its relative spot, a free end does not move.
+- **FR-005**: Moving, resizing or rotating an object MUST update every arrow end attached to it: an edge end stays on the edge, an inside end keeps its relative spot, a free end does not move. Bend points MUST NOT move when only the attached object moves; they move only with the arrow as a whole.
 - **FR-006**: Deleting, archiving or trashing an object MUST leave the arrows attached to it in place, with the affected ends free where they were; restoring the object MUST NOT silently re-attach them.
 - **FR-007**: Moving an arrow on its own MUST release its attached ends, and moving it together with the objects it is attached to MUST keep them attached, as today.
 - **FR-008**: Copying, pasting, duplicating and importing MUST keep an end attached only when the object it is attached to came with it; otherwise the end is free.
