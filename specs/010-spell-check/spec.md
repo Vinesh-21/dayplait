@@ -124,7 +124,7 @@ When reminders exist, their titles are spell checked. Reminders do not exist in 
 
 - **SC-001**: A misspelled word typed in each prose field listed in FR-001 is marked within 1 second.
 - **SC-002**: 0 marks appear in any technical field listed in FR-003.
-- **SC-003**: Typing in a note of 20,000 words stays as responsive as without spell checking (no lag a person can notice).
+- **SC-003**: In a note of 20,000 words, the time from pressing a key to seeing the letter is within 20% of the time with spell checking off.
 - **SC-004**: A word added to the dictionary is not marked again after the app is restarted.
 - **SC-005**: Saved, exported and backed-up text is identical with and without spell checking.
 - **SC-006**: No text leaves the computer because of spell checking.

@@ -27,7 +27,7 @@ description: "Task list for the Spell check feature"
 - [ ] T002 Add the setting to `store.js`: read `data-model.md Spell check setting.wd-spellcheck` through `WD.pref` (on unless it is off), `WD.setSpellcheck(on)` to save it, and `WD.spellcheckOn()` to read it; export them on `WD`
 - [ ] T003 Add the rule from `contracts/field-rules.md` to `store.js`: `WD.applySpellcheck(root)` sets `spellcheck` on every text field, text area and editable area under `root` (prose true when on, technical `data-nospell` always false, everything false when off); skip checkboxes, number, date, password and file inputs
 - [ ] T004 Make `store.js` apply the rule when a page opens, when the setting changes, and to fields added later (a `MutationObserver` on the page body that handles only added nodes, so typing in a long note is not slowed)
-- [ ] T005 [P] Tests in `tests/spellcheck.test.js`: the setting defaults to on, is off only when `data-model.md Spell check setting.wd-spellcheck` says off, ignores an unreadable value, and changing it re-applies at once; saved text is identical with the setting on and off
+- [ ] T005 [P] Tests in `tests/spellcheck.test.js`: the setting defaults to on, is off only when `data-model.md Spell check setting.wd-spellcheck` says off, ignores an unreadable value, and changing it re-applies at once; saved text is identical with the setting on and off; the rule and the watcher do nothing harmful when the browser has no spell checker or no `MutationObserver` (FR-008); the setting is not part of the saved data or a backup
 
 **Checkpoint**: the rule and setting work; no page is marked yet.
 
@@ -84,15 +84,15 @@ description: "Task list for the Spell check feature"
 - [ ] T020 [P] Add a test that fails when a new text field has no kind: every field in `*.dc.html` is either marked `data-nospell` or listed as prose in the test (`tests/spellcheck.test.js`)
 - [ ] T021 [P] Update `docs/USAGE.md`, `README.md` and `CHANGELOG.md` (what is checked, the setting, the Shift + right-click tip)
 - [ ] T022 [P] Add the "Spell check" section to `agent/coverage.json` with a reason (a screen-only feature) so the usage guide test passes
-- [ ] T023 Typing speed: type in a 20,000 word note with the setting on and off in a browser and compare; record it (spec SC-003)
-- [ ] T024 Run `npm test`, `npm run build` and the quickstart in a browser: the field values change with the setting and no console errors appear
-- [ ] T025 Manual check in the desktop app on macOS and on Windows, with a throwaway storage folder (quickstart step 3): marks, suggestions, add to dictionary and restart, network off, setting off, Shift + right-click in a note; record what was not tried in the release notes
+- [ ] T023 Typing speed: type in a 20,000 word note with the setting on and off in a browser; the key-to-letter time with it on must be within 20% of off (spec SC-003); record both numbers
+- [ ] T024 Run `npm test`, `npm run build` and the quickstart in a browser: the field values change with the setting and no console errors appear; also check, as the constitution requires for anything people see or click, the Settings switch and the marked fields at 360 px wide, and the canvas text box with a side panel open, with nothing out of reach
+- [ ] T025 Manual check in the desktop app on macOS and on Windows, with a throwaway storage folder (quickstart step 3), as a checklist with one line per item and platform so "not tried" is visible: marks, suggestions, add to dictionary and restart, network off, setting off, Shift + right-click in a note, and the computer set to a second language (FR-009: the checked language follows the computer); record what was not tried in the release notes
 
 ## Dependencies and order
 
 - Phase 1, then Phase 2 (blocks everything).
 - US1 (notes) and US2 (doubts) are P1 and independent of each other. US3 and US4 are P2 and independent. US5 is reserved.
-- Phase 8 needs Phase 2; T017 should follow the page tasks so no page is missed.
+- Phase 8 needs Phase 2. T017 belongs in the first release: a field is prose unless marked, so the shared quick capture and search boxes must be marked before anything ships.
 - Polish last. T025 needs a Mac and a Windows machine and cannot be done in this cloud session.
 
 ## Parallel examples
@@ -102,6 +102,6 @@ description: "Task list for the Spell check feature"
 
 ## Implementation strategy
 
-1. MVP: Phases 1 to 3 plus T018: the setting and notes marked correctly, code skipped.
-2. Add doubts (US2), then tasks (US3), then canvas (US4), then the shared boxes (T017).
+1. MVP: Phases 1 to 3 plus T017 and T018: the setting, notes marked correctly with code skipped, and the shared boxes marked so no search or name box is checked.
+2. Add doubts (US2), then tasks (US3), then canvas (US4).
 3. Finish with the tests that guard new fields (T020), docs, and the desktop check (T025).
