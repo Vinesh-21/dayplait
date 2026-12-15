@@ -86,8 +86,8 @@
 .cv-menu .cv-r .cv-mi, .cv-boards .cv-r .cv-mi, .cv-layers .cv-r .cv-mi { flex: 1; min-width: 0; }
 .cv-menu .cv-x, .cv-boards .cv-x, .cv-layers .cv-x { width: 28px; height: 28px; flex: 0 0 auto; border: 0; border-radius: 6px; background: transparent; color: var(--cv-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .cv-menu .cv-x:hover, .cv-boards .cv-x:hover, .cv-layers .cv-x:hover { background: var(--cv-chip); color: var(--cv-ink); }
-/* narrow windows and touch: larger tap targets for the board and collection buttons */
-@media (max-width: 859px), (pointer: coarse) { .cv-boards .cv-x { width: 40px; height: 40px; } }
+/* narrow windows and touch: larger tap targets for the icon buttons in the menu, Boards and Layers panels */
+@media (max-width: 859px), (pointer: coarse) { .cv-menu .cv-x, .cv-boards .cv-x, .cv-layers .cv-x { width: 40px; height: 40px; } }
 .cv-back-btn { padding: 0 16px; height: 40px; }
 .cv-menu hr, .cv-boards hr { border: 0; border-top: 1px solid var(--cv-hair); margin: 6px 0; width: 100%; }
 .cv-menu h5, .cv-boards h5 { margin: 6px 10px 4px; font-size: 11px; font-weight: 600; letter-spacing: .5px; text-transform: uppercase; color: var(--cv-muted); }
