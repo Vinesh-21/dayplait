@@ -1,0 +1,332 @@
+{
+ "note": "A board as saved before spec 011 (older arrow form), the way the old code drew it, and the old timing of 2,000 arrows (milliseconds, on the machine that made it).",
+ "board": {
+  "id": "fx",
+  "name": "Old arrows",
+  "task": "",
+  "els": [
+   {
+    "id": "r1",
+    "type": "rect",
+    "x": 0,
+    "y": 0,
+    "w": 100,
+    "h": 60,
+    "text": "",
+    "color": "sky",
+    "stroke": "",
+    "fillStyle": "solid",
+    "sw": 2,
+    "dash": "solid"
+   },
+   {
+    "id": "r2",
+    "type": "rect",
+    "x": 300,
+    "y": 0,
+    "w": 100,
+    "h": 60,
+    "text": "",
+    "color": "sky",
+    "stroke": "",
+    "fillStyle": "solid",
+    "sw": 2,
+    "dash": "solid"
+   },
+   {
+    "id": "d1",
+    "type": "diamond",
+    "x": 0,
+    "y": 200,
+    "w": 100,
+    "h": 80,
+    "text": "",
+    "color": "sky",
+    "stroke": "",
+    "fillStyle": "solid",
+    "sw": 2,
+    "dash": "solid"
+   },
+   {
+    "id": "o1",
+    "type": "ellipse",
+    "x": 300,
+    "y": 200,
+    "w": 120,
+    "h": 80,
+    "text": "",
+    "color": "sky",
+    "stroke": "",
+    "fillStyle": "solid",
+    "sw": 2,
+    "dash": "solid",
+    "a": 0.4
+   },
+   {
+    "id": "a-float",
+    "type": "arrow",
+    "x": 100,
+    "y": 30,
+    "w": 200,
+    "h": 0,
+    "pts": [
+     [
+      0,
+      0
+     ],
+     [
+      200,
+      0
+     ]
+    ],
+    "color": "none",
+    "stroke": "",
+    "fillStyle": "solid",
+    "sw": 2,
+    "dash": "solid",
+    "text": "",
+    "b0": {
+     "id": "r1"
+    },
+    "b1": {
+     "id": "r2"
+    }
+   },
+   {
+    "id": "a-spot",
+    "type": "arrow",
+    "x": 100,
+    "y": 20,
+    "w": 200,
+    "h": 0,
+    "pts": [
+     [
+      0,
+      10
+     ],
+     [
+      200,
+      10
+     ]
+    ],
+    "color": "none",
+    "stroke": "",
+    "fillStyle": "solid",
+    "sw": 2,
+    "dash": "solid",
+    "text": "",
+    "b0": {
+     "id": "r1",
+     "u": 1,
+     "v": 0.5
+    },
+    "b1": {
+     "id": "r2",
+     "u": 0,
+     "v": 0.5
+    }
+   },
+   {
+    "id": "a-free",
+    "type": "arrow",
+    "x": 500,
+    "y": 300,
+    "w": 150,
+    "h": 100,
+    "pts": [
+     [
+      0,
+      0
+     ],
+     [
+      150,
+      100
+     ]
+    ],
+    "color": "none",
+    "stroke": "",
+    "fillStyle": "solid",
+    "sw": 2,
+    "dash": "solid",
+    "text": ""
+   },
+   {
+    "id": "a-curved",
+    "type": "arrow",
+    "x": 50,
+    "y": 60,
+    "w": 3.9222316145393137,
+    "h": 155.14792899408283,
+    "pts": [
+     [
+      22.85714285714286,
+      0
+     ],
+     [
+      18.934911242603548,
+      155.14792899408283
+     ]
+    ],
+    "color": "none",
+    "stroke": "",
+    "fillStyle": "solid",
+    "sw": 2,
+    "dash": "solid",
+    "text": "",
+    "b0": {
+     "id": "r1"
+    },
+    "b1": {
+     "id": "d1"
+    },
+    "cp": [
+     80,
+     75
+    ],
+    "bow": [
+     40,
+     0
+    ]
+   },
+   {
+    "id": "a-bent",
+    "type": "arrow",
+    "x": 50,
+    "y": 280,
+    "w": 271.01056001059925,
+    "h": 107.77777777777777,
+    "pts": [
+     [
+      22.22222222222223,
+      -17.77777777777777
+     ],
+     [
+      100,
+      60
+     ],
+     [
+      200,
+      20
+     ],
+     [
+      250,
+      90
+     ],
+     [
+      293.2327822328215,
+      -3.6710281711131643
+     ]
+    ],
+    "color": "none",
+    "stroke": "",
+    "fillStyle": "solid",
+    "sw": 2,
+    "dash": "solid",
+    "text": "",
+    "b0": {
+     "id": "d1"
+    },
+    "b1": {
+     "id": "o1"
+    }
+   },
+   {
+    "id": "a-text",
+    "type": "arrow",
+    "x": 450,
+    "y": 100,
+    "w": 120,
+    "h": 0,
+    "pts": [
+     [
+      0,
+      0
+     ],
+     [
+      120,
+      0
+     ]
+    ],
+    "color": "none",
+    "stroke": "",
+    "fillStyle": "solid",
+    "sw": 3,
+    "dash": "dashed",
+    "text": "then",
+    "ah0": "triangle",
+    "ah1": "dot"
+   },
+   {
+    "id": "a-damaged",
+    "type": "arrow",
+    "x": 600,
+    "y": 20,
+    "w": 80,
+    "h": 80,
+    "pts": [
+     [
+      0,
+      0
+     ],
+     [
+      80,
+      80
+     ]
+    ],
+    "color": "none",
+    "stroke": "",
+    "fillStyle": "solid",
+    "sw": 2,
+    "dash": "solid",
+    "text": ""
+   }
+  ],
+  "links": [
+   [
+    "r1",
+    "r2"
+   ],
+   [
+    "d1",
+    "o1",
+    [
+     10,
+     -20
+    ]
+   ]
+  ]
+ },
+ "drawn": {
+  "r1": "<g opacity=\"1\"><path d=\"M10 0H90Q100 0 100 10V50Q100 60 90 60H10Q0 60 0 50V10Q0 0 10 0Z\" fill=\"#a8c8e8\"/><path d=\"M10 0H90Q100 0 100 10V50Q100 60 90 60H10Q0 60 0 50V10Q0 0 10 0Z\" fill=\"none\" stroke=\"#292524\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g>",
+  "r2": "<g opacity=\"1\"><path d=\"M310 0H390Q400 0 400 10V50Q400 60 390 60H310Q300 60 300 50V10Q300 0 310 0Z\" fill=\"#a8c8e8\"/><path d=\"M310 0H390Q400 0 400 10V50Q400 60 390 60H310Q300 60 300 50V10Q300 0 310 0Z\" fill=\"none\" stroke=\"#292524\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g>",
+  "d1": "<g opacity=\"1\"><path d=\"M50 200L100 240L50 280L0 240Z\" fill=\"#a8c8e8\"/><path d=\"M50 200L100 240L50 280L0 240Z\" fill=\"none\" stroke=\"#292524\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g>",
+  "o1": "<g opacity=\"1\" transform=\"rotate(22.9 360 240)\"><path d=\"M300 240a60 40 0 1 0 120 0a60 40 0 1 0 -120 0Z\" fill=\"#a8c8e8\"/><path d=\"M300 240a60 40 0 1 0 120 0a60 40 0 1 0 -120 0Z\" fill=\"none\" stroke=\"#292524\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g>",
+  "a-float": "<g opacity=\"1\"><path d=\"M100 30L300 30\" fill=\"none\" stroke=\"#000\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M285.6 37L300 30L285.6 23\" fill=\"none\" stroke=\"#000\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g>",
+  "a-spot": "<g opacity=\"1\"><path d=\"M100 30L300 30\" fill=\"none\" stroke=\"#000\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M285.6 37L300 30L285.6 23\" fill=\"none\" stroke=\"#000\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g>",
+  "a-free": "<g opacity=\"1\"><path d=\"M500 300L650 400\" fill=\"none\" stroke=\"#000\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M634.2 397.8L650 400L641.9 386.2\" fill=\"none\" stroke=\"#000\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g>",
+  "a-curved": "<g opacity=\"1\"><path d=\"M72.9 60Q130 135 68.9 215.1\" fill=\"none\" stroke=\"#000\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M72.1 199.5L68.9 215.1L83.2 207.9\" fill=\"none\" stroke=\"#000\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g>",
+  "a-bent": "<g opacity=\"1\"><path d=\"M72.2 262.2L150 340L250 300L300 370L343.2 276.3\" fill=\"none\" stroke=\"#000\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M343.5 292.3L343.2 276.3L330.9 286.5\" fill=\"none\" stroke=\"#000\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g>",
+  "a-text": "<g opacity=\"1\"><g mask=\"url(#cvlbla-text)\"><path d=\"M450 100L570 100\" fill=\"none\" stroke=\"#000\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-dasharray=\"16 12\"/><circle cx=\"570\" cy=\"100\" r=\"5.8\" fill=\"#000\"/><path d=\"M450 100L466.6 93L466.6 107Z\" fill=\"#000\" stroke=\"#000\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><text font-family=\"Inter,-apple-system,'Segoe UI',sans-serif\" font-size=\"16\" fill=\"#000\" text-anchor=\"middle\" xml:space=\"preserve\"><tspan x=\"510\" y=\"105.2\">then</tspan></text></g><mask id=\"cvlbla-text\" maskUnits=\"userSpaceOnUse\" x=\"-17.2\" y=\"-367.2\" width=\"1054.4\" height=\"934.4\"><rect x=\"-17.2\" y=\"-367.2\" width=\"1054.4\" height=\"934.4\" fill=\"#fff\"/><rect x=\"488.4\" y=\"88\" width=\"43.2\" height=\"24\" rx=\"4\" fill=\"#000\"/></mask>",
+  "a-damaged": "<g opacity=\"1\"><path d=\"M600 20L680 100\" fill=\"none\" stroke=\"#000\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M664.9 94.7L680 100L674.7 84.9\" fill=\"none\" stroke=\"#000\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g>"
+ },
+ "links": [
+  [
+   100,
+   30,
+   300,
+   30
+  ],
+  [
+   88.88888888888889,
+   231.11111111111111,
+   305.17130708278455,
+   223.75446135786208,
+   225,
+   200
+  ]
+ ],
+ "baseline": {
+  "cleanBoardMs": 14.899362,
+  "settleMs": 6.5020378
+ }
+}

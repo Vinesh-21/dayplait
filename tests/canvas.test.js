@@ -56,6 +56,10 @@ test('cleaning keeps a normal board unchanged', () => {
   ];
   const board = { els: JSON.parse(JSON.stringify(els)), links: [['eab12', 'eab14'], ['eab12', 'eab13', [4, -2]]] };
   c.cleanBoard(board);
+  /* an arrow also gets its ends, bends and fingerprint (spec 011); everything else is as it was */
+  const arrow = board.els.find((e) => e.type === 'arrow');
+  assert.equal(arrow.ends.length, 2);
+  delete arrow.ends; delete arrow.bends; delete arrow.lf;
   assert.deepEqual(plain(board), { els, links: [['eab12', 'eab14'], ['eab12', 'eab13', [4, -2]]] });
 });
 

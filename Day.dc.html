@@ -130,7 +130,7 @@ a{color:inherit;text-decoration:none}
 <sc-if value="{{restoreOpen}}" hint-placeholder-val="{{ false }}">
 <label for="imp" style="font-size: 14px; color: {{t.muted}}; margin-top: 6px">Restore from a JSON backup</label>
 <input id="imp" type="file" accept=".json,application/json" onChange="{{onFile}}" style="font-size: 14px; color: {{t.ink}}">
-<textarea aria-label="Paste backup JSON" rows="3" value="{{pasted}}" onChange="{{onPasted}}" placeholder="Or paste backup JSON here" style="{{t.input}}height: auto; width: 100%; line-height: 1.4; resize: vertical;"></textarea>
+<textarea data-nospell aria-label="Paste backup JSON" rows="3" value="{{pasted}}" onChange="{{onPasted}}" placeholder="Or paste backup JSON here" style="{{t.input}}height: auto; width: 100%; line-height: 1.4; resize: vertical;"></textarea>
 <div><button type="button" onClick="{{importPasted}}" style="{{t.btnO}}">Import pasted JSON</button></div>
 </sc-if>
 <span aria-live="polite" style="font-size: 14px; color: {{t.muted}}">{{msg}}</span>
@@ -155,7 +155,7 @@ a{color:inherit;text-decoration:none}
 </div>
 <label for="captext" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Text</label>
 <input id="captext" type="text" autoFocus="{{capYes}}" value="{{capText}}" onChange="{{onCapText}}" placeholder="{{capPlaceholder}}" style="{{t.input}}width: 100%;">
-<sc-if value="{{showTo}}" hint-placeholder-val="{{ true }}"><input type="text" aria-label="{{capToLabel}}" value="{{capTo}}" onChange="{{onCapTo}}" placeholder="{{capToPlaceholder}}" style="{{t.input}}width: 100%;"></sc-if>
+<sc-if value="{{showTo}}" hint-placeholder-val="{{ true }}"><input data-nospell type="text" aria-label="{{capToLabel}}" value="{{capTo}}" onChange="{{onCapTo}}" placeholder="{{capToPlaceholder}}" style="{{t.input}}width: 100%;"></sc-if>
 <sc-if value="{{showTask}}" hint-placeholder-val="{{ true }}">
 <select aria-label="Task" value="{{capTask}}" onChange="{{onCapTask}}" style="{{t.input}}width: 100%;">
 <option value="">No task</option>
@@ -168,7 +168,7 @@ a{color:inherit;text-decoration:none}
 </sc-if>
 <sc-if value="{{isSearch}}" hint-placeholder-val="{{ false }}">
 <div style="display: flex; flex-direction: column; gap: 8px">
-<input type="text" aria-label="Search" autoFocus="{{capYes}}" value="{{searchQ}}" onChange="{{onSearchQ}}" placeholder="Search tasks, logs, doubts, notes and boards" style="{{t.input}}width: 100%;">
+<input data-nospell type="text" aria-label="Search" autoFocus="{{capYes}}" value="{{searchQ}}" onChange="{{onSearchQ}}" placeholder="Search tasks, logs, doubts, notes and boards" style="{{t.input}}width: 100%;">
 <div style="display: flex; flex-direction: column; max-height: 320px; overflow-y: auto">
 <sc-for list="{{results}}" as="r" hint-placeholder-count="3">
 <a href="{{r.href}}" onClick="{{r.go}}" style="display: flex; gap: 12px; align-items: center; padding: 12px 0; color: {{t.ink}}; {{t.row}}"><span style="{{t.pill}}background: {{t.chip}}; color: {{t.ink}};">{{r.kind}}</span><span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 500">{{r.title}}</span><span style="font-size: 13px; color: {{t.muted}}">{{r.sub}}</span></span></a>

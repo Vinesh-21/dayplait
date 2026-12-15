@@ -89,7 +89,7 @@ const Quote = Node.create({
 const NoteCode = quiet(CodeBlock, {
   addAttributes: () => ({ info: kept(''), fence: kept('```'), closed: kept(true), sid: hidden(null) }),
   parseHTML: () => [{ tag: 'pre', preserveWhitespace: 'full' }],
-  renderHTML: () => ['pre', blockAttributes('codeBlock', 'nt-code'), ['code', 0]],
+  renderHTML: () => ['pre', Object.assign(blockAttributes('codeBlock', 'nt-code'), { spellcheck: 'false' }), ['code', 0]],
 });
 
 /* content the editor cannot format: its characters exactly, with note links and tasks that open */
@@ -292,7 +292,7 @@ const LineBreak = Node.create({
 });
 
 /* ---------- formats ---------- */
-const NoteCodeMark = quiet(Code, { excludes: '' }); /* it can be combined with the others */
+const NoteCodeMark = quiet(Code, { excludes: '' }).configure({ HTMLAttributes: { spellcheck: 'false' } }); /* it can be combined with the others */
 
 /* A web link is drawn without an address to follow: no menu, middle click or drag can open it. */
 const WebLink = Mark.create({

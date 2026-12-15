@@ -63,7 +63,7 @@ a{color:inherit;text-decoration:none}
 </div>
 <label for="captext" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Text</label>
 <input id="captext" type="text" autoFocus="{{capYes}}" value="{{capText}}" onChange="{{onCapText}}" placeholder="{{capPlaceholder}}" style="{{t.input}}width: 100%;">
-<sc-if value="{{showTo}}" hint-placeholder-val="{{ true }}"><input type="text" aria-label="{{capToLabel}}" value="{{capTo}}" onChange="{{onCapTo}}" placeholder="{{capToPlaceholder}}" style="{{t.input}}width: 100%;"></sc-if>
+<sc-if value="{{showTo}}" hint-placeholder-val="{{ true }}"><input data-nospell type="text" aria-label="{{capToLabel}}" value="{{capTo}}" onChange="{{onCapTo}}" placeholder="{{capToPlaceholder}}" style="{{t.input}}width: 100%;"></sc-if>
 <sc-if value="{{showTask}}" hint-placeholder-val="{{ true }}">
 <select aria-label="Task" value="{{capTask}}" onChange="{{onCapTask}}" style="{{t.input}}width: 100%;">
 <option value="">No task</option>
@@ -76,7 +76,7 @@ a{color:inherit;text-decoration:none}
 </sc-if>
 <sc-if value="{{isSearch}}" hint-placeholder-val="{{ false }}">
 <div style="display: flex; flex-direction: column; gap: 8px">
-<input type="text" aria-label="Search" autoFocus="{{capYes}}" value="{{searchQ}}" onChange="{{onSearchQ}}" placeholder="Search tasks, logs, doubts, notes and boards" style="{{t.input}}width: 100%;">
+<input data-nospell type="text" aria-label="Search" autoFocus="{{capYes}}" value="{{searchQ}}" onChange="{{onSearchQ}}" placeholder="Search tasks, logs, doubts, notes and boards" style="{{t.input}}width: 100%;">
 <div style="display: flex; flex-direction: column; max-height: 320px; overflow-y: auto">
 <sc-for list="{{results}}" as="r" hint-placeholder-count="3">
 <a href="{{r.href}}" onClick="{{r.go}}" style="display: flex; gap: 12px; align-items: center; padding: 12px 0; color: {{t.ink}}; {{t.row}}"><span style="{{t.pill}}background: {{t.chip}}; color: {{t.ink}};">{{r.kind}}</span><span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 500">{{r.title}}</span><span style="font-size: 13px; color: {{t.muted}}">{{r.sub}}</span></span></a>
@@ -95,7 +95,7 @@ a{color:inherit;text-decoration:none}
 class Component extends DCLogic {
 constructor(props) {
 super(props);
-this.state = { boardId: '', headerMenu: false, hint: '' };
+this.state = { boardId: WD.pref('dayplait-cv-board', ''), headerMenu: false, hint: '' };
 this.cv = null;
 }
 componentDidMount() {
@@ -159,6 +159,7 @@ if (!d.boards.length) d.boards.push({ id: WD.uid('b'), name: 'Untitled board', t
 const dark = WD.isDark(d, this.props);
 const t = WD.theme(dark);
 const board = d.boards.find((b) => b.id === this.state.boardId) || d.boards[0];
+if (board && WD.pref('dayplait-cv-board', '') !== board.id) WD.setPref('dayplait-cv-board', board.id);
 this.curT = t;
 this.curBoard = board;
 setTimeout(() => this.syncEditor(), 0);
@@ -231,6 +232,8 @@ boardTask: board.task || '',
 boardOrigin: board.origin === 'agent' ? 'agent' : '',
 clearAgentMark: () => { board.origin = ''; self.commit(); },
 switchBoard: (id) => self.setState({ boardId: id }),
+archiveCollection: (id) => WD.archiveNow('boardCollection', id, () => { self.setState({ boardId: d.boards.some((b) => b.id === board.id) ? board.id : '' }); self.forceUpdate(); }),
+archiveBoard: (id) => WD.archiveNow('board', id, () => { self.setState({ boardId: id === board.id ? '' : board.id }); self.forceUpdate(); }),
 deleteBoard: (id) => { d.boards = d.boards.filter((x) => x.id !== id); self.setState({ boardId: id === board.id ? '' : board.id }); self.commit(); },
 newBoard: () => makeBoard('Untitled board', { els: [], links: [] }),
 useTemplate: (i) => { if (tplRows[i]) tplRows[i].use(); },

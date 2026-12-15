@@ -71,18 +71,19 @@ a{color:inherit;text-decoration:none}
 <button type="button" class="ghost" aria-label="Collapse notes sidebar" data-tip="Collapse notes sidebar" onClick="{{toggleSide}}" style="width: 34px; height: 34px; border-radius: 8px; color: {{t.body}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 7l-5 5 5 5M18 7l-5 5 5 5"></path></svg></button>
 </div>
 <label for="nq" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Filter notes</label>
-<input id="nq" type="text" value="{{q}}" onChange="{{onQ}}" placeholder="Filter notes" style="{{t.input}}width: 100%; height: 38px; padding: 8px 12px; font-size: 15px;">
+<input data-nospell id="nq" type="text" value="{{q}}" onChange="{{onQ}}" placeholder="Filter notes" style="{{t.input}}width: 100%; height: 38px; padding: 8px 12px; font-size: 15px;">
 <section aria-label="Notes" style="display: flex; flex-direction: column; gap: 10px; min-height: 0">
 <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
 <div class="grp" role="group" aria-label="{{g.groupLabel}}" onDragOver="{{g.dragOver}}" onDrop="{{g.drop}}" style="{{g.boxStyle}}">
 <div style="display: flex; align-items: center; gap: 2px; min-height: 34px">
 <sc-if value="{{g.isColl}}" hint-placeholder-val="{{ true }}"><button type="button" class="ghost" aria-label="{{g.toggleLabel}}" aria-expanded="{{g.open}}" onClick="{{g.toggle}}" style="flex: none; width: 26px; height: 26px; border-radius: 6px; color: {{t.muted}}; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="{{g.chev}}"><path d="M9 6l6 6-6 6"></path></svg></button></sc-if>
-<sc-if value="{{g.renaming}}" hint-placeholder-val="{{ false }}"><input type="text" aria-label="Collection name" autoFocus="{{g.yes}}" value="{{g.name}}" onChange="{{g.onRename}}" onKeyDown="{{g.renameKey}}" onBlur="{{g.endRename}}" style="flex: 1 1 auto; min-width: 0; box-sizing: border-box; height: 30px; padding: 0 8px; border-radius: 6px; border: 1px solid {{t.line}}; background: {{t.cardBg}}; color: {{t.ink}}; font-family: Inter, sans-serif; font-size: 15px; font-weight: 600"></sc-if>
+<sc-if value="{{g.renaming}}" hint-placeholder-val="{{ false }}"><input data-nospell type="text" aria-label="Collection name" autoFocus="{{g.yes}}" value="{{g.name}}" onChange="{{g.onRename}}" onKeyDown="{{g.renameKey}}" onBlur="{{g.endRename}}" style="flex: 1 1 auto; min-width: 0; box-sizing: border-box; height: 30px; padding: 0 8px; border-radius: 6px; border: 1px solid {{t.line}}; background: {{t.cardBg}}; color: {{t.ink}}; font-family: Inter, sans-serif; font-size: 15px; font-weight: 600"></sc-if>
 <sc-if value="{{g.notRenaming}}" hint-placeholder-val="{{ true }}"><span style="{{g.nameStyle}}">{{g.name}}</span></sc-if>
 <span style="flex: none; font-size: 12px; color: {{t.muted}}; padding: 0 4px">{{g.count}}</span>
 <sc-if value="{{g.isColl}}" hint-placeholder-val="{{ true }}"><span class="acts" style="flex: none; display: flex; align-items: center; color: {{t.muted}}">
 <button type="button" class="gbtn" aria-label="Add a note to {{g.name}}" data-tip="Add a note here" onClick="{{g.addNote}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
 <button type="button" class="gbtn" aria-label="Rename {{g.name}}" data-tip="Rename" onClick="{{g.startRename}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"></path></svg></button>
+<button type="button" class="gbtn" aria-label="Archive {{g.name}}" data-tip="Archive collection" onClick="{{g.archive}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4zM6 9v10h12V9M10 13h4"></path></svg></button>
 <button type="button" class="gbtn" aria-label="Delete {{g.name}}" data-tip="Delete collection" onClick="{{g.askDelete}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"></path></svg></button>
 </span></sc-if>
 </div>
@@ -123,6 +124,7 @@ a{color:inherit;text-decoration:none}
 </sc-for>
 </nav>
 <sc-if value="{{hasNote}}" hint-placeholder-val="{{ true }}">
+<button type="button" class="ghost" onClick="{{archiveNote}}" style="height: 34px; padding: 0 12px; border-radius: 8px; font-size: 14px; font-weight: 500; color: {{t.ink}}">Archive</button>
 <button type="button" class="ghost" onClick="{{removeNote}}" style="height: 34px; padding: 0 12px; border-radius: 8px; font-size: 14px; font-weight: 500; color: {{t.ink}}">Delete</button>
 </sc-if>
 </div>
@@ -182,7 +184,7 @@ a{color:inherit;text-decoration:none}
 <h2 style="{{t.h3}}margin: 0;">{{dTitle}}</h2>
 <sc-if value="{{dIsPick}}" hint-placeholder-val="{{ false }}">
 <div style="display: flex; flex-direction: column; gap: 8px">
-<input type="text" aria-label="Search tasks" autoFocus="{{capYes}}" value="{{dq}}" onChange="{{onDq}}" placeholder="Search tasks" style="{{t.input}}width: 100%;">
+<input data-nospell type="text" aria-label="Search tasks" autoFocus="{{capYes}}" value="{{dq}}" onChange="{{onDq}}" placeholder="Search tasks" style="{{t.input}}width: 100%;">
 <div style="display: flex; flex-direction: column; max-height: 320px; overflow-y: auto">
 <sc-for list="{{dTasks}}" as="x" hint-placeholder-count="3"><button type="button" class="nrow" onClick="{{x.pick}}" style="text-align: left; border: 0; background: transparent; padding: 12px 10px; border-radius: 8px; cursor: pointer; color: {{t.ink}}; font-family: Inter, sans-serif; display: flex; align-items: center; gap: 12px"><span style="flex: none; font-size: 14px; font-weight: 600; width: 74px">{{x.id}}</span><span style="flex: 1 1 auto; min-width: 0; font-size: 15px">{{x.title}}</span><span style="{{t.pill}}flex: none; background: {{x.bg}}; font-size: 11px; letter-spacing: 0.5px; padding: 3px 8px;">{{x.status}}</span></button></sc-for>
 <sc-if value="{{dNoTasks}}" hint-placeholder-val="{{ false }}"><p role="status" style="margin: 0; padding: 8px 10px; font-size: 15px; color: {{t.muted}}">No tasks match.</p></sc-if>
@@ -221,7 +223,7 @@ a{color:inherit;text-decoration:none}
 </div>
 <label for="captext" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0)">Text</label>
 <input id="captext" type="text" autoFocus="{{capYes}}" value="{{capText}}" onChange="{{onCapText}}" placeholder="{{capPlaceholder}}" style="{{t.input}}width: 100%;">
-<sc-if value="{{showTo}}" hint-placeholder-val="{{ true }}"><input type="text" aria-label="{{capToLabel}}" value="{{capTo}}" onChange="{{onCapTo}}" placeholder="{{capToPlaceholder}}" style="{{t.input}}width: 100%;"></sc-if>
+<sc-if value="{{showTo}}" hint-placeholder-val="{{ true }}"><input data-nospell type="text" aria-label="{{capToLabel}}" value="{{capTo}}" onChange="{{onCapTo}}" placeholder="{{capToPlaceholder}}" style="{{t.input}}width: 100%;"></sc-if>
 <sc-if value="{{showTask}}" hint-placeholder-val="{{ true }}">
 <select aria-label="Task" value="{{capTask}}" onChange="{{onCapTask}}" style="{{t.input}}width: 100%;">
 <option value="">No task</option>
@@ -234,7 +236,7 @@ a{color:inherit;text-decoration:none}
 </sc-if>
 <sc-if value="{{isSearch}}" hint-placeholder-val="{{ false }}">
 <div style="display: flex; flex-direction: column; gap: 8px">
-<input type="text" aria-label="Search" autoFocus="{{capYes}}" value="{{searchQ}}" onChange="{{onSearchQ}}" placeholder="Search tasks, logs, doubts, notes and boards" style="{{t.input}}width: 100%;">
+<input data-nospell type="text" aria-label="Search" autoFocus="{{capYes}}" value="{{searchQ}}" onChange="{{onSearchQ}}" placeholder="Search tasks, logs, doubts, notes and boards" style="{{t.input}}width: 100%;">
 <div style="display: flex; flex-direction: column; max-height: 320px; overflow-y: auto">
 <sc-for list="{{results}}" as="r" hint-placeholder-count="3">
 <a href="{{r.href}}" onClick="{{r.go}}" style="display: flex; gap: 12px; align-items: center; padding: 12px 0; color: {{t.ink}}; {{t.row}}"><span style="{{t.pill}}background: {{t.chip}}; color: {{t.ink}};">{{r.kind}}</span><span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 500">{{r.title}}</span><span style="font-size: 13px; color: {{t.muted}}">{{r.sub}}</span></span></a>
@@ -253,7 +255,7 @@ a{color:inherit;text-decoration:none}
 class Component extends DCLogic {
 constructor(props) {
 super(props);
-this.state = { selId: '', q: '', side: true, shut: {}, collShut: {}, renaming: '', dragId: '', over: '', locked: '', dlg: null, sideW: WD.pref('wd-notes-side-w', 288, 220, 520), gripOn: false };
+this.state = { selId: '', q: '', side: true, shut: {}, collShut: WD.pref('wd-notes-coll-shut', {}), renaming: '', dragId: '', over: '', locked: '', dlg: null, sideW: WD.pref('wd-notes-side-w', 288, 220, 520), gripOn: false };
 this.onWindowResize = () => this.forceUpdate();
 }
 componentDidMount() {
@@ -417,6 +419,9 @@ this.commit();
 }
 renderVals() {
 const self = this;
+/* remember which collections are closed */
+const shutNow = JSON.stringify(this.state.collShut);
+if (shutNow !== this.shutSaved) { this.shutSaved = shutNow; WD.setPref('wd-notes-coll-shut', this.state.collShut); }
 const d = WD.load();
 const dark = WD.isDark(d, this.props);
 const t = WD.theme(dark);
@@ -533,6 +538,7 @@ endRename: finish,
 startRename: () => self.setState({ renaming: c.id }),
 addNote: () => newNoteIn(c.id),
 askDelete: () => self.deleteColl(c),
+archive: () => WD.archiveNow('noteCollection', c.id, () => { const cur = WD.load().notes.find((n) => n.id === self.state.selId); if (!cur) self.setState({ selId: '' }); self.forceUpdate(); }),
 showHint: open && rows.length === 0 && !ql,
 hint: 'This collection is empty. Drag a note here, or add one with +.',
 boxStyle: boxStyle(c.id), dragOver: groupOver(c.id), drop: groupDrop(c.id)
@@ -544,7 +550,7 @@ isColl: false, groupLabel: 'Unsorted', name: 'Unsorted', count: notes.filter((n)
 chev: '', toggleLabel: '', toggle: () => {},
 renaming: false, notRenaming: true, yes: true,
 nameStyle: nameBase + 'font-size: 12px; font-weight: 600; letter-spacing: 0.96px; text-transform: uppercase; color: ' + t.muted + '; padding-left: 6px;',
-onRename: () => {}, renameKey: () => {}, endRename: () => {}, startRename: () => {}, addNote: () => {}, askDelete: () => {},
+onRename: () => {}, renameKey: () => {}, endRename: () => {}, startRename: () => {}, addNote: () => {}, askDelete: () => {}, archive: () => {},
 showHint: loose.length === 0 && !ql && notes.length > 0, hint: 'Nothing here. Drop a note to take it out of a collection.',
 boxStyle: boxStyle(''), dragOver: groupOver(''), drop: groupDrop('')
 });
@@ -638,6 +644,7 @@ noteId: (this.noteId = cur ? cur.id : ''),
 noteVars: WD.noteVars(t),
 locked: this.state.locked,
 onTitle: (e) => { if (!cur) return; cur.title = e.target.value; touch(); self.commit(); },
+archiveNote: () => { if (!cur) return; const id = cur.id; WD.archiveNow('note', id, () => { self.setState({ selId: '' }); }); },
 removeNote: () => {
 if (!cur || !T) return;
 const id = cur.id;

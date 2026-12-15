@@ -2,7 +2,8 @@
  * Board data (compatible with older boards):
  *   board.els   [{id,type,x,y,w,h,text,color, stroke,fillStyle,sw,dash,op,rough,seed,ff,fs, pts, g,gn}]  (array order = layer order;
  *               elements sharing g are a group, and gn is the name given to it)
- *   board.els   lines and arrows may also have b0, b1 (what the start and end hold: {id} or {id,u,v}), bow and text
+ *   board.els   lines and arrows may also have b0, b1 (what the start and end hold: {id} or {id,u,v}), bow and text,
+ *               and ends [start, end] ({to, kind: edge|spot|free, u, v, face, x, y}), bends [[x,y], ...] (at most 50) and lf (see "arrow ends and bends")
  *   board.links [[fromId,toId], ...]   older connector arrows; one becomes an ordinary arrow when it is clicked
  * types: rect, ellipse, diamond, sticky, text, code, image, line, arrow, pen   (line/arrow/pen use pts relative to x,y;
  *        an image's picture is named by e.asset and kept by WD.images)
@@ -347,6 +348,137 @@
       e.w = Math.max.apply(null, xs) - Math.min.apply(null, xs); e.h = Math.max.apply(null, ys) - Math.min.apply(null, ys);
       changed = true;
     });
+    if (syncArrows(els)) changed = true;
+    return changed;
+  }
+  /* ---------- arrow ends and bends ----------
+     An arrow also records, for each end, what it is attached to and where (e.ends: [start, end]), and its bends
+     (e.bends), as the fields of the older form (e.pts, e.b0, e.b1, e.cp, e.bow) are kept in step so older versions
+     and the drawing code keep working. An end is { to, kind: 'edge'|'spot'|'free', u, v, face, x, y }: edge and spot
+     name an object and a place on it as shares of its box (an edge end with face keeps turning towards the next
+     point, as { id } always has); free is a position tied to no object. Positions of free ends and bends are in the
+     frame of e.pts, relative to e.x, e.y. e.lf is a fingerprint of the older fields at the last sync: if they no
+     longer match it they were edited, so they win and the new fields are rebuilt; otherwise edits of the new fields
+     are carried into the older ones. */
+  var END_KINDS = { edge: 1, spot: 1, free: 1 };
+  var MAX_BENDS = 50;
+  var laidOut = false; /* set when an arrow written in the new form only was laid out; cleanBoard then lets settle place its ends */
+  function r3(n) { return Math.round(n * 1000) / 1000; }
+  function q3(n) { return Math.round(n * 1000); }
+  function holdKey(h) { return h ? h.id + ',' + (h.u === undefined ? '' : q3(h.u)) + ',' + (h.v === undefined ? '' : q3(h.v)) : ''; }
+  function pairKey(p) { return p ? q3(p[0]) + ',' + q3(p[1]) : ''; }
+  /* what the older fields say, as a short text; and what the new fields say; e.lf holds both, joined by SEP */
+  var SEP = '\u0001';
+  function fingerprint(e) {
+    var s = '', p = e.pts || [];
+    for (var i = 0; i < p.length; i++) s += q3(p[i][0]) + ',' + q3(p[i][1]) + ';';
+    return s + '|' + holdKey(e.b0) + '|' + holdKey(e.b1) + '|' + pairKey(e.cp) + '|' + pairKey(e.bow);
+  }
+  function endsKey(e) {
+    var s = '', i, d;
+    for (i = 0; i < 2; i++) { d = e.ends && e.ends[i]; s += d ? d.kind + ',' + d.to + ',' + (d.u === undefined ? '' : q3(d.u)) + ',' + (d.v === undefined ? '' : q3(d.v)) + ',' + (d.face ? 1 : 0) + ',' + (d.x === undefined ? '' : q3(d.x)) + ',' + (d.y === undefined ? '' : q3(d.y)) + ';' : ';'; }
+    s += '|'; var bn = e.bends || [];
+    for (i = 0; i < bn.length; i++) s += q3(bn[i][0]) + ',' + q3(bn[i][1]) + ';';
+    return s;
+  }
+  /* the stored ends and bends of an arrow, repaired: what cannot be understood is left out (the older fields then rebuild it) */
+  function cleanEndsAndBends(e) {
+    if (!canHold(e)) { delete e.ends; delete e.bends; delete e.lf; return; }
+    if (e.lf !== undefined && typeof e.lf !== 'string') delete e.lf;
+    if (e.bends !== undefined) {
+      if (Array.isArray(e.bends)) e.bends = e.bends.filter(isPair).slice(0, MAX_BENDS).map(function (p) { return [p[0], p[1]]; });
+      else delete e.bends;
+    }
+    if (e.ends === undefined) return;
+    var ok = Array.isArray(e.ends) && e.ends.length === 2 && e.ends.every(function (n) { return n && typeof n === 'object'; });
+    if (!ok) { delete e.ends; return; }
+    e.ends = e.ends.map(function (n) {
+      var out = { to: null, kind: 'free' };
+      var kind = typeof n.kind === 'string' && own(END_KINDS, n.kind) ? n.kind : 'free';
+      if (kind !== 'free' && typeof n.to === 'string' && SAFE_ID.test(n.to) && n.to !== e.id && isNum(n.u) && isNum(n.v)) {
+        out.to = n.to; out.kind = kind; out.u = clamp(n.u, 0, 1); out.v = clamp(n.v, 0, 1);
+        if (kind === 'edge' && n.face === true) out.face = true;
+      } else if (isNum(n.x) && isNum(n.y)) { out.x = n.x; out.y = n.y; }
+      else out = null;
+      return out;
+    });
+    if (e.ends.some(function (n) { return !n; })) delete e.ends;
+  }
+  /* the ends and bends the older fields describe */
+  /* prev: the ends it had before, so an edge end that stays put is not mistaken for a spot when the older fields change */
+  function endsFromOld(e, byId, prev) {
+    var last = e.pts.length - 1;
+    var ends = [0, last].map(function (i, n) {
+      var h = e[ENDS[n]], tip = [e.pts[i][0], e.pts[i][1]];
+      var t = h && byId['~' + h.id];
+      if (!t || !HOLDABLE[t.type] || t === e) return { to: null, kind: 'free', x: tip[0], y: tip[1] };
+      if (h.u !== undefined) {
+        var was = prev && prev[n];
+        if (was && was.kind === 'edge' && !was.face && was.to === h.id && Math.abs(was.u - h.u) < 0.001 && Math.abs(was.v - h.v) < 0.001) return { to: h.id, kind: 'edge', u: h.u, v: h.v };
+        return { to: h.id, kind: 'spot', u: h.u, v: h.v };
+      }
+      var b = bb(t), q = unturned(t, [e.x + tip[0], e.y + tip[1]]);
+      return { to: h.id, kind: 'edge', u: b.w ? clamp((q[0] - b.x) / b.w, 0, 1) : 0.5, v: b.h ? clamp((q[1] - b.y) / b.h, 0, 1) : 0.5, face: true };
+    });
+    return { ends: ends, bends: e.pts.slice(1, last).slice(0, MAX_BENDS).map(function (p) { return [p[0], p[1]]; }) };
+  }
+  /* where a fixed end sits, relative to the arrow; null for an end that keeps turning towards the next point (the older code places it) */
+  function fixedTip(e, n, byId) {
+    var d = e.ends[n];
+    if (d.kind === 'free') return [d.x, d.y];
+    var t = byId['~' + d.to];
+    if (!t || !HOLDABLE[t.type] || d.face) return null;
+    var p = pinPoint(t, d);
+    return [p[0] - e.x, p[1] - e.y];
+  }
+  /* carry what was edited in the new fields into the older ones; true if anything changed */
+  function oldFromEnds(e, byId) {
+    var changed = false, bends = e.bends || [], want = [fixedTip(e, 0, byId), fixedTip(e, 1, byId)];
+    var pts = e.pts.slice(), last = pts.length - 1;
+    function near(a, b) { return Math.abs(a[0] - b[0]) < 0.01 && Math.abs(a[1] - b[1]) < 0.01; }
+    if (last - 1 !== bends.length || bends.some(function (p, i) { return !near(p, pts[i + 1]); })) {
+      pts = [pts[0]].concat(bends.map(function (p) { return [p[0], p[1]]; }), [pts[last]]); last = pts.length - 1; changed = true;
+    }
+    [0, 1].forEach(function (n) {
+      var i = n ? last : 0;
+      if (want[n] && !near(want[n], pts[i])) { pts[i] = want[n]; changed = true; }
+    });
+    ENDS.forEach(function (k, n) {
+      var d = e.ends[n], t = d.kind !== 'free' && byId['~' + d.to], now = e[k];
+      var h = t && HOLDABLE[t.type] ? (d.face ? { id: d.to } : { id: d.to, u: d.u, v: d.v }) : null;
+      if (JSON.stringify(h) !== JSON.stringify(now || null)) { if (h) e[k] = h; else delete e[k]; changed = true; }
+    });
+    if (changed) {
+      e.pts = pts;
+      var xs = pts.map(function (q) { return q[0]; }), ys = pts.map(function (q) { return q[1]; });
+      e.w = Math.max.apply(null, xs) - Math.min.apply(null, xs); e.h = Math.max.apply(null, ys) - Math.min.apply(null, ys);
+    }
+    return changed;
+  }
+  /* Bring an arrow's two forms into step (see above). byId maps '~' + id to each element of the board. True if the older fields changed. */
+  function syncArrow(e, ids) {
+    if (!canHold(e) || !isLinear(e) || !e.pts || e.pts.length < 2) return false;
+    var was = fingerprint(e), view = was, usable = e.ends && e.bends, parts = typeof e.lf === 'string' ? e.lf.split(SEP) : [];
+    if (usable && parts[0] === was) {
+      if (parts[1] === endsKey(e)) return false; /* both forms are as they were left */
+      var byId = ids();
+      /* ends naming an object that is gone become free where they are drawn */
+      e.ends.forEach(function (d, n) { var t = d.kind !== 'free' && byId['~' + d.to]; if (d.kind !== 'free' && (!t || !HOLDABLE[t.type] || t === e)) { var tip = e.pts[n ? e.pts.length - 1 : 0]; e.ends[n] = { to: null, kind: 'free', x: tip[0], y: tip[1] }; } });
+      if (oldFromEnds(e, byId)) view = fingerprint(e);
+      var again = endsFromOld(e, byId);
+      /* the older fields place a face end, so it takes the place they gave it */
+      e.ends = e.ends.map(function (d, n) { return d.kind === 'edge' && d.face && again.ends[n].kind === 'edge' ? again.ends[n] : d; });
+    } else {
+      var built = endsFromOld(e, ids(), e.ends);
+      e.ends = built.ends; e.bends = built.bends;
+    }
+    e.lf = view + SEP + endsKey(e);
+    return view !== was; /* only a change to the older fields counts: the new ones are bookkeeping */
+  }
+  function syncArrows(els) {
+    var byId = null, changed = false;
+    function ids() { if (!byId) { byId = {}; els.forEach(function (x) { byId['~' + x.id] = x; }); } return byId; }
+    for (var i = 0; i < els.length; i++) { var e = els[i]; if (canHold(e) && syncArrow(e, ids)) changed = true; }
     return changed;
   }
   /* lines being moved without anything they hold let go; moved along with their objects, they hold on */
@@ -360,6 +492,12 @@
   /* point copied lines at the copies; what was not copied with them is let go */
   function rebind(copies, map) {
     copies.forEach(function (c) {
+      if (c.ends) c.ends = c.ends.map(function (d, n) {
+        if (d.kind === 'free') return d;
+        if (own(map, d.to)) return Object.assign({}, d, { to: map[d.to] });
+        var tip = c.pts && c.pts[n ? c.pts.length - 1 : 0] || [0, 0];
+        return { to: null, kind: 'free', x: tip[0], y: tip[1] };
+      });
       ENDS.forEach(function (k) { if (!c[k]) return; if (own(map, c[k].id)) c[k] = Object.assign({}, c[k], { id: map[c[k].id] }); else delete c[k]; });
     });
   }
@@ -602,8 +740,16 @@
     var kinds = { fillStyle: FILL_STYLES.map(function (x) { return x[0]; }), dash: ['solid', 'dashed', 'dotted'], ff: Object.keys(FONTS), lang: LANGS.map(function (x) { return x[0]; }), cth: [''].concat(Object.keys(CODE_THEMES)) };
     Object.keys(kinds).forEach(function (k) { if (e[k] !== undefined && kinds[k].indexOf(e[k]) < 0) delete e[k]; });
     ['ah0', 'ah1'].forEach(function (k) { if (e[k] !== undefined && !(typeof e[k] === 'string' && own(HEADS, e[k]))) e[k] = e[k] === null ? '' : 'arrow'; });
+    cleanEndsAndBends(e);
     if (isLinear(e)) {
       e.pts = Array.isArray(e.pts) ? e.pts.filter(isPair).map(function (p) { return [p[0], p[1]]; }) : [];
+      if (e.pts.length < 2 && e.ends) {
+        /* written in the new form only: lay out the older fields from it. Free ends and bends are where they say; an end on an
+           object is placed by syncArrow, which can see the object. The ends are taken as the latest word. */
+        if (!e.bends) e.bends = [];
+        e.pts = [e.ends[0].kind === 'free' ? [e.ends[0].x, e.ends[0].y] : [0, 0]].concat(e.bends.map(function (p) { return [p[0], p[1]]; }), [e.ends[1].kind === 'free' ? [e.ends[1].x, e.ends[1].y] : [0, 0]]);
+        e.lf = fingerprint(e) + SEP + 'laid out'; laidOut = true;
+      }
       if (!e.pts.length) e.pts = [[0, 0], [e.w, e.h]];
     } else delete e.pts;
     if (e.cp !== undefined && !isPair(e.cp)) delete e.cp;
@@ -630,7 +776,12 @@
       ids[e.id] = 1; return true;
     });
     function id(v) { return own(renamed, '~' + v) ? renamed['~' + v] : v; }
-    b.els.forEach(function (e) { ENDS.forEach(function (k) { if (!e[k]) return; e[k].id = id(e[k].id); if (!own(ids, e[k].id)) delete e[k]; }); });
+    b.els.forEach(function (e) {
+      ENDS.forEach(function (k) { if (!e[k]) return; e[k].id = id(e[k].id); if (!own(ids, e[k].id)) delete e[k]; });
+      if (e.ends) e.ends.forEach(function (d) { if (d.kind !== 'free') d.to = id(d.to); });
+    });
+    syncArrows(b.els);
+    if (laidOut) { laidOut = false; settle(b.els); }
     b.links = (Array.isArray(b.links) ? b.links : []).filter(Array.isArray).map(function (l) {
       var out = [id(l[0]), id(l[1])]; if (isPair(l[2])) out.push([l[2][0], l[2][1]]); return out;
     }).filter(function (l) { return typeof l[0] === 'string' && typeof l[1] === 'string' && own(ids, l[0]) && own(ids, l[1]); });
@@ -813,7 +964,7 @@
     undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3', redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 000 12h3',
     menu: 'M4 7h16M4 12h16M4 17h16', more: 'M12 5.5v.01M12 12v.01M12 18.5v.01', library: 'M5 4h4v16H5zM11 4h4v16h-4zM17 6l3 .8-3.6 13.2-3-.8z',
     open: 'M4 7h6l2 2h8v10H4z', save: 'M12 4v10M8 10l4 4 4-4M5 19h14', image: 'M5 5h14v14H5zM8 15l3-4 3 3 2-2 3 3', help: 'M9.5 9.5a2.5 2.5 0 115 0c0 1.7-2.5 2-2.5 4M12 17.5v.01M12 3a9 9 0 100 18 9 9 0 000-18z',
-    trash: 'M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13', code: 'M9 7l-5 5 5 5M15 7l5 5-5 5M13.5 5l-3 14', plus: 'M12 5v14M5 12h14', zin: 'M10.5 4a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM15.5 15.5L20 20M7.5 10.5h6M10.5 7.5v6', zout: 'M10.5 4a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM15.5 15.5L20 20M7.5 10.5h6', grid: 'M4 4h16v16H4zM4 12h16M12 4v16', snap: 'M4 4h6v6H4zM14 14h6v6h-6zM10 10l4 4', fit: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', x: 'M6 6l12 12M18 6L6 18', check: 'M5 12l5 5 9-10', chev: 'M9 6l6 6-6 6', folder: 'M4 6h6l2 2h8v10H4z', folderopen: 'M4 18V6h6l2 2h8M4 18l3-8h14l-3 8z', edit: 'M4 20l4-1 11-11a2 2 0 00-3-3L5 16zM14 7l3 3', back: 'M15 5l-7 7 7 7', copy: 'M8 8h11v12H8zM5 16V4h11', file: 'M7 3h7l4 4v14H7z'
+    trash: 'M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13', code: 'M9 7l-5 5 5 5M15 7l5 5-5 5M13.5 5l-3 14', plus: 'M12 5v14M5 12h14', zin: 'M10.5 4a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM15.5 15.5L20 20M7.5 10.5h6M10.5 7.5v6', zout: 'M10.5 4a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM15.5 15.5L20 20M7.5 10.5h6', grid: 'M4 4h16v16H4zM4 12h16M12 4v16', snap: 'M4 4h6v6H4zM14 14h6v6h-6zM10 10l4 4', fit: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', x: 'M6 6l12 12M18 6L6 18', archive: 'M4 5h16v4H4zM6 9v10h12V9M10 13h4', check: 'M5 12l5 5 9-10', chev: 'M9 6l6 6-6 6', folder: 'M4 6h6l2 2h8v10H4z', folderopen: 'M4 18V6h6l2 2h8M4 18l3-8h14l-3 8z', edit: 'M4 20l4-1 11-11a2 2 0 00-3-3L5 16zM14 7l3 3', back: 'M15 5l-7 7 7 7', copy: 'M8 8h11v12H8zM5 16V4h11', file: 'M7 3h7l4 4v14H7z'
   };
   var TOOLS = [
     ['hand', 'Hand: move the canvas', 'h', 0, 'H'], ['select', 'Selection', 'v', 1, 'V'], ['rect', 'Rectangle', 'r', 2, 'R'], ['diamond', 'Diamond', 'd', 3, 'D'], ['ellipse', 'Ellipse', 'o', 4, 'O'],
@@ -851,7 +1002,7 @@
     var q = function (c) { return root.querySelector(c); };
     this.svg = q('svg'); this.menuBtn = q('.cv-menu-btn'); this.topBar = q('.cv-top'); this.tr = q('.cv-tr'); this.panel = q('.cv-panel');
     this.bl = q('.cv-bl'); this.br = q('.cv-br'); this.backBar = q('.cv-back'); this.hint = q('.cv-hint'); this.boardsBtn = q('.cv-boards-btn');
-    this.boardsOpen = false; this.boardsEl = null; this.collClosed = {}; this.renaming = null; this.dragging = null; this.holding = false;
+    this.boardsOpen = false; this.boardsEl = null; this.collClosed = (window.WD && window.WD.pref) ? window.WD.pref('wd-cv-coll-closed', {}) : {}; this.renaming = null; this.dragging = null; this.holding = false;
     this.layersOpen = false; this.layersEl = null; this.lyClosed = {}; this.thumbs = {}; this.lyAnchor = ''; this.groupRename = ''; this.lyLabels = {};
     this.assets = {}; this.crop = null; this.cropEl = null;
     var me = this; this.href = function (name) { var a = me.asset(name); return a.state === 'missing' ? false : a.url; };
@@ -956,7 +1107,15 @@
     var last = ed ? ed.before : this.cur();
     cleanBoard(b);
     var same = stateOf(b, unsaved) === stateOf(JSON.parse(last), unsaved);
+    /* a board arriving while an item is being dragged must not drop the drag or put the item back: carry the moved items over */
+    this.lastDrag = this.drag;
+    var mv = this.drag && this.drag.kind === 'move' && this.drag.moved && this.drag.items ? this.drag.items.map(function (it) { return { id: it.el.id, ox: it.ox, oy: it.oy, x: it.el.x, y: it.el.y }; }) : null;
     this.board = b; this.drag = null; this.nudged = false;
+    if (mv) {
+      var self2 = this, keep = this.lastDrag;
+      keep.items = mv.map(function (m) { var e = self2.find(m.id); if (!e) return null; e.x = m.x; e.y = m.y; return { el: e, ox: m.ox, oy: m.oy }; }).filter(Boolean);
+      this.drag = keep;
+    }
     if (!same) delete this.hists[b.id];
     var ids = {}; b.els.forEach(function (e) { ids[e.id] = 1; }); this.sel = this.sel.filter(function (i) { return ids[i]; });
     if (ed) this.followEdit(ed, same);
@@ -1236,7 +1395,7 @@
       if (m === 'edit') h += '<button class="cv-op" data-m="cancel">Cancel</button><button class="cv-op on" data-m="save" title="Ctrl or Cmd + Enter">Save</button>';
       else h += '<button class="cv-op" data-m="copy">Copy</button><button class="cv-op" data-m="edit">Edit</button><button class="cv-op on" data-m="close">Close</button>';
       h += '</div><div class="cv-modal-body">';
-      h += m === 'edit' ? '<textarea class="cv-code-ta" spellcheck="false" wrap="off" aria-label="Code" placeholder="Paste or type your code here"></textarea>' : '<pre class="cv-code-view" tabindex="0" aria-label="Code, full text"><code>' + (e.text ? codeHtml(e.text, lang) : '<span class="tk-c">Nothing here yet. Choose Edit to add code.</span>') + '</code></pre>';
+      h += m === 'edit' ? '<textarea class="cv-code-ta" data-nospell spellcheck="false" wrap="off" aria-label="Code" placeholder="Paste or type your code here"></textarea>' : '<pre class="cv-code-view" tabindex="0" aria-label="Code, full text"><code>' + (e.text ? codeHtml(e.text, lang) : '<span class="tk-c">Nothing here yet. Choose Edit to add code.</span>') + '</code></pre>';
       wrap.innerHTML = h + '</div></div>';
       self.codeVars(wrap, e);
       var ta = wrap.querySelector('textarea');
@@ -1743,7 +1902,14 @@
   P.onWheel = function (ev) {
     ev.preventDefault();
     var r = this.svg.getBoundingClientRect();
-    if (ev.ctrlKey || ev.metaKey) { this.setZoom(this.zoom * Math.exp(-ev.deltaY * 0.01 * this.zoomSens()), ev.clientX - r.left, ev.clientY - r.top); }
+    if (ev.ctrlKey || ev.metaKey) {
+      /* a pinch arrives as Ctrl + wheel. Windows reports it in lines or in tiny steps, a mouse wheel in big ones: normalise to pixels and keep each step sane */
+      var dy = ev.deltaY * (ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? 100 : 1);
+      if (!dy) dy = ev.deltaX;
+      var pinch = Math.abs(dy) < 40;
+      dy = clamp(dy, -60, 60);
+      this.setZoom(this.zoom * Math.exp(-dy * (pinch ? 0.02 : 0.01) * this.zoomSens()), ev.clientX - r.left, ev.clientY - r.top);
+    }
     else { this.px -= ev.shiftKey && !ev.deltaX ? ev.deltaY : ev.deltaX; this.py -= ev.shiftKey && !ev.deltaX ? 0 : ev.deltaY; this.updateBg(); this.draw(); }
   };
 
@@ -1947,13 +2113,14 @@
     var listSig = JSON.stringify([boards, colls, tpls, this.collClosed, renaming, window.WD && window.WD.pref ? window.WD.pref('wd-cv-tpl-open', false) : false]);
     if (listSig === this.listSig) return;
     this.listSig = listSig;
-    function nameBox(kind, id, value, label) { return '<input type="text" class="cv-rename" data-kind="' + kind + '" data-id="' + esc(id) + '" value="' + esc(value) + '" placeholder="' + label + '" aria-label="' + label + '">'; }
+    function nameBox(kind, id, value, label) { return '<input type="text" data-nospell class="cv-rename" data-kind="' + kind + '" data-id="' + esc(id) + '" value="' + esc(value) + '" placeholder="' + label + '" aria-label="' + label + '">'; }
     function editing(kind, id) { return !!renaming && renaming.kind === kind && renaming.id === id; }
     function boardRow(b, indent) {
       var label = b.name || 'Untitled', hint = (b.current ? 'Click to rename' : 'Open') + '. Drag to move it, or press Alt and the up or down arrow.';
       return '<div class="cv-r cv-bd-row' + (indent ? ' cv-indent' : '') + '" data-board="' + esc(b.id) + '">' +
         (editing('board', b.id) ? nameBox('board', b.id, b.name || '', 'Board name')
           : '<button class="cv-mi' + (b.current ? ' on' : '') + '" data-act="board" data-id="' + esc(b.id) + '" title="' + hint + '"' + (b.current ? ' aria-current="true"' : '') + '><span class="cv-grow">' + esc(label) + '</span>' + (b.origin === 'agent' ? '<span class="cv-agent" title="Drawn by an agent">Agent</span>' : '') + (b.current ? '<span class="cv-pencil">' + ic('edit', 14) + '</span>' : '') + '</button>' +
+            (a.archiveBoard ? iconButton('archboard', 'archive', 'Archive board ' + label, b.id) : '') +
             (boards.length > 1 ? iconButton('delboard', 'x', 'Delete board ' + label, b.id) : '')) + '</div>';
     }
     var inColl = {}, loose = ''; colls.forEach(function (c) { inColl['~' + c.id] = []; });
@@ -1965,7 +2132,7 @@
       var open = !self.collClosed[c.id], inside = inColl['~' + c.id];
       h += '<div class="cv-bd-group" data-drop="' + esc(c.id) + '"><div class="cv-r cv-collhead"><button class="cv-x" data-act="togglecoll" data-id="' + esc(c.id) + '" aria-expanded="' + open + '" title="' + (open ? 'Collapse ' : 'Expand ') + esc(c.name) + '" aria-label="' + (open ? 'Collapse ' : 'Expand ') + 'collection ' + esc(c.name) + '">' + ic(open ? 'folderopen' : 'folder', 17) + '</button>' +
         (editing('coll', c.id) ? nameBox('coll', c.id, c.name, 'Collection name')
-          : '<button class="cv-mi" data-act="renamecoll" data-id="' + esc(c.id) + '" title="Click to rename"><span class="cv-grow">' + esc(c.name) + '</span><span class="cv-key">' + inside.length + '</span></button>' + iconButton('delcoll', 'x', 'Delete collection ' + c.name, c.id)) + '</div>';
+          : '<button class="cv-mi" data-act="renamecoll" data-id="' + esc(c.id) + '" title="Click to rename"><span class="cv-grow">' + esc(c.name) + '</span><span class="cv-key">' + inside.length + '</span></button>' + (a.archiveCollection ? iconButton('archcoll', 'archive', 'Archive collection ' + c.name, c.id) : '') + iconButton('delcoll', 'x', 'Delete collection ' + c.name, c.id)) + '</div>';
       if (open) { inside.forEach(function (b) { h += boardRow(b, true); }); if (!inside.length) h += '<p class="cv-muted cv-indent">Empty. Drag a board here.</p>'; }
       h += '</div>';
     });
@@ -2004,12 +2171,13 @@
   };
 
   /* ----- moving boards between collections ----- */
+  P.saveColl = function () { if (window.WD && window.WD.setPref) window.WD.setPref('wd-cv-coll-closed', this.collClosed); };
   P.moveBoardTo = function (id, collection) {
     var a = this.api || {}, board = (a.boards || []).filter(function (b) { return b.id === id; })[0];
     if (!board || (board.collection || '') === collection) return;
     var target = (a.collections || []).filter(function (c) { return c.id === collection; })[0];
     if (collection && !target) return;
-    board.collection = collection; delete this.collClosed[collection];
+    board.collection = collection; delete this.collClosed[collection]; this.saveColl();
     if (a.moveBoard) a.moveBoard(id, collection);
     this.renderBoards();
     this.toast(target ? 'Moved to ' + target.name : 'Taken out of its collection');
@@ -2255,7 +2423,7 @@
       var number = 'Group ' + (groups - groupNo++), label = groupName(n.items, n.g) || number, open = !self.lyClosed[n.g], on = n.items.every(function (e) { return sel.indexOf(e.id) >= 0; });
       self.lyLabels[n.g] = label;
       return '<div class="cv-ly-row cv-ly-group' + (n.items[0].gs === 'library' ? ' cv-ly-lib' : '') + '" data-group="' + esc(n.g) + '"><button class="cv-x" data-act="layertoggle" data-id="' + esc(n.g) + '" aria-expanded="' + open + '" aria-label="' + (open ? 'Collapse ' : 'Expand ') + esc(label) + '"><span class="cv-chev">' + ic('chev', 14) + '</span></button>' +
-        (renaming === n.g ? '<input type="text" class="cv-rename" data-id="' + esc(n.g) + '" value="' + esc(label) + '" maxlength="80" aria-label="Group name">'
+        (renaming === n.g ? '<input type="text" data-nospell class="cv-rename" data-id="' + esc(n.g) + '" value="' + esc(label) + '" maxlength="80" aria-label="Group name">'
           : '<button class="cv-mi' + (on ? ' on' : '') + '" data-act="layergroup" data-id="' + esc(n.g) + '" aria-pressed="' + on + '" title="' + (only(n.g) ? 'Click to rename' : 'Select the group. Click again to rename') + '">' + ic('folder', 16) + '<span class="cv-grow">' + esc(label) + '</span>' + (n.items[0].gs === 'library' ? '<span class="cv-badge-lib">Library</span>' : '') + (only(n.g) ? '<span class="cv-pencil">' + ic('edit', 14) + '</span>' : '') + '<span class="cv-key">' + n.items.length + '</span></button>') + '</div>' +
         (open ? n.items.map(function (e) { return row(e, true); }).join('') : '');
     }).join('');
@@ -2635,6 +2803,12 @@
     this.svg.addEventListener('pointerup', function (e) { self.onUp(e); });
     this.svg.addEventListener('pointercancel', function (e) { self.onUp(e); });
     this.svg.addEventListener('wheel', function (e) { self.onWheel(e); }, { passive: false });
+    /* WebView2 can zoom the whole page on a pinch before the wheel event reaches us: stop that anywhere over the board */
+    this.root.addEventListener('wheel', function (e) { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+    /* Safari-style pinch events (macOS WebKit) */
+    var gz = 1;
+    this.svg.addEventListener('gesturestart', function (e) { e.preventDefault(); gz = self.zoom / (e.scale || 1); });
+    this.svg.addEventListener('gesturechange', function (e) { e.preventDefault(); var r = self.svg.getBoundingClientRect(); self.setZoom(gz * (e.scale || 1), e.clientX - r.left, e.clientY - r.top); });
     /* the zoom buttons must not take focus from a text box being typed in: that would finish the edit */
     this.root.addEventListener('mousedown', function (ev) { if (self.editing && ev.target.closest && ev.target.closest('[data-act="zoomin"],[data-act="zoomout"],[data-act="zoomreset"],[data-act="tzoomin"],[data-act="tzoomout"]')) ev.preventDefault(); });
     this.root.addEventListener('input', function (ev) {
@@ -2667,11 +2841,13 @@
           if (open && open.current) self.startRename('board', id); else { if (api.switchBoard) api.switchBoard(id); self.boardChosen(); }
           break;
         }
+        case 'archcoll': { if (self.api && self.api.archiveCollection) self.api.archiveCollection(id); break; }
+        case 'archboard': { if (self.api && self.api.archiveBoard) self.api.archiveBoard(id); break; }
         case 'delboard': { var db = (api.boards || []).filter(function (x) { return x.id === id; })[0]; self.ask('Delete this board?', (db && db.name) || 'Untitled', function () { if (self.api && self.api.deleteBoard) self.api.deleteBoard(id); }); break; }
         case 'newboard': if (api.newBoard) api.newBoard(); self.boardChosen(); break;
         case 'newcoll': self.startRename('newcoll', ''); break;
         case 'renamecoll': self.startRename('coll', id); break;
-        case 'togglecoll': self.collClosed[id] = !self.collClosed[id]; self.renderBoards(); break;
+        case 'togglecoll': self.collClosed[id] = !self.collClosed[id]; self.saveColl(); self.renderBoards(); break;
         case 'delcoll': { var dc = (api.collections || []).filter(function (x) { return x.id === id; })[0]; self.ask('Delete this collection?', ((dc && dc.name) || 'Untitled') + '. ' + collectionKept(api.collectionUse && api.collectionUse(id)), function () { if (self.api && self.api.deleteCollection) self.api.deleteCollection(id); }); break; }
         case 'layers': self.toggleLayers(); break;
         case 'layerpick': if (!self.dragged) self.pickLayers([id], ev); break;
@@ -2769,6 +2945,6 @@
 
   window.WDCanvas = {
     create: function (host, opts) { return new Editor(host, opts); },
-    _t: { bindingAt: bindingAt, pinPoint: pinPoint, settle: settle, loosen: loosen, rebind: rebind, adoptLink: adoptLink, linkGeom: linkGeom, renderEl: renderEl, textSize: textSize, exportScale: exportScale, arrange: arrange, stepLayers: stepLayers, moveLayers: moveLayers, cleanEl: cleanEl, cleanBoard: cleanBoard, newDk: newDk, SAFE_DK: SAFE_DK, layoutText: layoutText, curvePts: curvePts, copyEls: function (els) { return P.cloneEls.call({ board: { links: [] } }, els, 10, 10).els; }, drawnBounds: drawnBounds, CODE_THEMES: CODE_THEMES, codeLayout: codeLayout, tokenize: tokenize, codeMoreHit: codeMoreHit, fromExcalidraw: fromExcalidraw, bb: bb, union: union, inside: inside, hitTest: hitTest, edgePoint: edgePoint, polyPath: polyPath, wrapText: wrapText, styleOf: styleOf, penPath: penPath, cleanPath: cleanPath, theme: theme }
+    _t: { bindingAt: bindingAt, pinPoint: pinPoint, settle: settle, syncArrow: syncArrow, syncArrows: syncArrows, endsFromOld: endsFromOld, fingerprint: fingerprint, loosen: loosen, rebind: rebind, adoptLink: adoptLink, linkGeom: linkGeom, renderEl: renderEl, textSize: textSize, exportScale: exportScale, arrange: arrange, stepLayers: stepLayers, moveLayers: moveLayers, cleanEl: cleanEl, cleanBoard: cleanBoard, newDk: newDk, SAFE_DK: SAFE_DK, layoutText: layoutText, curvePts: curvePts, copyEls: function (els) { return P.cloneEls.call({ board: { links: [] } }, els, 10, 10).els; }, drawnBounds: drawnBounds, CODE_THEMES: CODE_THEMES, codeLayout: codeLayout, tokenize: tokenize, codeMoreHit: codeMoreHit, fromExcalidraw: fromExcalidraw, bb: bb, union: union, inside: inside, hitTest: hitTest, edgePoint: edgePoint, polyPath: polyPath, wrapText: wrapText, styleOf: styleOf, penPath: penPath, cleanPath: cleanPath, theme: theme }
   };
 })();

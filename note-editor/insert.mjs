@@ -115,6 +115,7 @@ function listMenu(s, { label, search, entries, pick, cancel, anchor }) {
   if (search) {
     field = document.createElement('input');
     field.type = 'text';
+    field.setAttribute('data-nospell', '');
     field.setAttribute('role', 'combobox');
     field.setAttribute('aria-expanded', 'true');
     field.setAttribute('aria-controls', id);

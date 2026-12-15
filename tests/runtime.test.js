@@ -47,7 +47,7 @@ test('reports unbalanced markup', () => {
 
 test('every page template parses', () => {
   const pages = fs.readdirSync(root).filter((f) => f.endsWith('.dc.html'));
-  assert.equal(pages.length, 8);
+  assert.equal(pages.length, 9);
   for (const p of pages) {
     const m = /<script type="text\/x-wd-template" id="wd-template">([\s\S]*?)<\/script>/.exec(fs.readFileSync(path.join(root, p), 'utf8'));
     assert.doesNotThrow(() => parse(m[1]), p);
@@ -80,7 +80,7 @@ test('every page has the same sidebar and head script', () => {
 function canvasPage(ids) {
   const d = { tasks: [], boards: ids.map((id) => ({ id, name: id, els: [], links: [] })) };
   let made = 0;
-  const WD = { load: () => d, save() {}, isDark: () => false, theme: () => ({}), nav: () => [], captureVals: () => ({}), uid: (p) => p + '-new' + (++made), takeFocus: () => null, onChange() {} };
+  const WD = { load: () => d, save() {}, isDark: () => false, theme: () => ({}), nav: () => [], captureVals: () => ({}), uid: (p) => p + '-new' + (++made), takeFocus: () => null, onChange() {}, pref: (k, f) => f, setPref() {} };
   const context = vm.createContext({
     WD, window: {}, setTimeout() {},
     DCLogic: class { constructor(props) { this.props = props; } setState(s) { Object.assign(this.state, s); } forceUpdate() {} }
@@ -133,7 +133,7 @@ test('the review shows what was written in each day log', () => {
 
 test('every page loads the note converter the same way, so search can use it', () => {
   const pages = fs.readdirSync(root).filter((f) => f.endsWith('.dc.html'));
-  assert.equal(pages.length, 8);
+  assert.equal(pages.length, 9);
   const line = '<script src="./store.js"></script>\n<script type="module" src="./note-editor/markdown.mjs"></script>\n';
   for (const name of pages) assert.equal(source(name).replace(/\r\n/g, '\n').split(line).length, 2, name);
 });

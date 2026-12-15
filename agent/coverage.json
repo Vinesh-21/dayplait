@@ -105,6 +105,15 @@
    "tasks_list"
   ]
  },
+ "How a board remembers its arrows": {
+  "reason": "A description of the stored form for people who write boards; assistants draw boards through their own tools and never send arrow fields."
+ },
+ "Spelling": {
+  "reason": "Spell check is a screen setting that uses the computer's own checker; an assistant has nothing to do with it."
+ },
+ "Archive": {
+  "reason": "Archiving and restoring is done by the person on the Archive page; archived items are kept out of an assistant's lists."
+ },
  "Doubts": {
   "abilities": [
    "doubts_list",

@@ -299,6 +299,8 @@ function create(host, options) {
          as a double click, which would select the line for typing to replace */
       if (s.editor.view.input) s.editor.view.input.lastClick = { time: 0, x: 0, y: 0, type: '' };
       if (readOnly !== !!options.readOnly) s.editor.setEditable(!options.readOnly, false);
+      /* a sub page may have been named or renamed while this note was away */
+      redrawPages(s.root);
     }
     host.textContent = '';
     host.appendChild(s.root);

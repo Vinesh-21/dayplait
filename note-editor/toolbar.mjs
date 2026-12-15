@@ -247,6 +247,7 @@ export function inlineTools(s) {
     card.setAttribute('aria-label', 'Link');
     const field = el('input');
     field.type = 'text';
+    field.setAttribute('data-nospell', '');
     field.value = current;
     field.setAttribute('aria-label', 'Link address');
     field.placeholder = 'https://';

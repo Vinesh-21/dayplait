@@ -203,6 +203,14 @@ A card also shows its date and whether it is **overdue**, how many subtasks are 
 | **Open in library** | Shows the note on [Notes](#notes). |
 | **Delete** | Removes the note after asking. |
 
+## Archive
+
+Archive sets things aside without deleting them. Use **Archive** on a task, a plan entry, a doubt, a note, a board, or a collection of notes or boards. It leaves its page, and a message offers **Undo**.
+
+The **Archive** page (in the sidebar) lists what you have set aside, grouped by type. Type in the search box to find something. **Restore** puts it back where it was; if its collection or parent page is gone, it goes to the top level or Unsorted and you are told. **Delete permanently** asks first, and offers Undo.
+
+A note is archived with the pages inside it, and a collection with the notes or boards in it. Restoring any one of them brings the whole group back.
+
 ## Doubts
 
 **Use case:** questions you are waiting on, so none is forgotten and you know whom to chase.
@@ -345,6 +353,9 @@ Tap a line to see **+** and **⋮⋮** beside it. Press **⋮⋮** for the actio
 ### New lines inside a block
 A new line is stored as `<br>`, so a block stays one line of Markdown and other Markdown readers show it. A `<br>` already written in the middle of a line is shown as a new line; inside `code` it shows as written. A new line at the very start or end of a block is not kept.
 
+### Spelling
+Misspelled words are marked with your computer's spell checker, in the note text and title but not in code. To see suggestions for a marked word, hold **Shift** and right-click it (a plain right-click opens the block actions). Turn checking off in [Settings](#settings), **Spelling**.
+
 ### Text shown as written
 Some Markdown the editor cannot format, such as a `####` heading or raw web markup, is shown exactly as written and is never changed unless you edit it.
 
@@ -398,6 +409,15 @@ Some Markdown the editor cannot format, such as a `####` heading or raw web mark
 | Folder icon | Collapses or expands a collection. |
 | **✕** | Deletes a board, or a collection (its boards are kept). |
 | **Templates** | Blank, Flowchart, System architecture, Brainstorm, Retro board, and your own. |
+
+### How a board remembers its arrows
+**Use case:** you write or generate a board file by hand, or an assistant does, and want to know what an arrow stores. Nothing changes on screen.
+
+- An arrow keeps two end records, `ends`, and an ordered list of bends, `bends` (at most 50; any beyond that are dropped). An end is one of three kinds: `edge` (a point on an object's outline), `spot` (a place inside the object, as a share `u`, `v` of its box from 0 to 1) or `free` (a position tied to no object, `x` and `y`). An `edge` end with `"face": true` keeps turning towards the next point, as an arrow dropped on a shape always has.
+- Positions of free ends and bends are measured from the arrow's own `x`, `y`, the same as `pts`, so moving or copying an arrow needs nothing rewritten.
+- The older fields (`pts`, `b0`, `b1`, `cp`, `bow`) are still written and still understood, so older versions of Dayplait draw every arrow. You can write either form. If both are present and disagree, the older fields win; write only one to avoid surprise.
+- Moving or resizing an object moves only the ends attached to it. Bends stay where they were drawn, and a free end never moves. Deleting an object frees the ends that were on it, where they were drawn. A copy keeps an end attached only if the object was copied with it.
+- Anything that cannot be read (an object that is not on the board, an unknown kind, a bend that is not a pair of numbers) is repaired when the board opens, and the arrow is kept.
 
 ### Boards drawn by an agent
 **Use case:** an AI assistant such as Claude Code, Copilot or Gemini CLI drew a flow or an architecture for you from a description.
@@ -561,6 +581,9 @@ Inside the folder: `dayplait-data.json`, `Images/`, `Backups/`, `Exports/`, `Not
 Do not edit on two computers at once. Changes are not merged.
 
 ![Settings with the storage folder and backups](images/settings.png)
+
+### Spelling
+Settings has a switch, **Check spelling while typing**, on by default. It uses your computer's spell checker, so words you add to its dictionary are remembered there, and nothing you type is sent anywhere. Words are checked in notes, doubts and answers, task titles, descriptions, sub tasks and logs, canvas text, quick capture and the assistant box. Names, links, search boxes, code and diagram source are not.
 
 ### Other sections
 
