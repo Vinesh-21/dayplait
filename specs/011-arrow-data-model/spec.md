@@ -93,7 +93,7 @@ The stored arrow can say, for each end, "attached to this object at its edge", "
 ### Functional Requirements
 
 - **FR-001**: Each end of an arrow MUST record what it is attached to: an object, or nothing.
-- **FR-002**: An end attached to an object MUST record where on it: a point on its edge, a relative spot inside it (kept as a share of the object's width and height), or, for an end attached to nothing, an absolute position on the board.
+- **FR-002**: An end attached to an object MUST record where on it: a point on its edge, a relative spot inside it (kept as a share of the object's width and height), or, for an end attached to nothing, a free position (a position not tied to any object; the contract states the frame it is measured in).
 - **FR-003**: An arrow MUST hold an ordered list of at most 50 bend points, possibly empty; any beyond 50 in loaded data are dropped from the end of the list. Order MUST be kept through save, load, export, import, copy, paste and undo.
 - **FR-004**: Every board, backup, export and import saved before this change MUST open and look the same after it: ends, curves, arrowheads, text, colours and layer order unchanged. The conversion MUST be safe to run more than once (a second run changes nothing).
 - **FR-005**: Moving, resizing or rotating an object MUST update every arrow end attached to it: an edge end stays on the edge, an inside end keeps its relative spot, a free end does not move. Bend points MUST NOT move when only the attached object moves; they move only with the arrow as a whole.
@@ -109,7 +109,7 @@ The stored arrow can say, for each end, "attached to this object at its edge", "
 ### Key Entities
 
 - **Arrow**: a line with a start and an end, optional arrowheads, text, style, and now an ordered list of bend points between its ends.
-- **Arrow end**: what the end is attached to (an object or nothing) and where: an edge point, a relative spot inside the object, or an absolute position.
+- **Arrow end**: what the end is attached to (an object or nothing) and where: an edge point, a relative spot inside the object, or a free position not tied to any object.
 - **Bend point**: a point on the board that the arrow passes through, in order from start to end.
 - **Object**: any shape, text, note card, image or code box an arrow can attach to.
 - **Old connector link**: an earlier kind of connection between two objects, converted when clicked, which must keep drawing and following.

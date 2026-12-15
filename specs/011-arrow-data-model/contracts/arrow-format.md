@@ -23,7 +23,7 @@ For people who write boards by hand or from an assistant. Either form below is a
 ```
 
 - `kind`: `edge` (on the outline, optionally turning to face the next point), `spot` (inside, at `u`, `v` of the object's box), `free` (a position).
-- `u`, `v` are 0 to 1. `x`, `y` and bends are relative to the arrow's `x`, `y`.
+- `u`, `v` are 0 to 1. A free position (`x`, `y`) and bends are free of any object, and are measured from the arrow's own `x`, `y`, the same frame as `pts`, so moving or copying an arrow needs no rewriting.
 - At most 50 bends; extra ones are dropped from the end.
 - If both forms are present and disagree, the rule in research R3 decides; write only one form to avoid surprise.
 
