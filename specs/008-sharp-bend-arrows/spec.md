@@ -8,6 +8,12 @@
 
 **Input**: User description: "Sharp-bend arrows (#1). Problem / feature: Arrows can't turn at chosen places. They need hard bends, not curves. What is needed: Users can add a bend point by clicking on the arrow line. Bend points can be dragged and removed. The arrow is drawn as straight segments joined at the bend points. Bend points are saved and restored, and they work with free endpoints."
 
+## Clarifications
+
+### Session 2026-12-15
+
+- Q: Should plain straight lines (the Line tool) get bend points too, or only arrows? → A: Arrows and plain lines, with the same behaviour. Pen strokes stay as they are.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Add a bend by clicking the arrow (Priority: P1)
@@ -92,7 +98,7 @@ Words written on the arrow, arrowheads, line style and thickness, selecting and 
 - A very short arrow, or a click right at an end: the click grabs the end, not a new bend. A click within a few pixels of an existing bend picks that bend up instead of adding another.
 - Many bends on one arrow (up to a limit) stay quick to drag.
 - Zoomed far in or far out, the click target on the line and on each bend point stays comfortable to hit.
-- A pen stroke and a plain line are not arrows: this request covers arrows only. (See Assumptions.)
+- A pen stroke is not an arrow or a line: it gets no bend points and keeps working as today.
 - A board file from outside (another tool's drawing) with bend data that is missing, not numbers, or absurdly many points is cleaned up before use and cannot run code or crash the page.
 - Opening a board with bends in an older version of the app: the arrow shows as a straight line between its ends, and the saved bends are kept in the file rather than dropped when it is saved again there.
 
@@ -121,7 +127,7 @@ Words written on the arrow, arrowheads, line style and thickness, selecting and 
 ### Key Entities *(include if feature involves data)*
 
 - **Bend point**: a place on the board where an arrow turns. It has a position and belongs to exactly one arrow. It holds no text and has no style of its own.
-- **Arrow path**: the arrow's start, its bend points in order, and its end. Each pair of neighbours is joined by a straight piece. The start and end may be free or tied to objects.
+- **Arrow path** (the same for a plain line): the arrow's start, its bend points in order, and its end. Each pair of neighbours is joined by a straight piece. The start and end may be free or tied to objects.
 - **Free endpoint**: an arrow end not tied to any object. It sits at a place on the board and can be dragged anywhere.
 
 ## Success Criteria *(mandatory)*
@@ -138,7 +144,7 @@ Words written on the arrow, arrowheads, line style and thickness, selecting and 
 
 ## Assumptions
 
-- "Arrow" means the Canvas arrow object. Plain lines and pen strokes are not changed by this request. Giving plain lines bends too would be a small follow-up if wanted.
+- Everything in this spec that says "arrow" applies equally to a plain line from the Line tool: a line is an arrow without arrowheads, so it gets the same bends, handles, saving and keyboard actions. Pen strokes are not changed.
 - Bends are corners of straight pieces only. A smooth curve is still available for an arrow with no bends, and the two do not mix on one arrow.
 - Adding a bend to an arrow that has the smooth curve replaces the curve with the straight pieces through the same start and end (the corner starts where the person clicked on the curve).
 - "Free endpoints" means arrow ends not tied to an object. Bends are equally supported on tied ends, as story 3 says.
