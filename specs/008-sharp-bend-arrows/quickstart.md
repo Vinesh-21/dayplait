@@ -12,7 +12,7 @@ npx playwright test tests/browser/canvas-bends.spec.js --trace off
 npm test && npm run build && (cd src-tauri && cargo test)
 ```
 
-All must pass. (The 300-part diagram timing test is slow in some environments; see the release notes for 0.6.0.)
+All must pass, including the 300-part diagram timing test in `tests/diagram.test.js`. That test failed on the GitHub runners at 0.6.0; task T003 clears it before this feature is checked in CI.
 
 ## By hand (about 5 minutes)
 

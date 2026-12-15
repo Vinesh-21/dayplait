@@ -144,7 +144,7 @@ Words written on the arrow, arrowheads, line style and thickness, selecting and 
 - **SC-002**: An arrow can be taken around a box (two bends) in under 15 seconds.
 - **SC-003**: 100% of arrows with bends look and are shaped the same after closing and reopening the app, restoring a backup, and importing an exported board.
 - **SC-004**: 100% of boards made before this feature open with every arrow looking exactly as before.
-- **SC-005**: Dragging a bend on an arrow with 20 bends on a board with 300 other items follows the pointer without visible lag.
+- **SC-005**: Dragging a bend on an arrow with 50 bends (the most allowed) on a board with 300 other items follows the pointer smoothly: the board redraws in under 16 ms for each pointer move, so it keeps up at 60 frames per second.
 - **SC-006**: Every bend action (add, move, remove, choose) can be done with the keyboard alone.
 - **SC-007**: In a hand check with free, one-end-tied and both-ends-tied arrows, no arrow loses a bend, detaches from its object or changes shape when other items are moved.
 

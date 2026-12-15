@@ -27,11 +27,13 @@ Applies to arrows and plain lines (not pen strokes).
 | `Delete`, `Backspace` | With a bend chosen: remove it. Otherwise remove the arrow as today. |
 | `Escape` | Clear the choice. |
 
+Each choice is announced in the status message ("Bend 2 of 3", "Start", "End"), which screen readers read out.
+
 ## Properties panel (single arrow or line)
 
 - **Add bend** button, `aria-label` "Add a bend to this arrow". Same as `B`.
 - **Remove bend** button, `aria-label` "Remove the chosen bend", disabled with no bend chosen. This is also how touch users remove one.
-- The curve control is shown only when the arrow has no bends.
+- The curve handle on the canvas (middle of a two-point arrow) is shown only when the arrow has no bends. The panel has no curve control.
 
 ## Drawing
 

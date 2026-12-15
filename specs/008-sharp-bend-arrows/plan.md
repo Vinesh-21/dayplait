@@ -18,13 +18,13 @@ The work is the editing around it, all in `canvas-editor.js`: show a handle for 
 
 **Storage**: `dayplait-data.json` through the existing board save. No new field. `pts` already holds the path; `cp` (smooth curve), `bow` and `smooth` are the only fields that can conflict and are cleared when a bend is added
 
-**Testing**: `node --test` (new `tests/bends.test.js` driving the pure helpers through `WDCanvas._t`, next to `tests/arrows.test.js`), Playwright in chromium and webkit plus the touch projects (new `tests/browser/canvas-bends.spec.js`), existing `tests/diagram.test.js` and `tests/browser/agent-diagram.spec.js` re-run, `npm run build`, `cargo test` unchanged
+**Testing**: `node --test` (new `tests/bends.test.js` driving the pure helpers through `WDCanvas._t`, next to `tests/arrows.test.js`), Playwright in chromium and webkit plus the touch projects (new `tests/browser/canvas-bends.spec.js`), existing `tests/diagram.test.js` (its timing test must pass in CI first, task T003) and `tests/browser/agent-diagram.spec.js` re-run, `npm run build`, `cargo test` unchanged
 
 **Target Platform**: Tauri 2 desktop (macOS, Windows), same pages as the browser build
 
 **Project Type**: desktop app
 
-**Performance Goals**: dragging a bend on an arrow with 50 bends on a board with 300 other items redraws without visible lag (SC-005). A drag redraws one board SVG, as dragging an end does today
+**Performance Goals**: dragging a bend on an arrow with 50 bends on a board with 300 other items redraws in under 16 ms per pointer move (SC-005). A drag redraws one board SVG, as dragging an end does today
 
 **Constraints**: offline, no telemetry, drag has a non-drag path (constitution notes rule 5, extended here to the Canvas), real controls with accessible names, focus visible, light and dark, narrow windows, no markup built from imported numbers
 

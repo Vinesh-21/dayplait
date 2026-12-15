@@ -35,7 +35,8 @@ A line or arrow element (`type` `line` or `arrow`) already holds:
 | `bendInsert(e, x, y)` | Finds the nearest piece to the board point, inserts `[x - e.x, y - e.y]` after it, clears `cp`, `bow`, `smooth`, recalculates `w`, `h`; returns the new index, or -1 at the limit. |
 | `bendNear(e, x, y, tol)` | Index of the nearest inner point within `tol`, else -1. |
 | `bendRemove(e, i)` | Removes `pts[i]` (inner only); recalculates `w`, `h`. |
-| `bendMove(e, i, x, y, snap)` | Sets `pts[i]`; with `snap`, aligns to a neighbour as in research R7. |
+| `bendMove(e, i, x, y)` | Sets `pts[i]` and recalculates `w`, `h`. |
+| `bendSnap(e, i, x, y, tol)` | The point to pass to `bendMove` while Shift is held: aligned to a neighbour as in research R7, or the given point if none is within `tol`. |
 | `lineHit(e, x, y, tol)` | `{ seg, x, y }` of the nearest point on the path, for the add hint and the click. |
 
 ## Compatibility
