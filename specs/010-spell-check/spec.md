@@ -8,6 +8,12 @@
 
 **Input**: User description: "Spell check (feature): Enable spell check where users type prose: notes, doubts and answers, canvas text, tasks and reminder titles. Skip code and technical fields."
 
+## Clarifications
+
+### Session 2026-12-15
+
+- Q: Should people be able to turn spell checking off? → A: Yes: one setting in Settings, on by default, applying to every page.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Misspelled words are marked while writing notes (Priority: P1)
@@ -85,7 +91,8 @@ When reminders exist, their titles are spell checked. Reminders do not exist in 
 - A very long note: typing must stay smooth.
 - Pasted text, imported Markdown and text brought in by an assistant: marked the same way once shown.
 - Exported or saved text must be unchanged: marking never edits the text.
-- A computer or window where spell checking is switched off or unavailable: the app works as before, with no error.
+- A computer or window where spell checking is unavailable: the app works as before, with no error.
+- The setting is turned off while a note is open: marks disappear straight away, without reopening the page; turning it on brings them back.
 
 ## Requirements *(mandatory)*
 
@@ -100,12 +107,14 @@ When reminders exist, their titles are spell checked. Reminders do not exist in 
 - **FR-007**: Spell checking MUST work offline and MUST NOT send the person's text to any other service.
 - **FR-008**: The app MUST work as before where spell checking is unavailable.
 - **FR-009**: The language checked MUST follow the person's computer setting.
+- **FR-010**: Settings MUST have one labelled on/off choice for spell checking, on by default, that applies to every page and is remembered after the app is restarted. Turning it off marks nothing anywhere; turning it on does not need a restart.
 
 ### Key Entities
 
 - **Prose field**: any place the person writes sentences: a note, a doubt, an answer, a task text, a canvas text.
 - **Technical field**: any place the person writes code, a link, an id, a name or a number; never spell checked.
 - **Personal dictionary**: words the person has told the app to accept.
+- **Spell check setting**: on or off for the whole app; on unless the person turns it off.
 
 ## Success Criteria *(mandatory)*
 
@@ -117,6 +126,7 @@ When reminders exist, their titles are spell checked. Reminders do not exist in 
 - **SC-004**: A word added to the dictionary is not marked again after the app is restarted.
 - **SC-005**: Saved, exported and backed-up text is identical with and without spell checking.
 - **SC-006**: No text leaves the computer because of spell checking.
+- **SC-007**: With the setting off, 0 marks appear anywhere; the choice is the same after a restart.
 
 ## Assumptions
 
@@ -124,4 +134,4 @@ When reminders exist, their titles are spell checked. Reminders do not exist in 
 - Where the computer offers no checker, nothing is marked and nothing breaks.
 - Reminders are not built; their rule is reserved, as for the Archive.
 - Quick capture and the assistant chat box hold prose, so they are spell checked as well.
-- A setting to turn spell checking off is not needed in this release.
+- One setting turns spell checking off for the whole app; per-page switches are not needed.
