@@ -63,8 +63,8 @@ a{color:inherit;text-decoration:none}
 <sc-for list="{{g.items}}" as="x" hint-placeholder-count="2">
 <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 12px 0; {{t.row}}">
 <div style="flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; color: {{t.ink}}; overflow-wrap: anywhere">{{x.title}}</span><span style="font-size: 14px; color: {{t.muted}}">{{x.when}}</span></div>
-<button type="button" aria-label="{{x.restoreLabel}}" onClick="{{x.restore}}" style="{{t.btnP}}{{t.btnS}}">Restore</button>
-<button type="button" aria-label="{{x.deleteLabel}}" onClick="{{x.remove}}" style="{{t.btnO}}{{t.btnS}}color: #dc2626;">Delete permanently</button>
+<button type="button" aria-label="{{x.restoreLabel}}" onClick="{{x.restore}}" style="{{t.btnP}}{{t.btnS}}min-height: 44px;">Restore</button>
+<button type="button" aria-label="{{x.deleteLabel}}" onClick="{{x.remove}}" style="{{t.btnO}}{{t.btnS}}min-height: 44px;color: #dc2626;">Delete permanently</button>
 </div>
 </sc-for>
 </section>

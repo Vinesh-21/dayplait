@@ -91,10 +91,10 @@ description: "Task list for the Archive feature"
 
 - [x] T026 [P] Assistants do not see archived items (done by design) and the usage guide section is noted in `agent/coverage.json` (done). Archive and restore abilities for assistants are left for later
 - [x] T027 [P] Archived items are part of the stored data, so backups and restore keep them; the Markdown export leaves them out (`store.js`, test)
-- [ ] T028 [P] (labels are in; narrow windows, open side panels and keyboard-only use were not checked) Keyboard and screen-reader labels for every new control; check narrow windows and open side panels
+- [ ] T028 [P] (done for the Archive page: labelled controls, no sideways scrolling at 360 px wide, 44 px buttons, search, Tab and Enter restore by keyboard; not checked: the new Archive buttons on other pages at narrow widths, and open side panels) Keyboard and screen-reader labels for every new control; check narrow windows and open side panels
 - [x] T029 [P] Update `docs/USAGE.md`, `README.md` and `CHANGELOG.md`
 - [ ] T030 (partly done: `npm test` and `npm run build` pass and the main flows were tried in a browser; a throwaway desktop app run and Windows were not tried) Run `npm test`, `npm run build`, and the quickstart in `quickstart.md` in a running app with a throwaway storage folder; record anything not tried (for example Windows) in the notes
-- [ ] T031 (partly done: the doubt answer, last board and collection state fixes were confirmed in a browser; the sub page title, the canvas move snap-back and Windows pinch zoom were not) Reproduce each of the six bugs from spec 008 in a running app, add tests where the repository allows, and note what could not be tried (the constitution's verification rule)
+- [ ] T031 (partly done: the doubt answer, last board, collection state and sub page title fixes were confirmed in a browser, the title one also shown failing without the fix; the canvas move snap-back and Windows pinch zoom were not) Reproduce each of the six bugs from spec 008 in a running app, add tests where the repository allows, and note what could not be tried (the constitution's verification rule)
 
 ## Dependencies and order
 
