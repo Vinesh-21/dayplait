@@ -14,6 +14,7 @@
 
 - Q: When an object an arrow is attached to is moved, what do the arrow's bend points do? → A: They stay where they were drawn; only the attached ends follow the object.
 - Q: If a board saved by this version is opened in an older Dayplait, what should happen to its arrows? → A: The new version keeps the old fields up to date as well, so an older app still draws every arrow and loses nothing; only bends and free ends it cannot show are simplified there, and never deleted.
+- Q: What is the most bend points one arrow may have? → A: 50; extra bends in loaded data are dropped from the end of the list and the arrow is kept.
 
 ## Overview
 
@@ -93,13 +94,13 @@ The stored arrow can say, for each end, "attached to this object at its edge", "
 
 - **FR-001**: Each end of an arrow MUST record what it is attached to: an object, or nothing.
 - **FR-002**: An end attached to an object MUST record where on it: a point on its edge, a relative spot inside it (kept as a share of the object's width and height), or, for an end attached to nothing, an absolute position on the board.
-- **FR-003**: An arrow MUST hold an ordered list of bend points, possibly empty. Order MUST be kept through save, load, export, import, copy, paste and undo.
+- **FR-003**: An arrow MUST hold an ordered list of at most 50 bend points, possibly empty; any beyond 50 in loaded data are dropped from the end of the list. Order MUST be kept through save, load, export, import, copy, paste and undo.
 - **FR-004**: Every board, backup, export and import saved before this change MUST open and look the same after it: ends, curves, arrowheads, text, colours and layer order unchanged. The conversion MUST be safe to run more than once (a second run changes nothing).
 - **FR-005**: Moving, resizing or rotating an object MUST update every arrow end attached to it: an edge end stays on the edge, an inside end keeps its relative spot, a free end does not move. Bend points MUST NOT move when only the attached object moves; they move only with the arrow as a whole.
 - **FR-006**: Deleting, archiving or trashing an object MUST leave the arrows attached to it in place, with the affected ends free where they were; restoring the object MUST NOT silently re-attach them.
 - **FR-007**: Moving an arrow on its own MUST release its attached ends, and moving it together with the objects it is attached to MUST keep them attached, as today.
 - **FR-008**: Copying, pasting, duplicating and importing MUST keep an end attached only when the object it is attached to came with it; otherwise the end is free.
-- **FR-009**: Data that does not follow the rules (an object that does not exist, an attachment to itself, a spot outside the object, a bend that is not a point, too many bends) MUST be repaired or dropped when a board is loaded, without losing the arrow and without an error screen.
+- **FR-009**: Data that does not follow the rules (an object that does not exist, an attachment to itself, a spot outside the object, a bend that is not a point, more than 50 bends) MUST be repaired or dropped when a board is loaded, without losing the arrow and without an error screen.
 - **FR-010**: The change MUST NOT lose or alter anything else on a board, and the data MUST still be readable by the assistant tools (they MUST keep seeing arrows and may write arrows in either form).
 - **FR-011**: The stored form MUST be documented for people who write boards by hand or from an assistant, with examples of each end kind and of bends, and the usage guide and agent notes updated.
 - **FR-012**: No visible control, shortcut or screen changes in this feature.
@@ -120,7 +121,7 @@ The stored arrow can say, for each end, "attached to this object at its edge", "
 - **SC-001**: Every sample board saved before this change (at least one of each arrow kind: edge, fixed spot, free, curved, old connector) is drawn identically after opening: no arrow end or curve differs by more than half a pixel at the board's normal zoom.
 - **SC-002**: Open, save and open again changes nothing the second time: the saved board is identical byte for byte after the second save.
 - **SC-003**: In a test of at least 20 move, resize, rotate, delete, copy and undo cases, every arrow end ends where the rules in User Story 2 say, with no case failing.
-- **SC-004**: Arrows with free ends, inside spots and one to ten bends survive save, reload, export, import and restore from a backup with no change in any of them.
+- **SC-004**: Arrows with free ends, inside spots and one to 50 bends survive save, reload, export, import and restore from a backup with no change in any of them.
 - **SC-005**: A board with 2,000 arrows opens and a drag of an attached object updates its arrows without a visible delay (no longer than before the change).
 - **SC-006**: Nobody loses an arrow: for every board in the test set, the number of arrows before and after opening is the same.
 - **SC-007**: A board written by this version, opened and saved by the previous release, still has every arrow, with its ends in the same places.
@@ -133,4 +134,4 @@ The stored arrow can say, for each end, "attached to this object at its edge", "
 - "Without any visible change" is checked by comparing drawn arrow positions with a drawing made before the change, with a half-pixel allowance.
 - A board saved by the new version and opened by an older version still shows every arrow, with only the extra bends and free positions simplified there (FR-013); the release notes say which older versions were tried and which were not.
 - Backups, exports and the assistant tools read the same board data, so the same conversion applies to all of them.
-- The limits on bend points and positions follow the existing limits for a board (size, number of items).
+- Positions follow the existing limits for a board (size, number of items).
