@@ -37,7 +37,7 @@
 
 ## R9. Do older versions keep unknown fields
 - **Finding**: `cleanEl` keeps or deletes named fields and does not remove ones it does not know; to be proven by a test that runs the previous release's `canvas-editor.js` over a board written by the new code and compares the arrows (SC-007).
-- **Decision**: if a test shows the older code strips them, store `ends` and `bends` also inside an existing kept field is NOT done; instead the release notes say so, because the old fields alone already draw every arrow and bends are in `pts`.
+- **Decision**: if the test shows the older code strips them, do nothing more: the old fields alone already draw every arrow (bends are the middle points of `pts`), and the release notes say which extra information an older version may drop.
 
 ## R10. Cost
 - **Decision**: build the fingerprint only for arrows (not other elements) and only in `settle()` and on load. Measure on a 2,000-arrow board (SC-005); if it costs, sync only arrows that changed.
