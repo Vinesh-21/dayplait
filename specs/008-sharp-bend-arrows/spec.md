@@ -104,7 +104,7 @@ Words written on the arrow, arrowheads, line style and thickness, selecting and 
 - Zoomed far in or far out, the click target on the line and on each bend point stays comfortable to hit.
 - A pen stroke is not an arrow or a line: it gets no bend points and keeps working as today.
 - A board file from outside (another tool's drawing) with bend data that is missing, not numbers, or absurdly many points is cleaned up before use and cannot run code or crash the page.
-- Opening a board with bends in an older version of the app: the arrow shows as a straight line between its ends, and the saved bends are kept in the file rather than dropped when it is saved again there.
+- Opening a board with bends in an older version of the app: the arrow is drawn with the same bends, because arrows already keep their whole path. The older version has no way to edit the bends but does not lose them.
 
 ## Requirements *(mandatory)*
 
@@ -156,6 +156,6 @@ Words written on the arrow, arrowheads, line style and thickness, selecting and 
 - "Free endpoints" means arrow ends not tied to an object. Bends are equally supported on tied ends, as story 3 says.
 - Existing keys for undo, redo, copy, paste, duplicate and delete are reused. Delete removes a chosen bend point when one is chosen, and the whole arrow otherwise.
 - The arrow router that agent access uses to draw diagrams is not changed. It keeps its own routing and does not use these bends.
-- Data from bends is kept additive to the board file, in line with the data-format rule that earlier files open and a change to the format migrates. An older version of the app that opens a newer file shows the arrow straight and keeps the bends.
+- Bends need no change to the board file: an arrow already keeps its whole path, so earlier files open as they are and older versions of the app still draw bent arrows.
 - Touch is supported for adding, dragging and removing bends (a long press or a button for removal), since the app is tested with touch.
 - Working without a network and not sending data anywhere is unchanged: this feature adds neither.
