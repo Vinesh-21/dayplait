@@ -13,6 +13,7 @@
 ### Session 2026-12-15
 
 - Q: When an object an arrow is attached to is moved, what do the arrow's bend points do? → A: They stay where they were drawn; only the attached ends follow the object.
+- Q: If a board saved by this version is opened in an older Dayplait, what should happen to its arrows? → A: The new version keeps the old fields up to date as well, so an older app still draws every arrow and loses nothing; only bends and free ends it cannot show are simplified there, and never deleted.
 
 ## Overview
 
@@ -82,7 +83,7 @@ The stored arrow can say, for each end, "attached to this object at its edge", "
 - An arrow end attached to an object that is then archived, trashed or deleted with its board (the end becomes free; restoring brings the board back whole).
 - Old connector links between two objects, that are only turned into ordinary arrows when clicked: they must still draw the same and still follow their objects.
 - A board with thousands of arrows: opening and dragging stay smooth.
-- A board opened in an older version of the app after being saved by the new one: it must not lose arrows (see Assumptions).
+- A board opened in an older version of the app after being saved by the new one: it must still show every arrow (FR-013).
 - Undo and redo of a move that updates attached arrows.
 - Two apps writing the same board (an assistant and the person): the same repair rules apply to both.
 
@@ -102,6 +103,7 @@ The stored arrow can say, for each end, "attached to this object at its edge", "
 - **FR-010**: The change MUST NOT lose or alter anything else on a board, and the data MUST still be readable by the assistant tools (they MUST keep seeing arrows and may write arrows in either form).
 - **FR-011**: The stored form MUST be documented for people who write boards by hand or from an assistant, with examples of each end kind and of bends, and the usage guide and agent notes updated.
 - **FR-012**: No visible control, shortcut or screen changes in this feature.
+- **FR-013**: Every board saved by this version MUST still carry what an older version needs to draw each arrow (its ends and its curve), kept in step with the new form, so opening and saving in an older version loses no arrow. Anything an older version cannot show (extra bends, free positions) MUST be kept in the board data and MUST survive an older version saving the board, where the older version keeps unknown fields.
 
 ### Key Entities
 
@@ -121,6 +123,7 @@ The stored arrow can say, for each end, "attached to this object at its edge", "
 - **SC-004**: Arrows with free ends, inside spots and one to ten bends survive save, reload, export, import and restore from a backup with no change in any of them.
 - **SC-005**: A board with 2,000 arrows opens and a drag of an attached object updates its arrows without a visible delay (no longer than before the change).
 - **SC-006**: Nobody loses an arrow: for every board in the test set, the number of arrows before and after opening is the same.
+- **SC-007**: A board written by this version, opened and saved by the previous release, still has every arrow, with its ends in the same places.
 
 ## Assumptions
 
@@ -128,6 +131,6 @@ The stored arrow can say, for each end, "attached to this object at its edge", "
 - The board already remembers what an arrow end is attached to (an object, floating on its edge or fixed at a share of its box), a curve bend, and older connector links; this feature extends that to also hold free positions and an ordered list of bends, and converts what exists.
 - Arrows already follow their objects when those are moved or resized; this feature must keep that and extend it to the new ends.
 - "Without any visible change" is checked by comparing drawn arrow positions with a drawing made before the change, with a half-pixel allowance.
-- A board saved by the new version and opened by an older version of the app is out of scope for guaranteed fidelity, but the older version should not delete arrows it does not understand; if that cannot be guaranteed the release notes must say so.
+- A board saved by the new version and opened by an older version still shows every arrow, with only the extra bends and free positions simplified there (FR-013); the release notes say which older versions were tried and which were not.
 - Backups, exports and the assistant tools read the same board data, so the same conversion applies to all of them.
 - The limits on bend points and positions follow the existing limits for a board (size, number of items).

@@ -32,4 +32,4 @@
 ## Notes
 
 - The "data model" wording comes from the request; the spec states what is stored in terms of what a person sees kept (what an end is attached to, where, the bends), not how.
-- Open points worth a clarify pass: the older-app-version case and the maximum number of bends.
+- Open points worth a clarify pass: the maximum number of bends.
