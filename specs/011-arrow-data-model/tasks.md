@@ -62,9 +62,9 @@ description: "Task list for the Arrow Data Model"
 
 **Independent Test**: write arrows in the new form only, then save, reload, export, import and restore.
 
-- [ ] T017 [US3] Make arrows written in the new form only (no old fields, as the contract shows) load: build `data-model.md Arrow element.pts` (at least two points), `b0`, `b1` from `ends` and `bends` in `cleanEl` and keep them in step in `settle` (FR-013)
-- [ ] T018 [P] [US3] Tests: arrows with edge, spot and free ends and zero, one, three, ten and 50 bends round-trip through save and reload, export and import, copy and paste, and undo with ends, kinds and bend order unchanged (SC-004); the assistant's read of the board still lists the arrows (FR-010)
-- [ ] T019 [P] [US3] Test the older app (research R9, SC-007): run the previous release's `canvas-editor.js` (`git show` of the commit before this feature) over a board written by the new code and check every arrow is still there at the same place and still has its extra fields; if it strips them, record which and put it in the release notes
+- [x] T017 [US3] Make arrows written in the new form only (no old fields, as the contract shows) load: build `data-model.md Arrow element.pts` (at least two points), `b0`, `b1` from `ends` and `bends` in `cleanEl` and keep them in step in `settle` (FR-013)
+- [x] T018 [P] [US3] Tests: arrows with edge, spot and free ends and zero, one, three, ten and 50 bends round-trip through save and reload, export and import, copy and paste, and undo with ends, kinds and bend order unchanged (SC-004); the assistant's read of the board still lists the arrows (FR-010)
+- [x] T019 [P] [US3] Test the older app (research R9, SC-007): run the previous release's `canvas-editor.js` (`git show` of the commit before this feature) over a board written by the new code and check every arrow is still there at the same place and still has its extra fields; if it strips them, record which and put it in the release notes (done: the previous code keeps `ends`, `bends` and `lf`, draws every arrow identically, and a move made in it is picked up correctly by this version; the test reads that code with `git show 11f4b79:canvas-editor.js` and skips if git history is not available)
 
 ## Phase 6: Polish and cross-cutting
 

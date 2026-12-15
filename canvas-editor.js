@@ -361,6 +361,7 @@
      are carried into the older ones. */
   var END_KINDS = { edge: 1, spot: 1, free: 1 };
   var MAX_BENDS = 50;
+  var laidOut = false; /* set when an arrow written in the new form only was laid out; cleanBoard then lets settle place its ends */
   function r3(n) { return Math.round(n * 1000) / 1000; }
   function fingerprint(e) {
     return JSON.stringify([(e.pts || []).map(function (p) { return [r3(p[0]), r3(p[1])]; }), e.b0 ? [e.b0.id, e.b0.u === undefined ? null : r3(e.b0.u), e.b0.v === undefined ? null : r3(e.b0.v)] : null,
@@ -727,8 +728,16 @@
     var kinds = { fillStyle: FILL_STYLES.map(function (x) { return x[0]; }), dash: ['solid', 'dashed', 'dotted'], ff: Object.keys(FONTS), lang: LANGS.map(function (x) { return x[0]; }), cth: [''].concat(Object.keys(CODE_THEMES)) };
     Object.keys(kinds).forEach(function (k) { if (e[k] !== undefined && kinds[k].indexOf(e[k]) < 0) delete e[k]; });
     ['ah0', 'ah1'].forEach(function (k) { if (e[k] !== undefined && !(typeof e[k] === 'string' && own(HEADS, e[k]))) e[k] = e[k] === null ? '' : 'arrow'; });
+    cleanEndsAndBends(e);
     if (isLinear(e)) {
       e.pts = Array.isArray(e.pts) ? e.pts.filter(isPair).map(function (p) { return [p[0], p[1]]; }) : [];
+      if (e.pts.length < 2 && e.ends) {
+        /* written in the new form only: lay out the older fields from it. Free ends and bends are where they say; an end on an
+           object is placed by syncArrow, which can see the object. The ends are taken as the latest word. */
+        if (!e.bends) e.bends = [];
+        e.pts = [e.ends[0].kind === 'free' ? [e.ends[0].x, e.ends[0].y] : [0, 0]].concat(e.bends.map(function (p) { return [p[0], p[1]]; }), [e.ends[1].kind === 'free' ? [e.ends[1].x, e.ends[1].y] : [0, 0]]);
+        e.lf = fingerprint(e); laidOut = true;
+      }
       if (!e.pts.length) e.pts = [[0, 0], [e.w, e.h]];
     } else delete e.pts;
     if (e.cp !== undefined && !isPair(e.cp)) delete e.cp;
@@ -738,7 +747,6 @@
       e[k] = isNum(b.u) && isNum(b.v) ? { id: b.id, u: clamp(b.u, 0, 1), v: clamp(b.v, 0, 1) } : { id: b.id };
     });
     if (e.bow !== undefined && !(canHold(e) && isPair(e.bow))) delete e.bow;
-    cleanEndsAndBends(e);
     if (e.g !== undefined && !(typeof e.g === 'string' && SAFE_ID.test(e.g))) delete e.g;
     if (e.dk !== undefined && !(typeof e.dk === 'string' && SAFE_DK.test(e.dk))) delete e.dk;
     if (e.gn !== undefined) { if (e.g && typeof e.gn === 'string' && e.gn.trim()) e.gn = e.gn.slice(0, 80); else delete e.gn; }
@@ -761,6 +769,7 @@
       if (e.ends) e.ends.forEach(function (d) { if (d.kind !== 'free') d.to = id(d.to); });
     });
     syncArrows(b.els);
+    if (laidOut) { laidOut = false; settle(b.els); }
     b.links = (Array.isArray(b.links) ? b.links : []).filter(Array.isArray).map(function (l) {
       var out = [id(l[0]), id(l[1])]; if (isPair(l[2])) out.push([l[2][0], l[2][1]]); return out;
     }).filter(function (l) { return typeof l[0] === 'string' && typeof l[1] === 'string' && own(ids, l[0]) && own(ids, l[1]); });

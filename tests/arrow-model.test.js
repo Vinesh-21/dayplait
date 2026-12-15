@@ -326,3 +326,107 @@ test('an object resized to nothing or sent far away leaves finite numbers', () =
   get(b, 'a').pts.forEach((p) => p.forEach((n) => assert.ok(Number.isFinite(n))));
   assert.equal(get(b, 'a').bends.length, 1);
 });
+
+/* ---------- arrows written in the new form only (spec 011, user story 3) ---------- */
+const newOnly = (id, ends, bends, extra) => Object.assign({ id, type: 'arrow', x: 0, y: 0, w: 0, h: 0, text: '', color: 'none', stroke: '', ends, bends }, extra);
+const objs = () => [rect('r', 0, 0, 100, 60), rect('q', 300, 100, 100, 60)];
+const bendList = (n) => Array.from({ length: n }, (_, i) => [120 + i * 3, 10 + i * 7]);
+
+test('an arrow written in the new form only is laid out and still has every end kind and bend (FR-013)', () => {
+  const b = { els: objs().concat([
+    newOnly('edge', [{ to: 'r', kind: 'edge', u: 1, v: 0.5 }, { to: 'q', kind: 'spot', u: 0, v: 0.5 }], []),
+    newOnly('free', [{ to: null, kind: 'free', x: 10, y: 200 }, { to: null, kind: 'free', x: 250, y: 220 }], [[100, 260]]),
+    newOnly('face', [{ to: 'r', kind: 'edge', u: 0.5, v: 0.5, face: true }, { to: 'q', kind: 'edge', u: 0.5, v: 0.5, face: true }], []),
+  ]), links: [] };
+  c.cleanBoard(b); c.settle(b.els);
+  near(tip(get(b, 'edge'), 0), [100, 30]); near(tip(get(b, 'edge'), 1), [300, 130]);
+  near(tip(get(b, 'free'), 0), [10, 200]); near(tip(get(b, 'free'), 1), [250, 220]);
+  eq(get(b, 'free').pts, [[10, 200], [100, 260], [250, 220]]);
+  eq(get(b, 'free').bends, [[100, 260]]);
+  const f = get(b, 'face');
+  assert.deepEqual(plain(f.ends.map((d) => [d.kind, d.face])), [['edge', true], ['edge', true]]);
+  assert.ok(tip(f, 0)[0] >= 90 && tip(f, 1)[0] <= 310, 'floating ends sit on the outlines facing each other');
+  eq(get(b, 'edge').b0, { id: 'r', u: 1, v: 0.5 });
+  eq(get(b, 'edge').b1, { id: 'q', u: 0, v: 0.5 });
+  eq(get(b, 'face').b0, { id: 'r' });
+  assert.equal(b.els.filter((e) => e.type === 'arrow').length, 3);
+});
+
+for (const n of [0, 1, 3, 10, 50]) {
+  test(`${n} bends and every end kind survive save, reload, copy and undo`, () => {
+    const mk = () => ({ els: objs().concat([
+      newOnly('k1', [{ to: 'r', kind: 'edge', u: 1, v: 0.5 }, { to: null, kind: 'free', x: 350, y: 300 }], bendList(n)),
+      newOnly('k2', [{ to: null, kind: 'free', x: 5, y: 5 }, { to: 'q', kind: 'spot', u: 0.25, v: 0.75 }], bendList(n)),
+      newOnly('k3', [{ to: 'r', kind: 'edge', u: 0, v: 0.5, face: true }, { to: 'q', kind: 'edge', u: 1, v: 0.5, face: true }], bendList(n)),
+    ]), links: [] });
+    const b = mk(); c.cleanBoard(b); c.settle(b.els);
+    for (const id of ['k1', 'k2', 'k3']) eq(get(b, id).bends, bendList(n), id);
+    assert.deepEqual(plain(get(b, 'k1').ends.map((d) => d.kind)), ['edge', 'free']);
+    assert.deepEqual(plain(get(b, 'k2').ends.map((d) => d.kind)), ['free', 'spot']);
+    assert.deepEqual(plain(get(b, 'k3').ends.map((d) => d.face)), [true, true]);
+    /* save and reload */
+    const saved = JSON.stringify(b), back = JSON.parse(saved); c.cleanBoard(back); c.settle(back.els);
+    assert.equal(JSON.stringify(back), saved);
+    /* copy with their objects, then paste and clean */
+    const map = { r: 'r9', q: 'q9', k1: 'k19', k2: 'k29', k3: 'k39' };
+    const pasted = copy(b.els); pasted.forEach((e) => { e.id = map[e.id]; e.x += 600; });
+    c.rebind(pasted, map);
+    const both = { els: b.els.concat(pasted), links: [] }; c.cleanBoard(both); c.settle(both.els);
+    for (const id of ['k19', 'k29', 'k39']) { eq(get(both, id).bends.map((p) => p), bendList(n), id); assert.equal(get(both, id).ends.filter((d) => d.kind !== 'free').every((d) => d.to === 'r9' || d.to === 'q9'), true); }
+    /* undo of a move gives the same arrows */
+    get(b, 'r').x = 40; c.settle(b.els);
+    const undone = JSON.parse(saved); c.cleanBoard(undone); c.settle(undone.els);
+    assert.equal(JSON.stringify(undone), saved);
+  });
+}
+
+test('more than 50 bends in a board are cut to 50 and the arrow is kept', () => {
+  const b = { els: objs().concat([newOnly('k', [{ to: null, kind: 'free', x: 0, y: 0 }, { to: null, kind: 'free', x: 9, y: 9 }], bendList(60))]), links: [] };
+  c.cleanBoard(b); c.settle(b.els);
+  assert.equal(get(b, 'k').bends.length, 50);
+  assert.equal(get(b, 'k').pts.length, 52);
+});
+
+test('the store keeps the new fields on a board when it loads and saves', async () => {
+  const { page, storage, data } = require('./helpers');
+  const board = { id: 'b9', name: 'X', task: '', els: objs().concat([newOnly('k', [{ to: 'r', kind: 'edge', u: 1, v: 0.5 }, { to: null, kind: 'free', x: 9, y: 9 }], [[50, 50]], { lf: 'x', pts: [[100, 30], [50, 50], [9, 9]] })]), links: [] };
+  const cache = storage({ 'dayplait-store-v1': JSON.stringify(data({ boards: [board] })) });
+  const { WD } = page({ cache });
+  const d = WD.load();
+  const k = d.boards.find((x) => x.id === 'b9').els.find((e) => e.id === 'k');
+  assert.deepEqual(plain(k.bends), [[50, 50]]);
+  assert.equal(k.ends.length, 2);
+  assert.equal(k.ends[0].to, 'r');
+});
+
+/* ---------- an older Dayplait (the code from before this feature) ---------- */
+const { execFileSync } = require('child_process');
+let before = null;
+try { before = execFileSync('git', ['show', '11f4b79:canvas-editor.js'], { cwd: path.join(__dirname, '..'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) { before = null; }
+const older = (() => {
+  if (!before) return null;
+  const w = {}; vm.runInContext(before, vm.createContext({ window: w, document: { createElement: () => ({ getContext: () => null }) } }));
+  return w.WDCanvas._t;
+})();
+const draw = (t, e) => { const defs = {}; return t.renderEl(e, t.theme({ ink: '#000', cardBg: '#fff' }), null, defs) + Object.values(defs).join(''); };
+
+test('an older version draws every arrow of a board written by this one, and keeps the extra fields (SC-007)', { skip: !older && 'the earlier commit is not available here' }, () => {
+  const b = open(fixture.board);
+  const written = JSON.parse(JSON.stringify(b));
+  const fromOld = JSON.parse(JSON.stringify(written)); older.cleanBoard(fromOld); older.settle(fromOld.els);
+  assert.equal(fromOld.els.length, written.els.length);
+  for (const e of fromOld.els) assert.equal(draw(older, e), fixture.drawn[e.id], e.id);
+  for (const a of fromOld.els.filter((e) => e.type === 'arrow')) { assert.equal(a.ends.length, 2, a.id + ' keeps ends'); assert.ok(Array.isArray(a.bends)); assert.equal(typeof a.lf, 'string'); }
+});
+
+test('an older version moving an object does not confuse this one afterwards', { skip: !older && 'the earlier commit is not available here' }, () => {
+  const written = JSON.parse(JSON.stringify(open(fixture.board)));
+  const o = JSON.parse(JSON.stringify(written)); older.cleanBoard(o);
+  o.els.find((e) => e.id === 'r2').y = 150; older.settle(o.els);
+  const drawnByOld = Object.fromEntries(o.els.map((e) => [e.id, draw(older, e)]));
+  const n = JSON.parse(JSON.stringify(o)); c.cleanBoard(n); c.settle(n.els);
+  for (const e of n.els) assert.equal(render(e), drawnByOld[e.id], e.id);
+  const moved = get(n, 'a-spot');
+  assert.equal(moved.ends[1].kind, 'spot');
+  assert.equal(get(n, 'a-spot').ends[1].to, 'r2');
+});
