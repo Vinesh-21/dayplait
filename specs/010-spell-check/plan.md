@@ -39,7 +39,7 @@ Use the spell checker that comes with the computer or web view, and control it f
 | V. Free and shareable | Pass: no dependency or dictionary added. |
 | VI. Small and usable | Pass: one labelled setting, keyboard reachable; no new window. |
 
-No violations. Re-check after design: still passes, with the right-click point in research R3 as the one open design decision.
+No violations. Re-check after design: still passes, with the right-click choice in research R3 settled (block menu kept; Shift + right-click for spelling).
 
 ## Project Structure
 

@@ -11,7 +11,7 @@
 
 ## R3. Right-click in notes hides the spelling menu
 - **Finding**: In a note, right-click opens Dayplait's own block actions menu and cancels the system menu (`note-editor/index.mjs`, the `contextmenu` handler). Spelling suggestions live in the system menu, so they are not reachable by a plain right-click in a note. Shift + right-click already falls through to the system menu.
-- **Decision (needs your call)**: Recommended: keep the actions menu on plain right-click, and tell people that Shift + right-click shows spelling suggestions (in the usage guide and the Settings help line). Alternative: show the system menu on plain right-click and open the actions menu from the block handle only: better for spelling, but changes how notes are used today. The canvas ignores right-click on text boxes and is not affected.
+- **Decision (confirmed)**: Keep the block actions menu on plain right-click, and tell people that Shift + right-click shows spelling suggestions (in the usage guide and the Settings help line). The alternative (system menu on plain right-click, actions menu from the block handle only) was not chosen because it changes how notes are used today. The canvas does not open its own menu over text boxes and is not affected.
 
 ## R4. Does the desktop view send text out
 - **Finding**: Not confirmed. The desktop app uses the operating system's own checker, which works offline, but I have not checked it on either system here.

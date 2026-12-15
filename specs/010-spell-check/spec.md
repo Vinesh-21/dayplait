@@ -13,6 +13,7 @@
 ### Session 2026-12-15
 
 - Q: Should people be able to turn spell checking off? → A: Yes: one setting in Settings, on by default, applying to every page.
+- Q: Where do spelling suggestions appear in a note, where right-click opens the block menu? → A: The block menu stays on right-click; Shift + right-click shows the computer's menu with suggestions, and Settings and the usage guide say so.
 - Q: Should the assistant chat box and quick capture be spell checked? → A: Yes, both.
 
 ## User Scenarios & Testing *(mandatory)*
@@ -102,7 +103,7 @@ When reminders exist, their titles are spell checked. Reminders do not exist in 
 - **FR-001**: Misspelled words MUST be marked while typing in notes, doubts (new, edit, answer, nudge text), tasks (title, description, sub tasks, log text), canvas text, shape and sticky note text, quick capture, and the assistant chat box.
 - **FR-002**: Reminder titles MUST be spell checked when reminders exist.
 - **FR-003**: Code blocks, inline code, code objects, diagram source, links, task numbers, dates, names of people, board and collection names, search and filter boxes, file names, and number or size fields MUST NOT be marked.
-- **FR-004**: The person MUST be able to choose a suggested correction, ignore a word, or add it to a dictionary, as they can in other apps on their computer.
+- **FR-004**: The person MUST be able to choose a suggested correction, ignore a word, or add it to a dictionary, as they can in other apps on their computer. In a note, where right-click opens the block menu, Shift + right-click MUST show the computer's menu, and Settings and the usage guide MUST say so.
 - **FR-005**: Words added to the dictionary MUST be remembered.
 - **FR-006**: Marking MUST NOT change stored, exported or backed-up text, and MUST NOT slow typing noticeably.
 - **FR-007**: Spell checking MUST work offline and MUST NOT send the person's text to any other service.
