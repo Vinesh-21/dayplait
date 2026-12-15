@@ -430,3 +430,13 @@ test('an older version moving an object does not confuse this one afterwards', {
   assert.equal(moved.ends[1].kind, 'spot');
   assert.equal(get(n, 'a-spot').ends[1].to, 'r2');
 });
+
+test('a board with 2,000 arrows opens and settles quickly (guard against slow code; SC-005)', () => {
+  const els = [];
+  for (let i = 0; i < 100; i++) { els.push(rect('s' + i, i * 150, 0, 100, 60)); els.push(rect('t' + i, i * 150, 300, 100, 60)); }
+  for (let i = 0; i < 2000; i++) { const k = i % 100; els.push({ id: 'b' + i, type: 'arrow', x: k * 150 + 50, y: 60, w: 0, h: 240, pts: [[0, 0], [0, 240]], text: '', color: 'none', stroke: '', b0: { id: 's' + k }, b1: { id: 't' + k } }); }
+  const b = { els, links: [] };
+  const t0 = Date.now(); c.cleanBoard(b); for (let i = 0; i < 5; i++) c.settle(b.els); const spent = Date.now() - t0;
+  assert.equal(b.els.filter((e) => e.type === 'arrow').length, 2000);
+  assert.ok(spent < 1500, 'cleanBoard and five settles took ' + spent + ' ms');
+});

@@ -7,6 +7,9 @@
 
 - **Spell check.** Misspelled words are marked as you type in notes, doubts and answers, tasks, canvas text and quick capture, using your computer's spell checker. Code, links, names and search boxes are not checked. In a note, Shift + right-click a marked word for suggestions. Turn it off in Settings, **Spelling**. Not yet tried in the desktop app on Mac and Windows.
 
+### Changed
+- **Canvas arrows are stored in a new, richer form.** Each arrow now records, for each end, what it is attached to and where (an edge point, a spot inside an object, or a free position), and an ordered list of bends (up to 50). Boards look and behave exactly as before: arrows follow their objects and bends stay where they were drawn. The older fields are still written, so an older Dayplait still draws every arrow. The stored form is described in the usage guide. This is the base for free arrow ends, bends and auto-arrange. Checked in a browser against the previous version (identical drawing before and after a reload, same drag speed on a board with 2,000 arrows); not yet tried in the desktop app on Mac and Windows.
+
 ### Fixed
 - Doubts: answering or reopening a doubt now shows the saved answer instead of an empty box.
 - Canvas: pinch and two-finger zoom is handled in more cases (not yet checked on a Windows trackpad).

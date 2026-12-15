@@ -68,9 +68,9 @@ description: "Task list for the Arrow Data Model"
 
 ## Phase 6: Polish and cross-cutting
 
-- [ ] T020 [P] Performance: generate a 2,000-arrow board in `tests/arrow-model.test.js`, time `cleanBoard` plus one `settle` and compare with the baseline recorded in T003, and in the browser drag an attached shape; record both numbers; if slower, sync only changed arrows (SC-005)
-- [ ] T021 [P] Document the stored form from `contracts/arrow-format.md` in `docs/USAGE.md` (for people who write boards by hand or from an assistant), add the header comment in `canvas-editor.js`, add the format to any assistant-facing board notes under `agent/` (if none exist, say so in the changelog), add a `CHANGELOG.md` entry that says there is no visible change and what was and was not tried, and update `agent/coverage.json` if a heading is added (FR-011)
-- [ ] T022 Run `npm test`, `npm run build` and `quickstart.md` steps 3 to 5 in a browser; check there are no console errors; state anything not tried (the desktop app on Mac and Windows) in the release notes
+- [x] T020 [P] Performance: generate a 2,000-arrow board in `tests/arrow-model.test.js`, time `cleanBoard` plus one `settle` and compare with the baseline recorded in T003, and in the browser drag an attached shape; record both numbers; if slower, sync only changed arrows (SC-005)
+- [x] T021 [P] Document the stored form from `contracts/arrow-format.md` in `docs/USAGE.md` (for people who write boards by hand or from an assistant), add the header comment in `canvas-editor.js`, add the format to any assistant-facing board notes under `agent/` (if none exist, say so in the changelog), add a `CHANGELOG.md` entry that says there is no visible change and what was and was not tried, and update `agent/coverage.json` if a heading is added (FR-011)
+- [x] T022 Run `npm test`, `npm run build` and `quickstart.md` steps 3 to 5 in a browser; check there are no console errors; state anything not tried (the desktop app on Mac and Windows) in the release notes
 
 ## Dependencies and order
 

@@ -410,6 +410,15 @@ Some Markdown the editor cannot format, such as a `####` heading or raw web mark
 | **✕** | Deletes a board, or a collection (its boards are kept). |
 | **Templates** | Blank, Flowchart, System architecture, Brainstorm, Retro board, and your own. |
 
+### How a board remembers its arrows
+**Use case:** you write or generate a board file by hand, or an assistant does, and want to know what an arrow stores. Nothing changes on screen.
+
+- An arrow keeps two end records, `ends`, and an ordered list of bends, `bends` (at most 50; any beyond that are dropped). An end is one of three kinds: `edge` (a point on an object's outline), `spot` (a place inside the object, as a share `u`, `v` of its box from 0 to 1) or `free` (a position tied to no object, `x` and `y`). An `edge` end with `"face": true` keeps turning towards the next point, as an arrow dropped on a shape always has.
+- Positions of free ends and bends are measured from the arrow's own `x`, `y`, the same as `pts`, so moving or copying an arrow needs nothing rewritten.
+- The older fields (`pts`, `b0`, `b1`, `cp`, `bow`) are still written and still understood, so older versions of Dayplait draw every arrow. You can write either form. If both are present and disagree, the older fields win; write only one to avoid surprise.
+- Moving or resizing an object moves only the ends attached to it. Bends stay where they were drawn, and a free end never moves. Deleting an object frees the ends that were on it, where they were drawn. A copy keeps an end attached only if the object was copied with it.
+- Anything that cannot be read (an object that is not on the board, an unknown kind, a bend that is not a pair of numbers) is repaired when the board opens, and the arrow is kept.
+
 ### Boards drawn by an agent
 **Use case:** an AI assistant such as Claude Code, Copilot or Gemini CLI drew a flow or an architecture for you from a description.
 

@@ -2,7 +2,8 @@
  * Board data (compatible with older boards):
  *   board.els   [{id,type,x,y,w,h,text,color, stroke,fillStyle,sw,dash,op,rough,seed,ff,fs, pts, g,gn}]  (array order = layer order;
  *               elements sharing g are a group, and gn is the name given to it)
- *   board.els   lines and arrows may also have b0, b1 (what the start and end hold: {id} or {id,u,v}), bow and text
+ *   board.els   lines and arrows may also have b0, b1 (what the start and end hold: {id} or {id,u,v}), bow and text,
+ *               and ends [start, end] ({to, kind: edge|spot|free, u, v, face, x, y}), bends [[x,y], ...] (at most 50) and lf (see "arrow ends and bends")
  *   board.links [[fromId,toId], ...]   older connector arrows; one becomes an ordinary arrow when it is clicked
  * types: rect, ellipse, diamond, sticky, text, code, image, line, arrow, pen   (line/arrow/pen use pts relative to x,y;
  *        an image's picture is named by e.asset and kept by WD.images)
@@ -363,10 +364,22 @@
   var MAX_BENDS = 50;
   var laidOut = false; /* set when an arrow written in the new form only was laid out; cleanBoard then lets settle place its ends */
   function r3(n) { return Math.round(n * 1000) / 1000; }
+  function q3(n) { return Math.round(n * 1000); }
+  function holdKey(h) { return h ? h.id + ',' + (h.u === undefined ? '' : q3(h.u)) + ',' + (h.v === undefined ? '' : q3(h.v)) : ''; }
+  function pairKey(p) { return p ? q3(p[0]) + ',' + q3(p[1]) : ''; }
+  /* what the older fields say, as a short text; and what the new fields say; e.lf holds both, joined by SEP */
+  var SEP = '\u0001';
   function fingerprint(e) {
-    return JSON.stringify([(e.pts || []).map(function (p) { return [r3(p[0]), r3(p[1])]; }), e.b0 ? [e.b0.id, e.b0.u === undefined ? null : r3(e.b0.u), e.b0.v === undefined ? null : r3(e.b0.v)] : null,
-      e.b1 ? [e.b1.id, e.b1.u === undefined ? null : r3(e.b1.u), e.b1.v === undefined ? null : r3(e.b1.v)] : null,
-      e.cp ? [r3(e.cp[0]), r3(e.cp[1])] : null, e.bow ? [r3(e.bow[0]), r3(e.bow[1])] : null]);
+    var s = '', p = e.pts || [];
+    for (var i = 0; i < p.length; i++) s += q3(p[i][0]) + ',' + q3(p[i][1]) + ';';
+    return s + '|' + holdKey(e.b0) + '|' + holdKey(e.b1) + '|' + pairKey(e.cp) + '|' + pairKey(e.bow);
+  }
+  function endsKey(e) {
+    var s = '', i, d;
+    for (i = 0; i < 2; i++) { d = e.ends && e.ends[i]; s += d ? d.kind + ',' + d.to + ',' + (d.u === undefined ? '' : q3(d.u)) + ',' + (d.v === undefined ? '' : q3(d.v)) + ',' + (d.face ? 1 : 0) + ',' + (d.x === undefined ? '' : q3(d.x)) + ',' + (d.y === undefined ? '' : q3(d.y)) + ';' : ';'; }
+    s += '|'; var bn = e.bends || [];
+    for (i = 0; i < bn.length; i++) s += q3(bn[i][0]) + ',' + q3(bn[i][1]) + ';';
+    return s;
   }
   /* the stored ends and bends of an arrow, repaired: what cannot be understood is left out (the older fields then rebuild it) */
   function cleanEndsAndBends(e) {
@@ -443,10 +456,12 @@
     return changed;
   }
   /* Bring an arrow's two forms into step (see above). byId maps '~' + id to each element of the board. True if the older fields changed. */
-  function syncArrow(e, byId) {
+  function syncArrow(e, ids) {
     if (!canHold(e) || !isLinear(e) || !e.pts || e.pts.length < 2) return false;
-    var was = fingerprint(e), view = was, usable = e.ends && e.bends;
-    if (usable && e.lf === view) {
+    var was = fingerprint(e), view = was, usable = e.ends && e.bends, parts = typeof e.lf === 'string' ? e.lf.split(SEP) : [];
+    if (usable && parts[0] === was) {
+      if (parts[1] === endsKey(e)) return false; /* both forms are as they were left */
+      var byId = ids();
       /* ends naming an object that is gone become free where they are drawn */
       e.ends.forEach(function (d, n) { var t = d.kind !== 'free' && byId['~' + d.to]; if (d.kind !== 'free' && (!t || !HOLDABLE[t.type] || t === e)) { var tip = e.pts[n ? e.pts.length - 1 : 0]; e.ends[n] = { to: null, kind: 'free', x: tip[0], y: tip[1] }; } });
       if (oldFromEnds(e, byId)) view = fingerprint(e);
@@ -454,19 +469,16 @@
       /* the older fields place a face end, so it takes the place they gave it */
       e.ends = e.ends.map(function (d, n) { return d.kind === 'edge' && d.face && again.ends[n].kind === 'edge' ? again.ends[n] : d; });
     } else {
-      var built = endsFromOld(e, byId, e.ends);
+      var built = endsFromOld(e, ids(), e.ends);
       e.ends = built.ends; e.bends = built.bends;
     }
-    e.lf = view;
+    e.lf = view + SEP + endsKey(e);
     return view !== was; /* only a change to the older fields counts: the new ones are bookkeeping */
   }
   function syncArrows(els) {
     var byId = null, changed = false;
-    els.forEach(function (e) {
-      if (!canHold(e)) return;
-      if (!byId) { byId = {}; els.forEach(function (x) { byId['~' + x.id] = x; }); }
-      if (syncArrow(e, byId)) changed = true;
-    });
+    function ids() { if (!byId) { byId = {}; els.forEach(function (x) { byId['~' + x.id] = x; }); } return byId; }
+    for (var i = 0; i < els.length; i++) { var e = els[i]; if (canHold(e) && syncArrow(e, ids)) changed = true; }
     return changed;
   }
   /* lines being moved without anything they hold let go; moved along with their objects, they hold on */
@@ -736,7 +748,7 @@
            object is placed by syncArrow, which can see the object. The ends are taken as the latest word. */
         if (!e.bends) e.bends = [];
         e.pts = [e.ends[0].kind === 'free' ? [e.ends[0].x, e.ends[0].y] : [0, 0]].concat(e.bends.map(function (p) { return [p[0], p[1]]; }), [e.ends[1].kind === 'free' ? [e.ends[1].x, e.ends[1].y] : [0, 0]]);
-        e.lf = fingerprint(e); laidOut = true;
+        e.lf = fingerprint(e) + SEP + 'laid out'; laidOut = true;
       }
       if (!e.pts.length) e.pts = [[0, 0], [e.w, e.h]];
     } else delete e.pts;
