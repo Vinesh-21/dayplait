@@ -347,6 +347,120 @@
       e.w = Math.max.apply(null, xs) - Math.min.apply(null, xs); e.h = Math.max.apply(null, ys) - Math.min.apply(null, ys);
       changed = true;
     });
+    if (syncArrows(els)) changed = true;
+    return changed;
+  }
+  /* ---------- arrow ends and bends ----------
+     An arrow also records, for each end, what it is attached to and where (e.ends: [start, end]), and its bends
+     (e.bends), as the fields of the older form (e.pts, e.b0, e.b1, e.cp, e.bow) are kept in step so older versions
+     and the drawing code keep working. An end is { to, kind: 'edge'|'spot'|'free', u, v, face, x, y }: edge and spot
+     name an object and a place on it as shares of its box (an edge end with face keeps turning towards the next
+     point, as { id } always has); free is a position tied to no object. Positions of free ends and bends are in the
+     frame of e.pts, relative to e.x, e.y. e.lf is a fingerprint of the older fields at the last sync: if they no
+     longer match it they were edited, so they win and the new fields are rebuilt; otherwise edits of the new fields
+     are carried into the older ones. */
+  var END_KINDS = { edge: 1, spot: 1, free: 1 };
+  var MAX_BENDS = 50;
+  function r3(n) { return Math.round(n * 1000) / 1000; }
+  function fingerprint(e) {
+    return JSON.stringify([(e.pts || []).map(function (p) { return [r3(p[0]), r3(p[1])]; }), e.b0 ? [e.b0.id, e.b0.u === undefined ? null : r3(e.b0.u), e.b0.v === undefined ? null : r3(e.b0.v)] : null,
+      e.b1 ? [e.b1.id, e.b1.u === undefined ? null : r3(e.b1.u), e.b1.v === undefined ? null : r3(e.b1.v)] : null,
+      e.cp ? [r3(e.cp[0]), r3(e.cp[1])] : null, e.bow ? [r3(e.bow[0]), r3(e.bow[1])] : null]);
+  }
+  /* the stored ends and bends of an arrow, repaired: what cannot be understood is left out (the older fields then rebuild it) */
+  function cleanEndsAndBends(e) {
+    if (!canHold(e)) { delete e.ends; delete e.bends; delete e.lf; return; }
+    if (e.lf !== undefined && typeof e.lf !== 'string') delete e.lf;
+    if (e.bends !== undefined) {
+      if (Array.isArray(e.bends)) e.bends = e.bends.filter(isPair).slice(0, MAX_BENDS).map(function (p) { return [p[0], p[1]]; });
+      else delete e.bends;
+    }
+    if (e.ends === undefined) return;
+    var ok = Array.isArray(e.ends) && e.ends.length === 2 && e.ends.every(function (n) { return n && typeof n === 'object'; });
+    if (!ok) { delete e.ends; return; }
+    e.ends = e.ends.map(function (n) {
+      var out = { to: null, kind: 'free' };
+      var kind = typeof n.kind === 'string' && own(END_KINDS, n.kind) ? n.kind : 'free';
+      if (kind !== 'free' && typeof n.to === 'string' && SAFE_ID.test(n.to) && n.to !== e.id && isNum(n.u) && isNum(n.v)) {
+        out.to = n.to; out.kind = kind; out.u = clamp(n.u, 0, 1); out.v = clamp(n.v, 0, 1);
+        if (kind === 'edge' && n.face === true) out.face = true;
+      } else if (isNum(n.x) && isNum(n.y)) { out.x = n.x; out.y = n.y; }
+      else out = null;
+      return out;
+    });
+    if (e.ends.some(function (n) { return !n; })) delete e.ends;
+  }
+  /* the ends and bends the older fields describe */
+  function endsFromOld(e, byId) {
+    var last = e.pts.length - 1;
+    var ends = [0, last].map(function (i, n) {
+      var h = e[ENDS[n]], tip = [e.pts[i][0], e.pts[i][1]];
+      var t = h && byId['~' + h.id];
+      if (!t || !HOLDABLE[t.type] || t === e) return { to: null, kind: 'free', x: tip[0], y: tip[1] };
+      if (h.u !== undefined) return { to: h.id, kind: 'spot', u: h.u, v: h.v };
+      var b = bb(t), q = unturned(t, [e.x + tip[0], e.y + tip[1]]);
+      return { to: h.id, kind: 'edge', u: b.w ? clamp((q[0] - b.x) / b.w, 0, 1) : 0.5, v: b.h ? clamp((q[1] - b.y) / b.h, 0, 1) : 0.5, face: true };
+    });
+    return { ends: ends, bends: e.pts.slice(1, last).slice(0, MAX_BENDS).map(function (p) { return [p[0], p[1]]; }) };
+  }
+  /* where a fixed end sits, relative to the arrow; null for an end that keeps turning towards the next point (the older code places it) */
+  function fixedTip(e, n, byId) {
+    var d = e.ends[n];
+    if (d.kind === 'free') return [d.x, d.y];
+    var t = byId['~' + d.to];
+    if (!t || !HOLDABLE[t.type] || d.face) return null;
+    var p = pinPoint(t, d);
+    return [p[0] - e.x, p[1] - e.y];
+  }
+  /* carry what was edited in the new fields into the older ones; true if anything changed */
+  function oldFromEnds(e, byId) {
+    var changed = false, bends = e.bends || [], want = [fixedTip(e, 0, byId), fixedTip(e, 1, byId)];
+    var pts = e.pts.slice(), last = pts.length - 1;
+    function near(a, b) { return Math.abs(a[0] - b[0]) < 0.01 && Math.abs(a[1] - b[1]) < 0.01; }
+    if (last - 1 !== bends.length || bends.some(function (p, i) { return !near(p, pts[i + 1]); })) {
+      pts = [pts[0]].concat(bends.map(function (p) { return [p[0], p[1]]; }), [pts[last]]); last = pts.length - 1; changed = true;
+    }
+    [0, 1].forEach(function (n) {
+      var i = n ? last : 0;
+      if (want[n] && !near(want[n], pts[i])) { pts[i] = want[n]; changed = true; }
+    });
+    ENDS.forEach(function (k, n) {
+      var d = e.ends[n], t = d.kind !== 'free' && byId['~' + d.to], now = e[k];
+      var h = t && HOLDABLE[t.type] ? (d.face ? { id: d.to } : { id: d.to, u: d.u, v: d.v }) : null;
+      if (JSON.stringify(h) !== JSON.stringify(now || null)) { if (h) e[k] = h; else delete e[k]; changed = true; }
+    });
+    if (changed) {
+      e.pts = pts;
+      var xs = pts.map(function (q) { return q[0]; }), ys = pts.map(function (q) { return q[1]; });
+      e.w = Math.max.apply(null, xs) - Math.min.apply(null, xs); e.h = Math.max.apply(null, ys) - Math.min.apply(null, ys);
+    }
+    return changed;
+  }
+  /* Bring an arrow's two forms into step (see above). byId maps '~' + id to each element of the board. True if the older fields changed. */
+  function syncArrow(e, byId) {
+    if (!canHold(e) || !isLinear(e) || !e.pts || e.pts.length < 2) return false;
+    var was = fingerprint(e), view = was, usable = e.ends && e.bends;
+    if (usable && e.lf === view) {
+      /* ends naming an object that is gone become free where they are drawn */
+      e.ends.forEach(function (d, n) { var t = d.kind !== 'free' && byId['~' + d.to]; if (d.kind !== 'free' && (!t || !HOLDABLE[t.type] || t === e)) { var tip = e.pts[n ? e.pts.length - 1 : 0]; e.ends[n] = { to: null, kind: 'free', x: tip[0], y: tip[1] }; } });
+      if (oldFromEnds(e, byId)) view = fingerprint(e);
+      var again = endsFromOld(e, byId);
+      /* the older fields place a face end, so it takes the place they gave it */
+      e.ends = e.ends.map(function (d, n) { return d.kind === 'edge' && d.face && again.ends[n].kind === 'edge' ? again.ends[n] : d; });
+    } else {
+      var built = endsFromOld(e, byId);
+      e.ends = built.ends; e.bends = built.bends;
+    }
+    e.lf = view;
+    return view !== was; /* only a change to the older fields counts: the new ones are bookkeeping */
+  }
+  function syncArrows(els) {
+    var byId = null, changed = false;
+    els.forEach(function (e) {
+      if (!canHold(e)) return;
+      if (!byId) { byId = {}; els.forEach(function (x) { byId['~' + x.id] = x; }); }
+      if (syncArrow(e, byId)) changed = true;
+    });
     return changed;
   }
   /* lines being moved without anything they hold let go; moved along with their objects, they hold on */
@@ -613,6 +727,7 @@
       e[k] = isNum(b.u) && isNum(b.v) ? { id: b.id, u: clamp(b.u, 0, 1), v: clamp(b.v, 0, 1) } : { id: b.id };
     });
     if (e.bow !== undefined && !(canHold(e) && isPair(e.bow))) delete e.bow;
+    cleanEndsAndBends(e);
     if (e.g !== undefined && !(typeof e.g === 'string' && SAFE_ID.test(e.g))) delete e.g;
     if (e.dk !== undefined && !(typeof e.dk === 'string' && SAFE_DK.test(e.dk))) delete e.dk;
     if (e.gn !== undefined) { if (e.g && typeof e.gn === 'string' && e.gn.trim()) e.gn = e.gn.slice(0, 80); else delete e.gn; }
@@ -631,6 +746,7 @@
     });
     function id(v) { return own(renamed, '~' + v) ? renamed['~' + v] : v; }
     b.els.forEach(function (e) { ENDS.forEach(function (k) { if (!e[k]) return; e[k].id = id(e[k].id); if (!own(ids, e[k].id)) delete e[k]; }); });
+    syncArrows(b.els);
     b.links = (Array.isArray(b.links) ? b.links : []).filter(Array.isArray).map(function (l) {
       var out = [id(l[0]), id(l[1])]; if (isPair(l[2])) out.push([l[2][0], l[2][1]]); return out;
     }).filter(function (l) { return typeof l[0] === 'string' && typeof l[1] === 'string' && own(ids, l[0]) && own(ids, l[1]); });
@@ -2794,6 +2910,6 @@
 
   window.WDCanvas = {
     create: function (host, opts) { return new Editor(host, opts); },
-    _t: { bindingAt: bindingAt, pinPoint: pinPoint, settle: settle, loosen: loosen, rebind: rebind, adoptLink: adoptLink, linkGeom: linkGeom, renderEl: renderEl, textSize: textSize, exportScale: exportScale, arrange: arrange, stepLayers: stepLayers, moveLayers: moveLayers, cleanEl: cleanEl, cleanBoard: cleanBoard, newDk: newDk, SAFE_DK: SAFE_DK, layoutText: layoutText, curvePts: curvePts, copyEls: function (els) { return P.cloneEls.call({ board: { links: [] } }, els, 10, 10).els; }, drawnBounds: drawnBounds, CODE_THEMES: CODE_THEMES, codeLayout: codeLayout, tokenize: tokenize, codeMoreHit: codeMoreHit, fromExcalidraw: fromExcalidraw, bb: bb, union: union, inside: inside, hitTest: hitTest, edgePoint: edgePoint, polyPath: polyPath, wrapText: wrapText, styleOf: styleOf, penPath: penPath, cleanPath: cleanPath, theme: theme }
+    _t: { bindingAt: bindingAt, pinPoint: pinPoint, settle: settle, syncArrow: syncArrow, syncArrows: syncArrows, endsFromOld: endsFromOld, fingerprint: fingerprint, loosen: loosen, rebind: rebind, adoptLink: adoptLink, linkGeom: linkGeom, renderEl: renderEl, textSize: textSize, exportScale: exportScale, arrange: arrange, stepLayers: stepLayers, moveLayers: moveLayers, cleanEl: cleanEl, cleanBoard: cleanBoard, newDk: newDk, SAFE_DK: SAFE_DK, layoutText: layoutText, curvePts: curvePts, copyEls: function (els) { return P.cloneEls.call({ board: { links: [] } }, els, 10, 10).els; }, drawnBounds: drawnBounds, CODE_THEMES: CODE_THEMES, codeLayout: codeLayout, tokenize: tokenize, codeMoreHit: codeMoreHit, fromExcalidraw: fromExcalidraw, bb: bb, union: union, inside: inside, hitTest: hitTest, edgePoint: edgePoint, polyPath: polyPath, wrapText: wrapText, styleOf: styleOf, penPath: penPath, cleanPath: cleanPath, theme: theme }
   };
 })();
